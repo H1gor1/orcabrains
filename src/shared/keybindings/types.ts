@@ -15,6 +15,8 @@ export type KeybindingScope =
 
 export type KeybindingContext = 'app' | 'terminal' | 'browser'
 
+export type WorktreePaletteOptions = { openOnly?: boolean; mode?: 'actions' }
+
 export type KeybindingPlatform = 'darwin' | 'linux' | 'win32'
 
 export type TerminalShortcutPolicy = 'orca-first' | 'terminal-first'
@@ -30,6 +32,7 @@ export type PluginKeybindingActionId = `plugin:${string}`
 export type KeybindingActionId =
   | 'worktree.quickOpen'
   | 'worktree.palette'
+  | 'worktree.actions'
   | 'worktree.navigateUp'
   | 'worktree.navigateDown'
   | 'app.settings'

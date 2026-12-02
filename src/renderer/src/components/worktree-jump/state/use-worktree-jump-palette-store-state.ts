@@ -53,6 +53,7 @@ export function useWorktreeJumpPaletteStoreState({
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- visibility intentionally starts a new session clock.
   const paletteNowMs = useMemo(() => Date.now(), [visible])
   const closeModal = useAppStore((state) => state.closeModal)
+  const actionsOnly = useAppStore((state) => state.modalData.mode === 'actions')
   const openModal = useAppStore((state) => state.openModal)
   const openSettingsPage = useAppStore((state) => state.openSettingsPage)
   const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
@@ -207,6 +208,7 @@ export function useWorktreeJumpPaletteStoreState({
     resultsReady,
     paletteNowMs,
     closeModal,
+    actionsOnly,
     openModal,
     openSettingsPage,
     openSettingsTarget,

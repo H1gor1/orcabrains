@@ -1,6 +1,7 @@
 // definitions.ts concatenates core-1..4 in palette order; slices follow line limits, so thematic regrouping would reorder commands.
 import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
+import { SEARCH_KEYBINDING_DEFINITIONS } from './definitions-search'
 
 export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
   {
@@ -9,7 +10,12 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'global', 'file', 'quick open'],
-    defaultBindings: platformBindings(['Mod+P'])
+    defaultBindings: {
+      darwin: ['Mod+P', 'Mod+Shift+O'],
+      linux: ['Mod+P', 'Mod+Shift+N'],
+      win32: ['Mod+P', 'Mod+Shift+N']
+    },
+    implicitDefaultYields: true
   },
   {
     id: 'app.settings',
@@ -32,14 +38,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings(['Mod+Shift+R']),
     conflictGroup: 'menu'
   },
-  {
-    id: 'worktree.palette',
-    title: 'Search everything',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: ['shortcut', 'global', 'search', 'palette', 'switch worktree', 'jump'],
-    defaultBindings: platformBindings(['Mod+K'])
-  },
+  ...SEARCH_KEYBINDING_DEFINITIONS,
   {
     id: 'worktree.navigateUp',
     title: 'Previous worktree',
@@ -68,7 +67,11 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'global', 'worktree', 'create', 'new workspace'],
-    defaultBindings: platformBindings(['Mod+N', 'Mod+Shift+N'])
+    defaultBindings: {
+      darwin: ['Mod+N', 'Mod+Shift+N'],
+      linux: ['Mod+N'],
+      win32: ['Mod+N']
+    }
   },
   {
     id: 'workspace.rename',

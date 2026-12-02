@@ -35,7 +35,7 @@ export function sendResolvedWindowShortcutAction(
       }
       return
     case 'toggleWorktreePalette':
-      mainWindow.webContents.send('ui:toggleWorktreePalette')
+      mainWindow.webContents.send('ui:toggleWorktreePalette', { mode: action.mode })
       return
     case 'toggleFloatingTerminal':
       mainWindow.webContents.send('ui:toggleFloatingTerminal')

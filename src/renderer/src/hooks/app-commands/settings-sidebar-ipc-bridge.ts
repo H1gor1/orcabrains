@@ -185,12 +185,16 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
     window.api.ui.onToggleWorktreePalette((options) => {
       const store = useAppStore.getState()
       if (store.activeModal === 'worktree-palette') {
+        if (store.modalData.mode !== options?.mode) {
+          store.openModal('worktree-palette', { mode: options?.mode })
+          return
+        }
         if (!options?.openOnly) {
           store.closeModal()
         }
         return
       }
-      store.openModal('worktree-palette')
+      store.openModal('worktree-palette', { mode: options?.mode })
     })
   )
 

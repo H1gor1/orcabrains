@@ -31,25 +31,29 @@ export function WorktreeJumpPaletteSurface({
   revealResultsNow: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const { actionsOnly } = controller
   const selectedTask = controller.taskItems.find(
     (item) => item.id === controller.commandSelectedItemId
   )
   const modKey = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl'
   const emptyState = getWorktreeJumpPaletteEmptyState(controller, t)
   const resultCount = getWorktreeJumpPaletteResultCount(controller)
-  const { scoped, botsEnabled } = controller.botScope
+  const scoped = !actionsOnly && controller.botScope.scoped
+  const botsEnabled = !actionsOnly && controller.botScope.botsEnabled
   const scopeHintId = 'worktree-jump-palette-bot-scope-hint'
-  const placeholder = scoped
-    ? t('bots.palette.scopedPlaceholder', 'Search bots...')
-    : botsEnabled
-      ? t(
-          'bots.palette.placeholder',
-          'Search bots, chats, terminals, workspaces, tasks, settings, and actions...'
-        )
-      : t(
-          'auto.components.WorktreeJumpPalette.27f10cca63',
-          'Search chats, terminals, workspaces, tasks, settings, and actions...'
-        )
+  const placeholder = actionsOnly
+    ? t('worktreeJumpPalette.actions.placeholder', 'Search actions...')
+    : scoped
+      ? t('bots.palette.scopedPlaceholder', 'Search bots...')
+      : botsEnabled
+        ? t(
+            'bots.palette.placeholder',
+            'Search bots, chats, terminals, workspaces, tasks, settings, and actions...'
+          )
+        : t(
+            'auto.components.WorktreeJumpPalette.27f10cca63',
+            'Search chats, terminals, workspaces, tasks, settings, and actions...'
+          )
   const paletteDialog = (
     <CommandDialog
       open={controller.visible}
@@ -57,17 +61,23 @@ export function WorktreeJumpPaletteSurface({
       shouldFilter={false}
       onOpenAutoFocus={controller.handleOpenAutoFocus}
       onCloseAutoFocus={controller.handleCloseAutoFocus}
-      title={t('auto.components.WorktreeJumpPalette.4ee378034d', 'Jump to...')}
+      title={
+        actionsOnly
+          ? t('keybindings.title.worktreeActions', 'Find action')
+          : t('auto.components.WorktreeJumpPalette.4ee378034d', 'Jump to...')
+      }
       description={
-        botsEnabled
-          ? t(
-              'bots.palette.description',
-              'Search bots, chats, terminals, workspaces, tasks, settings, and actions'
-            )
-          : t(
-              'auto.components.WorktreeJumpPalette.2770f02910',
-              'Search chats, terminals, workspaces, tasks, settings, and actions'
-            )
+        actionsOnly
+          ? t('worktreeJumpPalette.actions.placeholder', 'Search actions...')
+          : botsEnabled
+            ? t(
+                'bots.palette.description',
+                'Search bots, chats, terminals, workspaces, tasks, settings, and actions'
+              )
+            : t(
+                'auto.components.WorktreeJumpPalette.2770f02910',
+                'Search chats, terminals, workspaces, tasks, settings, and actions'
+              )
       }
       surface="palette"
       contentClassName="top-[min(10%,4rem)] w-[900px] max-w-[96vw] max-h-[min(90vh,calc(100vh-1.5rem))] overflow-hidden"
@@ -132,7 +142,7 @@ export function WorktreeJumpPaletteSurface({
           ) : null
         }
         trailing={
-          <div ref={controller.setDialogElementFromNode} className="shrink-0">
+          <div ref={controller.setDialogElementFromNode} className="shrink-0" hidden={actionsOnly}>
             <PaletteFilterMenu
               model={controller.filterModel}
               filter={controller.filter}
@@ -167,7 +177,7 @@ export function WorktreeJumpPaletteSurface({
         </span>
       ) : null}
       {/* Paused while showing only bots, so nothing here can edit a filter that isn't applied. */}
-      {scoped ? null : (
+      {scoped || actionsOnly ? null : (
         <PaletteFilterChips
           model={controller.filterModel}
           filter={controller.filter}
@@ -182,7 +192,8 @@ export function WorktreeJumpPaletteSurface({
         className="max-h-[min(600px,calc(100vh-14rem))] px-2.5 pb-2.5 pt-2"
       >
         {/* The opening frame paints only the input; results fill in on the next frame. */}
-        {!resultsReady ? null : controller.isLoading &&
+        {!resultsReady ? null : !actionsOnly &&
+          controller.isLoading &&
           controller.selectableItems.length === 0 &&
           !controller.showCreateAction ? (
           <PaletteState
@@ -239,7 +250,7 @@ export function WorktreeJumpPaletteSurface({
               <FooterKey>⌫</FooterKey>
               <span>{t('bots.palette.showEverything', 'Show everything')}</span>
             </>
-          ) : (
+          ) : actionsOnly ? null : (
             <>
               <FooterKey>{t('worktreeJumpPalette.filter.tabKey', 'Tab')}</FooterKey>
               <span>{t('worktreeJumpPalette.filter.label', 'Filter')}</span>
@@ -260,7 +271,7 @@ export function WorktreeJumpPaletteSurface({
               defaultValue_one: 'Showing only bots. {{count}} result found.'
             })
           : null}
-        {!scoped && controller.filterActive
+        {!actionsOnly && !scoped && controller.filterActive
           ? `${t('worktreeJumpPalette.filter.ariaActiveCount', 'Filter: {{count}} active.', {
               count: getPaletteFilterSelectionCount(controller.filter),
               defaultValue_one: 'Filter: {{count}} active.'

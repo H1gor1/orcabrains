@@ -28,7 +28,7 @@ export type WindowShortcutAction =
   | { type: 'zoom'; direction: 'in' | 'out' | 'reset' }
   | { type: 'openSettings' }
   | { type: 'forceReload' }
-  | { type: 'toggleWorktreePalette' }
+  | { type: 'toggleWorktreePalette'; mode?: 'actions' }
   | { type: 'toggleFloatingTerminal' }
   | { type: 'toggleLeftSidebar' }
   | { type: 'toggleRightSidebar' }
@@ -205,6 +205,10 @@ export function resolveWindowShortcutAction(
     return { type: 'toggleWorktreePalette' }
   }
 
+  if (keybindingMatchesAction('worktree.actions', input, platform, keybindings, options)) {
+    return { type: 'toggleWorktreePalette', mode: 'actions' }
+  }
+
   if (keybindingMatchesAction('sidebar.left.toggle', input, platform, keybindings, options)) {
     return { type: 'toggleLeftSidebar' }
   }
@@ -286,7 +290,7 @@ export function getWindowShortcutActionId(action: WindowShortcutAction): Keybind
     case 'forceReload':
       return 'app.forceReload'
     case 'toggleWorktreePalette':
-      return 'worktree.palette'
+      return action.mode === 'actions' ? 'worktree.actions' : 'worktree.palette'
     case 'toggleFloatingTerminal':
       return 'floatingTerminal.toggle'
     case 'toggleLeftSidebar':

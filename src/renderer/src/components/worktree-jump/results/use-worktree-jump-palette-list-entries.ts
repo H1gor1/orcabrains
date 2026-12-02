@@ -18,17 +18,16 @@ import {
 } from './worktree-jump-palette-extra-list-entries'
 import { appendMultiPrimaryPaletteSections } from './worktree-jump-palette-multi-primary-entries'
 import type { WorktreeJumpPaletteSections } from './use-worktree-jump-palette-sections'
-import type { WorktreeJumpPaletteWorktrees } from '../workspaces/use-worktree-jump-palette-worktrees'
 import type { WorktreeJumpPaletteLocalState } from '../state/use-worktree-jump-palette-local-state'
 
 import type { WorktreeJumpPaletteTaskSearch } from '../tasks/use-worktree-jump-palette-task-search'
 import type { WorktreeJumpPaletteBotScopeEntries } from '../worktree-jump-palette-bot-scope-entries'
 
-type WorktreeJumpPaletteListEntriesInput = WorktreeJumpPaletteSections &
-  Pick<WorktreeJumpPaletteTaskSearch, 'taskItems'> &
-  Pick<WorktreeJumpPaletteWorktrees, 'hasQuery'> &
+type WorktreeJumpPaletteListEntriesInput = WorktreeJumpPaletteSections & {
+  actionEntries?: PaletteItem[]
+  hasQuery: boolean
+} & Pick<WorktreeJumpPaletteTaskSearch, 'taskItems'> &
   Pick<WorktreeJumpPaletteLocalState, 'autoSelectedItemIdRef' | 'taskSourceUrl'> &
-  Pick<WorktreeJumpPaletteSections, 'middleLeadsSections' | 'handleExpandSection'> &
   Omit<WorktreeJumpPaletteBotScopeEntries, 'botScopeNote'>
 
 export function useWorktreeJumpPaletteListEntries({
@@ -41,11 +40,15 @@ export function useWorktreeJumpPaletteListEntries({
   handleExpandSection,
   middleLeadsSections,
   taskItems,
-  botScopeEntries
+  botScopeEntries,
+  actionEntries
 }: WorktreeJumpPaletteListEntriesInput) {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
   const { listEntries, defaultSelectionStart } = useMemo(() => {
+    if (actionEntries) {
+      return { listEntries: actionEntries, defaultSelectionStart: 0 }
+    }
     if (botScopeEntries) {
       return { listEntries: botScopeEntries, defaultSelectionStart: 0 }
     }
@@ -63,7 +66,6 @@ export function useWorktreeJumpPaletteListEntries({
       multiPrimaryLayout,
       visibleExtraSections
     } = paletteSections
-    // Exact entity matches keep priority; issue/PR URLs keep their jump and create rows first.
     const browserNavigationItem =
       taskSourceUrl || !paletteSections.hasExactEntityDestination
         ? middleItems.find(
@@ -181,7 +183,6 @@ export function useWorktreeJumpPaletteListEntries({
         )
       }
     }
-    // Issue/PR URLs put linked worktrees first for Enter-to-jump while keeping create underneath.
     if (taskSourceUrl) {
       if (visibleWorktreeItems.length > 0) {
         pushWorktreeSection()
@@ -249,6 +250,7 @@ export function useWorktreeJumpPaletteListEntries({
     return { listEntries: entries, defaultSelectionStart: 0 }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
   }, [
+    actionEntries,
     botScopeEntries,
     handleExpandSection,
     hasQuery,
@@ -279,7 +281,6 @@ export function useWorktreeJumpPaletteListEntries({
     () => getWorktreePaletteSelectionItemIds(listEntries, listEntryRenderKeys),
     [listEntries, listEntryRenderKeys]
   )
-  // null keeps the shared rule: first row, never an unasked Create.
   const defaultSelectionItemId = useMemo(
     () =>
       defaultSelectionStart > 0

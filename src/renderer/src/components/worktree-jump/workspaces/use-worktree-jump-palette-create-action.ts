@@ -32,13 +32,14 @@ export function useWorktreeJumpPaletteCreateAction({
   setDialogElement,
   resultsReady,
   revealResultsNow,
+  actionsOnly,
   ...createWorktreeInput
 }: WorktreeJumpPaletteCreateActionInput) {
   // A digit shortcut that lands before the rows exist waits for them instead of being dropped.
   const pendingRowJumpRef = useRef<number | null>(null)
   useLayoutEffect(() => {
-    digitShortcutItemsRef.current = paletteSections.visibleOpenTabItems
-  }, [digitShortcutItemsRef, paletteSections])
+    digitShortcutItemsRef.current = actionsOnly ? [] : paletteSections.visibleOpenTabItems
+  }, [actionsOnly, digitShortcutItemsRef, paletteSections])
   useEffect(() => {
     if (!visible || hasQuery || query.length > 0) {
       return

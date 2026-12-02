@@ -71,7 +71,8 @@ export function useWorktreeJumpPaletteQuickActions({
   settings,
   runtimeStatusByEnvironmentId,
   deferredQuery,
-  settingsResults
+  settingsResults,
+  actionsOnly
 }: WorktreeJumpPaletteQuickActionsInput) {
   const graphScope = useGitGraphScope(activeWorktreeId ?? '')
   const graphOwner = JSON.stringify([activeWorktreeId, graphScope?.route])
@@ -229,13 +230,19 @@ export function useWorktreeJumpPaletteQuickActions({
     ]
   )
   const middleItems = useMemo<(SettingsPaletteItem | QuickActionPaletteItem)[]>(() => {
-    const results = rankCmdJMiddleResults({
-      query: deferredQuery,
-      settingsResults,
-      actionResults: availableActions.actionResults
-    })
+    const results =
+      actionsOnly && !deferredQuery.trim()
+        ? availableActions.actionResults.map((result) => ({
+            ...result,
+            qualityClass: 'exact-intent' as const
+          }))
+        : rankCmdJMiddleResults({
+            query: deferredQuery,
+            settingsResults: actionsOnly ? [] : settingsResults,
+            actionResults: availableActions.actionResults
+          })
     const navigationAction = buildCmdJBrowserNavigationAction(deferredQuery)
-    if (navigationAction?.isAvailable(availableActions.context).available) {
+    if (!actionsOnly && navigationAction?.isAvailable(availableActions.context).available) {
       results.unshift({ ...navigationAction, order: 0, qualityClass: 'exact-intent' })
     }
     return results.map((result) =>
@@ -243,7 +250,7 @@ export function useWorktreeJumpPaletteQuickActions({
         ? { id: result.id, type: 'settings' as const, result }
         : { id: `quick-action:${result.id}`, type: 'quick-action' as const, result }
     )
-  }, [availableActions, deferredQuery, settingsResults])
+  }, [actionsOnly, availableActions, deferredQuery, settingsResults])
   return { prefetchCreateWorkspaceBaseForComposer, buildQuickActionContext, middleItems }
 }
 

@@ -1,5 +1,6 @@
 import type { ActivityMarkPatch } from '../../../shared/agent-status/activity-marks/activity-mark-patch'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
+import type { KeybindingActionId, WorktreePaletteOptions } from '../../../shared/keybindings/types'
 import type {
   RuntimeEditorTabReveal,
   RuntimeFileOpenPosition
@@ -44,7 +45,6 @@ import type {
   WorktreeStartupLaunch
 } from '../../../shared/worktree/creation/launch-types'
 import type { FeatureInteractionId } from '../../../shared/feature-education/interactions/feature-interaction-catalog'
-import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { BrowserFindSource } from '../../../shared/browser/guest-lifecycle/browser-find-source'
 import type {
   BrowserHistoryNavigateCommand,
@@ -118,8 +118,7 @@ export type UiCommandEventApi = {
   onToggleRightSidebar: (
     callback: (options?: { preferBrowserAddressBar?: boolean }) => void
   ) => () => void
-  /** `openOnly` comes from the View menu item, which opens but never closes the palette. */
-  onToggleWorktreePalette: (callback: (options?: { openOnly?: boolean }) => void) => () => void
+  onToggleWorktreePalette: (callback: (options?: WorktreePaletteOptions) => void) => () => void
   onToggleFloatingTerminal: (callback: () => void) => () => void
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void

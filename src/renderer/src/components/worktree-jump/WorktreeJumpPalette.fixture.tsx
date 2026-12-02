@@ -1,4 +1,5 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
+import { stubBots } from '../../component-fixtures/fixture-bots'
 import { useAppStore } from '@/store'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
@@ -126,11 +127,12 @@ const store: Partial<AppState> = {
   )
 }
 
-function paletteCase(query: string) {
+function paletteCase(query: string, mode?: 'actions') {
   return defineFixture({
     width: 900,
-    store,
+    store: { ...store, modalData: { mode } },
     setup: () => {
+      stubBots([])
       // Expose the activated workspace so keyboard Enter can be checked from outside the page.
       useAppStore.subscribe((state) => {
         document.documentElement.dataset.fixtureActiveWorktree = state.activeWorktreeId ?? ''
@@ -161,3 +163,5 @@ export const designDoc = paletteCase('design doc')
 export const exactTabTitle = paletteCase('roadmap')
 export const fullPathPaste = paletteCase('/work/centralized-notification/src/app.ts')
 export const empty = paletteCase('')
+export const actions = paletteCase('', 'actions')
+export const findAction = paletteCase('new', 'actions')

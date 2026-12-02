@@ -5,6 +5,9 @@ import type { WorktreeJumpPaletteController } from '../use-worktree-jump-palette
 export function getWorktreeJumpPaletteResultCount(
   controller: WorktreeJumpPaletteController
 ): number {
+  if (controller.actionsOnly) {
+    return controller.selectableItems.length
+  }
   return controller.hasQuery
     ? controller.worktreeItems.length +
         controller.projectTargetItems.length +
@@ -22,6 +25,12 @@ export function getWorktreeJumpPaletteEmptyState(
   title: string
   subtitle: string
 } {
+  if (controller.actionsOnly) {
+    return {
+      title: t('worktreeJumpPalette.actions.emptyTitle', 'No matching actions'),
+      subtitle: t('worktreeJumpPalette.actions.emptySubtitle', 'Try another action name.')
+    }
+  }
   if (controller.filterActive) {
     return {
       title: t('worktreeJumpPalette.filter.emptyTitle', 'No results match the active filter'),

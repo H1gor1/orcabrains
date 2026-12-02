@@ -89,8 +89,10 @@ describe('floating workspace shortcut gating', () => {
     const file: KeybindingOverrides = { 'floatingTerminal.toggle': ['Mod+J'] }
     expect(
       resolveKeybindingOverrides('darwin', file, inherited, INACTIVE)['worktree.palette']
-    ).toEqual(['Mod+J'])
-    expect(resolveKeybindingOverrides('darwin', file, inherited)['worktree.palette']).toEqual([])
+    ).toEqual(['Mod+J', 'DoubleTap+Shift'])
+    expect(resolveKeybindingOverrides('darwin', file, inherited)['worktree.palette']).toEqual([
+      'DoubleTap+Shift'
+    ])
   })
 
   it('keeps the same map object when nothing is stripped', () => {

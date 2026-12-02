@@ -2535,6 +2535,11 @@
     "activityWaitingSuffix": "activity waiting"
   },
   "worktreeJumpPalette": {
+    "actions": {
+      "emptyTitle": "No matching actions",
+      "emptySubtitle": "Try another action name.",
+      "placeholder": "Search actions..."
+    },
     "goToWebsite": "Go to {{value0}}",
     "openWebsiteInNewTab": "Open in a new browser tab",
     "websiteBadge": "Website",
@@ -27234,6 +27239,7 @@
   "keybindings": {
     "title": {
       "worktreePalette": "Search everything",
+      "worktreeActions": "Find action",
       "worktreeNavigateUp": "Previous worktree",
       "worktreeNavigateDown": "Next worktree",
       "workspaceCreate": "Create worktree",

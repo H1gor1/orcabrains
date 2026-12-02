@@ -37,7 +37,7 @@ export function useWorktreeJumpPaletteController({
   const storeState = useWorktreeJumpPaletteStoreState({ visible, lingering, resultsReady })
   const localState = useWorktreeJumpPaletteLocalState({ createLookupGuard, visible })
   // Showing only bots, every other section keeps the inputs it had, so none of its work reruns.
-  const scoped = localState.scope === 'bots'
+  const scoped = !storeState.actionsOnly && localState.scope === 'bots'
   const othersLocal = scoped
     ? {
         ...localState,
@@ -74,7 +74,7 @@ export function useWorktreeJumpPaletteController({
   const paletteSearchContext = usePaletteSearchEvaluationContext(paletteEvaluationSnapshot)
   const evaluation = { paletteSearchContext }
   const taskUrl = useWorktreeJumpPaletteTaskUrl({
-    visible,
+    visible: visible && !storeState.actionsOnly,
     createWorktreeName: othersLocal.createWorktreeName,
     taskSourceUrl: localState.taskSourceUrl,
     createLookupGuard
@@ -85,7 +85,7 @@ export function useWorktreeJumpPaletteController({
     ...storeState,
     ...othersLocal,
     ...filter,
-    visible: visible && !scoped
+    visible: visible && !scoped && !storeState.actionsOnly
   })
   const worktrees = useWorktreeJumpPaletteWorktrees({
     ...storeState,
@@ -97,7 +97,7 @@ export function useWorktreeJumpPaletteController({
     ...localState,
     ...filter,
     ...evaluation,
-    visible,
+    visible: visible && !storeState.actionsOnly,
     scoped
   })
   const openTabs = useWorktreeJumpPaletteOpenTabs({
@@ -148,6 +148,7 @@ export function useWorktreeJumpPaletteController({
     handleExpandSection: sections.handleExpandSection
   })
   const listEntries = useWorktreeJumpPaletteListEntries({
+    actionEntries: storeState.actionsOnly ? quickActions.middleItems : undefined,
     ...localState,
     ...botScopeEntries,
     ...worktrees,
@@ -172,7 +173,7 @@ export function useWorktreeJumpPaletteController({
   })
   const botScope = useWorktreeJumpPaletteBotScope({
     ...localState,
-    visible,
+    visible: visible && !storeState.actionsOnly,
     handleQueryChange: selectionLifecycle.handleQueryChange
   })
   const selectionActions = useWorktreeJumpPaletteSelectionActions({
@@ -221,7 +222,8 @@ export function useWorktreeJumpPaletteController({
     botScopeNote: botScopeEntries.botScopeNote,
     paletteNowMs: worktrees.hasQuery ? paletteSearchContext.nowMs : storeState.paletteNowMs,
     emojiInput,
-    ...createAction
+    ...createAction,
+    showCreateAction: !storeState.actionsOnly && sections.showCreateAction
   }
 }
 
