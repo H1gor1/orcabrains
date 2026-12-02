@@ -243,15 +243,14 @@ function WorkspaceDebugToolWindow({
       actionVersion.current++
       setBusy(true)
       setError('')
-      try {
-        await action()
-        setSnapshot(await targetApi.read(workspace.worktreeId))
-      } catch (failure) {
-        setError(formatDebugError(failure))
-      } finally {
-        actionInProgress.current = false
-        setBusy(false)
-      }
+      await Promise.resolve()
+        .then(action)
+        .then(() => targetApi.read(workspace.worktreeId))
+        .then(setSnapshot, (failure) => setError(formatDebugError(failure)))
+        .finally(() => {
+          actionInProgress.current = false
+          setBusy(false)
+        })
     },
     [workspace.worktreeId]
   )

@@ -4,6 +4,7 @@ import { isWslUncPath } from '../../shared/file-access/wsl-paths'
 import { isFolderRepo } from '../../shared/repository/repo-kind'
 import { isFolderWorkspaceInstanceId, splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
+import { listWorktreeGraph } from '../git/worktrees/catalog/worktree-scan-cache'
 import { getAllowedRoots } from '../ipc/filesystem/access/filesystem-allowed-roots'
 import { hasRemoteFilesystemOwner } from '../ipc/filesystem/access/remote-filesystem-owner'
 import {
@@ -12,7 +13,6 @@ import {
 } from '../ipc/worktrees/folder-workspace-model'
 import { resolveRegisteredWorktreePath } from '../ipc/worktrees/removal/registered-worktree-roots-cache'
 import type { Store } from '../persistence/loading-store/store'
-import { listRepoWorktreeGraph } from '../workspaces/catalog/repo-worktrees'
 
 async function resolveOptionalCanonicalPath(targetPath: string): Promise<string | null> {
   try {
@@ -90,7 +90,7 @@ export async function verifyRegisteredWorktreeIdentity(
     if (repoCanonical === canonicalTarget) {
       return
     }
-    const graph = await listRepoWorktreeGraph(repo).catch(() => [])
+    const graph = await listWorktreeGraph(repo.path).catch(() => [])
     for (const worktree of graph) {
       if ((await resolveOptionalCanonicalPath(worktree.path)) === canonicalTarget) {
         return
