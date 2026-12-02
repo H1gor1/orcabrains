@@ -1,29 +1,48 @@
+import type { JavaDebugTarget } from '../../../../../shared/ide-debug/java-debug-contract'
+
+export type RunConfigurationKind = 'java' | 'spring-boot' | 'docker-compose' | 'node' | 'shell'
+
+export type DockerComposeTarget = {
+  file: string
+  project?: string
+  service?: string
+}
+
 export type RunConfiguration = {
   id: string
   name: string
   command: string
   directory: string
+  kind?: RunConfigurationKind
   node?: { entry: string; args: string[] }
   java?: Omit<JavaDebugTarget, 'cwd'>
+  dockerCompose?: DockerComposeTarget
 }
+
+export const RUN_CONFIGURATION_KINDS: readonly RunConfigurationKind[] = [
+  'docker-compose',
+  'spring-boot',
+  'java',
+  'node',
+  'shell'
+]
+
+export const RUN_CONFIGURATIONS_CHANGED_EVENT = 'orca:run-configurations-changed'
 
 const STORAGE_PREFIX = 'orca.services.run-configurations.v1:'
 
-function isRunConfiguration(value: unknown): value is RunConfiguration {
+function isRunConfigurationKind(value: unknown): value is RunConfigurationKind {
   return (
-    value !== null &&
-    typeof value === 'object' &&
-    'id' in value &&
-    typeof value.id === 'string' &&
-    'name' in value &&
-    typeof value.name === 'string' &&
-    'command' in value &&
-    typeof value.command === 'string' &&
-    'directory' in value &&
-    typeof value.directory === 'string' &&
-    (!('node' in value) || isNodeTarget(value.node)) &&
-    (!('java' in value) || isJavaTarget(value.java))
+    value === 'java' ||
+    value === 'spring-boot' ||
+    value === 'docker-compose' ||
+    value === 'node' ||
+    value === 'shell'
   )
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }
 
 function isNodeTarget(value: unknown): boolean {
@@ -35,10 +54,6 @@ function isNodeTarget(value: unknown): boolean {
     'args' in value &&
     isStringArray(value.args)
   )
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }
 
 function isJavaTarget(value: unknown): boolean {
@@ -58,6 +73,63 @@ function isJavaTarget(value: unknown): boolean {
     'args' in value &&
     isStringArray(value.args)
   )
+}
+
+function isDockerComposeTarget(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'file' in value &&
+    typeof value.file === 'string' &&
+    (!('project' in value) || value.project === undefined || typeof value.project === 'string') &&
+    (!('service' in value) || value.service === undefined || typeof value.service === 'string')
+  )
+}
+
+function isRunConfiguration(value: unknown): value is RunConfiguration {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'command' in value &&
+    typeof value.command === 'string' &&
+    'directory' in value &&
+    typeof value.directory === 'string' &&
+    (!('kind' in value) || value.kind === undefined || isRunConfigurationKind(value.kind)) &&
+    (!('node' in value) || value.node === undefined || isNodeTarget(value.node)) &&
+    (!('java' in value) || value.java === undefined || isJavaTarget(value.java)) &&
+    (!('dockerCompose' in value) ||
+      value.dockerCompose === undefined ||
+      isDockerComposeTarget(value.dockerCompose))
+  )
+}
+
+export function inferRunConfigurationKind(
+  configuration: Pick<RunConfiguration, 'kind' | 'java' | 'node' | 'dockerCompose'>
+): RunConfigurationKind {
+  if (isRunConfigurationKind(configuration.kind)) {
+    return configuration.kind
+  }
+  if (configuration.dockerCompose) {
+    return 'docker-compose'
+  }
+  if (configuration.java) {
+    return 'java'
+  }
+  if (configuration.node) {
+    return 'node'
+  }
+  return 'shell'
+}
+
+export function isDebuggableRunConfiguration(
+  configuration: Pick<RunConfiguration, 'kind' | 'java' | 'node' | 'dockerCompose'>
+): boolean {
+  const kind = inferRunConfigurationKind(configuration)
+  return kind === 'java' || kind === 'spring-boot' || kind === 'node'
 }
 
 export function readRunConfigurations(workspaceKey: string): RunConfiguration[] {
@@ -87,6 +159,10 @@ export function updateRunConfiguration(
   } else {
     localStorage.removeItem(key)
   }
+  window.dispatchEvent(
+    new CustomEvent(RUN_CONFIGURATIONS_CHANGED_EVENT, {
+      detail: { workspaceKey, configurations }
+    })
+  )
   return configurations
 }
-import type { JavaDebugTarget } from '../../../../../shared/ide-debug/java-debug-contract'

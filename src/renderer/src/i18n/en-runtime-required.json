@@ -3545,6 +3545,16 @@
       "suspendExitedWithoutCode": "Suspend exited with code unknown."
     }
   },
+  "ide": {
+    "services": {
+      "containersCount_one": "Containers ({{count}})",
+      "containersCount_other": "Containers ({{count}})",
+      "imagesCount_one": "Images ({{count}})",
+      "imagesCount_other": "Images ({{count}})",
+      "runCount_one": "Run ({{count}})",
+      "runCount_other": "Run ({{count}})"
+    }
+  },
   "jira": {
     "workspace": {
       "linkedCount_one": "{{count}} workspace linked to {{key}}",

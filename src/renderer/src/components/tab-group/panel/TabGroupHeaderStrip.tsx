@@ -15,6 +15,8 @@ import type { ClientHostedBrowserRow } from '../../../../../shared/browser/clien
 import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { resolveClientHostedBrowserRowStripGroupId } from '../../tab-bar/browser-tabs/client-hosted-browser-row-strip-placement'
 import { holdTabStripPointerGestureUntilRelease } from '../../tab-bar/strip/tab-strip-pointer-gesture'
+import { RunConfigurationToolbar } from '../../ide-run-toolbar/RunConfigurationToolbar'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
@@ -41,6 +43,8 @@ export function TabGroupHeaderStrip({
 }: TabGroupHeaderStripProps): React.JSX.Element {
   const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
+  const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
+  const activeView = useAppStore((state) => state.activeView)
   const swapSidebarPositions = useAppStore(selectSwapSidebarPositions)
   const reserveRightTitlebarSpace =
     !swapSidebarPositions && reserveClosedExplorerToggleSpace && !rightSidebarOpen
@@ -214,6 +218,13 @@ export function TabGroupHeaderStrip({
             onCloseGroup={commands.closeGroup}
           />
         </div>
+        {!swapSidebarPositions &&
+        reserveClosedExplorerToggleSpace &&
+        worktreeId !== FLOATING_TERMINAL_WORKTREE_ID &&
+        activeWorktreeId === worktreeId &&
+        activeView === 'terminal' ? (
+          <RunConfigurationToolbar />
+        ) : null}
         {/* Why: this no-drag spacer keeps right-sidebar controls clickable. */}
         {reserveRightTitlebarSpace ? (
           <div

@@ -14,6 +14,8 @@ import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
+import { IdeBottomDock } from '../components/ide-bottom-dock/IdeBottomDock'
+import { EditConfigurationsDialog } from '../components/ide-run-toolbar/EditConfigurationsDialog'
 import type { VirtualizedScrollAnchor } from '../lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import { TitlebarLeftControls } from './chrome/TitlebarLeftControls'
 import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
@@ -314,6 +316,7 @@ export function AppWorkspaceShell(props: {
                       </Suspense>
                     </TerminalWorkbenchContainer>
                   ) : null}
+                  {layout.terminalWorkbenchVisible ? <IdeBottomDock /> : null}
                   <Suspense fallback={null}>
                     <RecoverableRenderErrorBoundary
                       boundaryId={`page.${layout.activeView}`}
@@ -359,6 +362,7 @@ export function AppWorkspaceShell(props: {
           </RecoverableRenderErrorBoundary>
         ) : null}
       </div>
+      <EditConfigurationsDialog />
     </RecoverableRenderErrorBoundary>
   )
 }
