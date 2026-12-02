@@ -17,6 +17,7 @@ import { resolveBuildSourceCommit } from './config/scripts/build-identity/build-
 export default defineConfig({
   root: resolve('src/renderer'),
   cacheDir: resolve('.cache/vite/web'),
+  optimizeDeps: { include: ['typescript-api'] },
   // Resolve assets relatively for reverse-proxy pairing prefixes such as /orca/web-index.html.
   base: './',
   plugins: [

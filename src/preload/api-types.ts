@@ -88,6 +88,7 @@ import type {
   WorkspacePortsApi
 } from './api/workspaces/workspace-port-api'
 import type { LinkPreviewApi } from './api/link-preview/link-preview-api'
+import type { JavaDefinitionApi } from '../shared/editor-language/java-definition-contract'
 import type { WorkspaceSessionApi } from './api/workspaces/workspace-session-api'
 import type {
   FolderWorkspacesApi,
@@ -112,6 +113,7 @@ export type PreloadApi = {
   workspaceCleanup: WorkspaceCleanupApi
   workspaceSpace: WorkspaceSpaceApi
   workspacePorts: WorkspacePortsApi
+  javaDefinition?: JavaDefinitionApi
   linkPreview: LinkPreviewApi
   pty: PtyApi
   feedback: FeedbackApi

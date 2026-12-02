@@ -260,6 +260,8 @@ export const electronViteConfig: UserConfig = {
   renderer: {
     // Shared node_modules installs must not share dependency optimization state across worktrees.
     cacheDir: resolve('.cache/vite/renderer'),
+    // Discovery inside the lazy definition worker would otherwise reload the dev renderer on the first jump.
+    optimizeDeps: { include: ['typescript-api'] },
     define: {
       ORCA_BUILD_COMMIT: ORCA_BUILD_COMMIT_LITERAL,
       ...DARK_BUILD_DEFINES

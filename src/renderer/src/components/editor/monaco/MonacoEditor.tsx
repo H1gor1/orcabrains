@@ -38,6 +38,7 @@ import {
 import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-model-rekey-carry'
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
+import { useMonacoDefinitionNavigation } from './definition/use-monaco-definition-navigation'
 
 type MonacoEditorProps = {
   fileId: string
@@ -94,6 +95,14 @@ export default function MonacoEditor({
   const [mountedEditor, setMountedEditor] = useState<editor.IStandaloneCodeEditor | null>(null)
   const [autoHeightContentHeight, setAutoHeightContentHeight] = useState<number | null>(null)
   const language = usePluginSyntaxLanguage(filePath, coreLanguage)
+  useMonacoDefinitionNavigation(
+    mountedEditor,
+    fileId,
+    worktreeId,
+    viewStateId,
+    language,
+    !readOnly && !passiveMirror
+  )
   const languageRef = useRef(language)
   useEffect(
     () => applyModelLanguage([mountedEditor?.getModel()], language),
