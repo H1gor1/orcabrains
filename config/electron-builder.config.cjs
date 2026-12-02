@@ -200,6 +200,14 @@ const emojiShortcodeDatasetResource = {
 const journalFileLockBuildDir = 'native/journal-file-lock/.build'
 const orcaSidecarBuildDir = 'native/orca-sidecar/.build'
 const orcaTerminalHostBuildDir = 'native/orca-terminal-host/.build'
+function javaAnalyzerExtraResource(platform) {
+  return {
+    from: `native/java-analyzer/.build/${platform}-\${arch}`,
+    to: 'bin',
+    filter: [platform === 'win32' ? 'java-analyzer.exe' : 'java-analyzer']
+  }
+}
+
 const commonExtraResources = [
   {
     from: `${journalFileLockBuildDir}/\${arch}`,
@@ -215,6 +223,10 @@ const commonExtraResources = [
     from: `${orcaTerminalHostBuildDir}/\${arch}`,
     to: 'bin',
     filter: ['orca-terminal-host', 'orca-terminal-host.exe']
+  },
+  {
+    from: 'native/java-analyzer/NOTICE',
+    to: 'licenses/java-analyzer.txt'
   },
   relayExtraResource,
   orcadTemplateExtraResource,
@@ -489,6 +501,12 @@ module.exports = {
       ensureProviderExec(context.electronPlatformName, context.arch)
     }
     return Promise.all([
+      import('./scripts/native-build/build-java-analyzer.mjs').then(({ buildJavaAnalyzer }) =>
+        buildJavaAnalyzer({
+          platform: context.electronPlatformName,
+          arch: normalizeElectronArchitecture(context.arch)
+        })
+      ),
       import('./scripts/native-build/build-journal-file-lock.mjs').then(
         ({ buildJournalFileLock }) => {
           const lockName =
@@ -546,6 +564,17 @@ module.exports = {
         : join(context.appOutDir, 'resources')
     if (!existsSync(resourcesDir)) {
       throw new Error(`Missing packaged resources directory: ${resourcesDir}`)
+    }
+    const javaAnalyzer = join(
+      resourcesDir,
+      'bin',
+      context.electronPlatformName === 'win32' ? 'java-analyzer.exe' : 'java-analyzer'
+    )
+    if (!existsSync(javaAnalyzer) || !lstatSync(javaAnalyzer).isFile()) {
+      throw new Error(`Missing packaged Java analyzer: ${javaAnalyzer}`)
+    }
+    if (context.electronPlatformName !== 'win32') {
+      chmodSync(javaAnalyzer, 0o755)
     }
     // FpmTarget replaces this with deb/rpm while building those artifacts from the shared app tree.
     if (context.electronPlatformName === 'linux') {
@@ -708,6 +737,7 @@ module.exports = {
     }
     chmodUnixCliLaunchers(resourcesDir, context.electronPlatformName)
     if (context.electronPlatformName === 'darwin') {
+      await signMacStandaloneHelper(javaAnalyzer, 'Java analyzer', context.packager)
       await signMacStandaloneHelper(
         join(resourcesDir, 'bin', 'journal-file-lock'),
         'journal file lock',
@@ -778,6 +808,7 @@ module.exports = {
     ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
       ...commonExtraResources,
+      javaAnalyzerExtraResource('win32'),
       ...windowsRuntimeResources,
       {
         from: 'resources/win32/bin/orca.cmd',
@@ -861,6 +892,7 @@ module.exports = {
     notarize: isMacRelease,
     extraResources: [
       ...commonExtraResources,
+      javaAnalyzerExtraResource('darwin'),
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/orca',
@@ -944,6 +976,7 @@ module.exports = {
     },
     extraResources: [
       ...commonExtraResources,
+      javaAnalyzerExtraResource('linux'),
       ...createPackagedRuntimeNodeModuleResources('linux'),
       {
         from: 'native/wayland-clipboard/.build/${arch}/orca-wayland-clipboard',

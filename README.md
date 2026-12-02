@@ -44,7 +44,7 @@ No app, adicione a pasta ou o repositório da sua aplicação e abra o workspace
 
 ## Navegue pelas definições Java
 
-Instale o binário da [release v0.3.11 do java-analyzer](https://github.com/l0ng-ai/java-analyzer/releases/tag/v0.3.11), coloque-o no `PATH` e reinicie o OrcaBrains. Você também pode iniciar o app com `ORCA_JAVA_ANALYZER` apontando para o caminho absoluto do binário. O servidor em Rust usa o JDK para ler as classes da plataforma.
+O OrcaBrains inclui o [java-analyzer v0.3.11](https://github.com/l0ng-ai/java-analyzer/releases/tag/v0.3.11) nos pacotes desktop para Linux, macOS e Windows. O servidor em Rust usa o JDK que você já tem no projeto para ler as classes da plataforma.
 
 Ao abrir um arquivo Java no desktop local, o OrcaBrains começa a indexar a worktree ou pasta. **Ctrl+clique** (**⌘+clique** no Mac) abre declarações nos fontes do workspace, inclusive de outros módulos importados. O servidor recebe o texto da aba atual, incluindo mudanças ainda sem salvar. Se o servidor estiver indisponível ou a busca não encontrar um destino no workspace, o OrcaBrains tenta a navegação pelo `javac`.
 
@@ -96,6 +96,8 @@ Em um projeto Gradle, os caminhos mais comuns são `build/classes/java/main` par
 - A execução de comandos em **Services** usa o terminal do workspace. A depuração Java e Node.js exige um workspace local.
 
 ## Desenvolvimento
+
+Ao rodar o app pelo checkout, `pnpm build:java-analyzer` prepara o mesmo servidor que vai no instalador. Para testar outro binário, inicie o app com `ORCA_JAVA_ANALYZER` apontando para o caminho absoluto.
 
 ```bash
 pnpm check:changed --base=HEAD

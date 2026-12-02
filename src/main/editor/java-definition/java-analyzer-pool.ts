@@ -1,4 +1,5 @@
-import { delimiter, isAbsolute } from 'node:path'
+import { delimiter, isAbsolute, join } from 'node:path'
+import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type {
   JavaDefinition,
   JavaDefinitionRequest
@@ -19,6 +20,28 @@ async function resolveJavaAnalyzer(): Promise<string | null> {
   const override = process.env.ORCA_JAVA_ANALYZER
   if (override !== undefined) {
     return isAbsolute(override) ? resolveExecutableCommandAsync(override) : null
+  }
+  const name = process.platform === 'win32' ? 'java-analyzer.exe' : 'java-analyzer'
+  if (process.resourcesPath) {
+    const bundled = await resolveExecutableCommandAsync(join(process.resourcesPath, 'bin', name))
+    if (bundled) {
+      return bundled
+    }
+  }
+  if (hasAppEnvironment() && !getAppEnvironment().isPackaged()) {
+    const built = await resolveExecutableCommandAsync(
+      join(
+        getAppEnvironment().getAppPath(),
+        'native',
+        'java-analyzer',
+        '.build',
+        `${process.platform}-${process.arch}`,
+        name
+      )
+    )
+    if (built) {
+      return built
+    }
   }
   const pathEnv = (process.env.PATH ?? process.env.Path ?? '')
     .split(delimiter)
