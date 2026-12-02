@@ -27,6 +27,7 @@ import { ActivityThreadCollapseContext } from '@/components/activity/thread-list
 import { useSidebarProjectDrop } from './project-admission/drop/useSidebarProjectDrop'
 import { useWorkspaceBoardPanel } from './workspace-board/surface/useWorkspaceBoardPanel'
 import { useWorkspaceRevealBodyRedirect } from './worktree-list/navigation/use-workspace-reveal-body-redirect'
+import { selectSwapSidebarPositions } from '@/app-shell/chrome/sidebar-placement'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { SidebarActivityBody } from './sidebar-activity-body'
@@ -96,6 +97,7 @@ function Sidebar({
 }: SidebarProps): React.JSX.Element {
   // Whether the list shows: collapsed on a rail page (rail on) while the saved choice stays.
   const sidebarOpen = useAppStore(selectWorkspaceListOpen)
+  const swapSidebarPositions = useAppStore(selectSwapSidebarPositions)
   // Why the saved choice: a rail page only hides the rows (zero width, inert), so their drafts, open dialogs, sort
   // session and smart-sort latch survive the visit; only the user's own collapse unmounts them.
   const rowsMounted = useAppStore((s) => s.sidebarOpen)
@@ -193,7 +195,7 @@ function Sidebar({
     width: sidebarWidth,
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
-    deltaSign: 1,
+    deltaSign: swapSidebarPositions ? -1 : 1,
     setWidth: setSidebarWidth,
     onDraftWidthChange: setSidebarLiveWidth
   })
@@ -298,7 +300,12 @@ function Sidebar({
   return (
     <TooltipProvider>
       {/* Why: the handle lives outside the clipped sidebar so its outer half isn't cut off. */}
-      <div className="relative flex min-h-0 flex-shrink-0 scrollbar-sleek-parent">
+      <div
+        className={cn(
+          'relative flex min-h-0 flex-shrink-0 scrollbar-sleek-parent',
+          swapSidebarPositions && 'order-last'
+        )}
+      >
         <div
           ref={sidebarRef}
           data-sidebar-content-shell=""
@@ -369,7 +376,11 @@ function Sidebar({
               data-sidebar-resize-handle=""
               className={cn(
                 WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME,
-                drawerCoversSeam && WORKTREE_SIDEBAR_RESIZE_HANDLE_UNDER_DRAWER_CLASS_NAME,
+                swapSidebarPositions && 'right-auto -left-[9px]',
+                drawerCoversSeam &&
+                  (swapSidebarPositions
+                    ? 'right-auto -left-1.5 w-3'
+                    : WORKTREE_SIDEBAR_RESIZE_HANDLE_UNDER_DRAWER_CLASS_NAME),
                 isResizing && 'bg-ring/10'
               )}
               onMouseDown={onResizeStart}
@@ -377,6 +388,7 @@ function Sidebar({
             <div
               className={cn(
                 WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME,
+                swapSidebarPositions && 'right-auto -left-px',
                 isResizing && 'bg-ring'
               )}
             />

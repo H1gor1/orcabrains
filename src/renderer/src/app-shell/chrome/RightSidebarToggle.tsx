@@ -7,7 +7,10 @@ import { useAppStore } from '../../store'
 import { useBotForWorkspace } from '../../components/bots/bot-workspace'
 import { useBotNeedsYouCount, useBotNow } from '../../components/bots/use-bot-now'
 
-export function RightSidebarToggle(): React.JSX.Element {
+export function RightSidebarToggle({
+  side = 'right',
+  compact = false
+}: { side?: 'left' | 'right'; compact?: boolean } = {}): React.JSX.Element {
   const t = useTranslate()
   const toggleRightSidebar = useAppStore((s) => s.toggleRightSidebar)
   const rightSidebarShortcutLabel = useShortcutLabel('sidebar.right.toggle')
@@ -23,16 +26,24 @@ export function RightSidebarToggle(): React.JSX.Element {
           defaultValue_one: 'Show panel · {{count}} needs you'
         })
       : null
+  const margin = compact ? 'mr-1' : side === 'left' ? 'ml-2' : 'mr-2'
+  const label =
+    side === 'left'
+      ? t('workspace.panels.toggleFilesAndGit', 'Toggle Files and Git panel')
+      : compact
+        ? t('auto.components.right.sidebar.index.e8e2e4ce74', 'Toggle right sidebar')
+        : t('auto.App.9e0b441a91', 'Toggle right sidebar')
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          className="sidebar-toggle relative mr-2"
+          type="button"
+          className={`sidebar-toggle relative ${margin}`}
           onClick={toggleRightSidebar}
           {...keepPaneFocusPressProps}
-          aria-label={needsYouLabel ?? t('auto.App.9e0b441a91', 'Toggle right sidebar')}
+          aria-label={needsYouLabel ?? label}
         >
-          <SidebarToggleIcon side="right" size={16} />
+          <SidebarToggleIcon side={side} size={16} />
           {needsYouLabel ? (
             <span
               aria-hidden
@@ -45,9 +56,25 @@ export function RightSidebarToggle(): React.JSX.Element {
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={6}>
         {needsYouLabel ??
-          t('auto.App.c184e056de', 'Toggle right sidebar ({{value0}})', {
-            value0: rightSidebarShortcutLabel
-          })}
+          (side === 'left'
+            ? t(
+                'workspace.panels.toggleFilesAndGitShortcut',
+                'Toggle Files and Git panel ({{shortcut}})',
+                {
+                  shortcut: rightSidebarShortcutLabel
+                }
+              )
+            : compact
+              ? t(
+                  'auto.components.right.sidebar.index.9fffaf17c1',
+                  'Toggle right sidebar ({{value0}})',
+                  {
+                    value0: rightSidebarShortcutLabel
+                  }
+                )
+              : t('auto.App.c184e056de', 'Toggle right sidebar ({{value0}})', {
+                  value0: rightSidebarShortcutLabel
+                }))}
       </TooltipContent>
     </Tooltip>
   )

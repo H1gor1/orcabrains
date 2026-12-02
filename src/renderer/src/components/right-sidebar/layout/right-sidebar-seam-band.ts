@@ -4,9 +4,12 @@ import { useEffect, useRef, type RefObject } from 'react'
 const RIGHT_SIDEBAR_SEAM_BAND_PX = 8
 
 /** Starts at the seam, not past the handle: a sticky header or a fractional zoom can sit over it. */
-function isInRightSidebarSeamBand(clientX: number, seamLeft: number): boolean {
-  const offset = clientX - seamLeft
-  return offset >= 0 && offset < RIGHT_SIDEBAR_SEAM_BAND_PX
+export function sidebarSeamOffset(
+  clientX: number,
+  bounds: DOMRect,
+  edge: 'left' | 'right'
+): number {
+  return edge === 'left' ? clientX - bounds.left : bounds.right - clientX
 }
 
 type SeamBandProps = Pick<
@@ -22,13 +25,14 @@ type SeamBandProps = Pick<
  *  stay native and the workspace's scrollbars stay uncovered. Spread the result on the panel column. */
 export function useRightSidebarSeamBand({
   enabled,
+  seamEdge = 'left',
   containerRef,
   handleRef,
   startResize
 }: {
   /** False while the panel is collapsed. */
   enabled: boolean
-  /** The sidebar's outer box; its left edge is the seam. */
+  seamEdge?: 'left' | 'right'
   containerRef: RefObject<HTMLElement | null>
   handleRef: RefObject<HTMLElement | null>
   startResize: (event: React.MouseEvent) => void
@@ -47,8 +51,12 @@ export function useRightSidebarSeamBand({
     ) {
       return false
     }
-    const seam = containerRef.current?.getBoundingClientRect().left
-    return seam !== undefined && isInRightSidebarSeamBand(event.clientX, seam)
+    const bounds = containerRef.current?.getBoundingClientRect()
+    if (!bounds) {
+      return false
+    }
+    const offset = sidebarSeamOffset(event.clientX, bounds, seamEdge)
+    return offset >= 0 && offset < RIGHT_SIDEBAR_SEAM_BAND_PX
   }
   const setHot = (element: HTMLElement | null, on: boolean): void => {
     if (!element || (hotRef.current === element) === on) {

@@ -10,7 +10,8 @@ type LeftColumnLayout = Pick<
   | 'listHiddenByRailPage'
   | 'leftTitlebarChromeLayout'
   | 'leftSidebarStyle'
->
+> &
+  Partial<Pick<AppChromeLayout, 'swapSidebarPositions'>>
 
 /**
  * The left titlebar, the optional app rail and the workspace list.
@@ -35,12 +36,13 @@ export function AppShellLeftColumn({
   list: React.ReactNode
 }): React.JSX.Element {
   const railOn = layout.appRailVisible
+  const swapped = layout.swapSidebarPositions === true
   const { shouldMount, isFloating } = layout.leftTitlebarChromeLayout
   const listInColumn = layout.showSidebar && (railOn || shouldMount)
   const listDirect = layout.showSidebar && !railOn && !shouldMount
   // The header follows the chrome layout, not the list's slot: with the rail on the list is always in the column.
   const header =
-    listInColumn && shouldMount ? (
+    !swapped && listInColumn && shouldMount ? (
       <div
         key="titlebar-left"
         // The floating header covers the center border; restore the seam and size to its own controls.
@@ -82,8 +84,8 @@ export function AppShellLeftColumn({
         data-app-left-column=""
         className={
           railOn
-            ? 'relative flex min-h-0 shrink-0 flex-row'
-            : `flex min-h-0 flex-col shrink-0${layout.sidebarOpen ? '' : ' relative w-0 overflow-visible'}`
+            ? `relative flex min-h-0 shrink-0 ${swapped ? 'order-last flex-row-reverse' : 'flex-row'}`
+            : `flex min-h-0 flex-col shrink-0${swapped ? ' order-last' : ''}${layout.sidebarOpen ? '' : ' relative w-0 overflow-visible'}`
         }
       >
         {header}
@@ -91,7 +93,7 @@ export function AppShellLeftColumn({
           // One stable position across views so a page switch never remounts the rail and drops keyboard focus.
           <div key="app-rail" className="flex min-h-0 shrink-0 flex-col">
             {/* The left titlebar covers this gap so the traffic-light row spans rail and list. */}
-            {shouldMount ? <div className="h-(--app-header-height) shrink-0" /> : null}
+            {!swapped && shouldMount ? <div className="h-(--app-header-height) shrink-0" /> : null}
             {rail}
           </div>
         ) : null}
@@ -105,7 +107,9 @@ export function AppShellLeftColumn({
               railOn
                 ? `flex min-h-0 shrink-0${
                     layout.sidebarOpen
-                      ? ' mt-(--app-header-height)'
+                      ? shouldMount && !swapped
+                        ? ' mt-(--app-header-height)'
+                        : ''
                       : layout.listHiddenByRailPage
                         ? ' w-0 overflow-hidden'
                         : ' w-0'

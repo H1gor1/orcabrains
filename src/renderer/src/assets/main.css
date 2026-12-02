@@ -1716,6 +1716,12 @@ html.native-shell .app-layout {
   left: 0.5px;
 }
 
+.panel-drag-handle.is-vertical.is-edge-right > .panel-drag-handle-band {
+  left: auto;
+  right: 0.5px;
+  transform: translateX(50%);
+}
+
 .panel-drag-handle.is-horizontal > .panel-drag-handle-band {
   left: 0;
   right: 0;
@@ -1751,8 +1757,8 @@ html.native-shell .app-layout {
   transform: translateY(-50%);
 }
 
-/* The right sidebar's borderLeft paints the resting 1px line; reveal the handle line only when active. */
-.panel-drag-handle.is-edge-left > .panel-drag-handle-band::before {
+/* The sidebar border paints the resting line; reveal the handle line only when active. */
+.panel-drag-handle:is(.is-edge-left, .is-edge-right) > .panel-drag-handle-band::before {
   background-color: color-mix(
     in srgb,
     var(--split-divider-hover) var(--split-divider-hover-line-mix),
@@ -1860,8 +1866,21 @@ html.native-shell .app-layout {
   border-bottom-color: transparent;
 }
 
+[data-swapped-sidebars],
+[data-swapped-sidebars] [data-app-left-column],
+[data-swapped-sidebars] [data-workspace-shell-columns],
+[data-swapped-sidebars] [data-files-git-panel='left'] {
+  reading-flow: flex-visual;
+}
+
+[data-swapped-sidebars] [data-app-rail-nav] {
+  border-right-width: 0;
+  border-left-width: 1px;
+}
+
 [data-rail-page-active] [data-app-rail-nav] {
   border-right-color: transparent;
+  border-left-color: transparent;
 }
 
 /* Reserve the same 36px baseline (4px drag strip + 32px tabs) for macOS traffic lights and sidebar chrome. */
@@ -2006,6 +2025,10 @@ html.native-shell .app-layout {
 /* Reserve the fixed window-controls overlay width so the right-sidebar close button stays reachable. */
 .right-sidebar-header-inset {
   padding-right: var(--window-controls-width, 0px);
+}
+
+[data-files-git-panel='left'] :is(.right-sidebar-header-inset, .right-sidebar-header-side-inset) {
+  padding-right: 0;
 }
 
 /* Offset the side activity strip below the fixed window controls. */
@@ -3340,9 +3363,15 @@ html.native-shell .app-layout {
   animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
 }
 
+[data-sidebar-drawer-side='right'] {
+  --workspace-board-reveal-inset: 0 0 0 100%;
+  --workspace-board-shadow-offset: -1px;
+}
+
 /* Attached sidebar boards need no floating Sheet haze. */
 .workspace-kanban-sheet-content {
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--worktree-sidebar-border) 80%, transparent);
+  box-shadow: inset var(--workspace-board-shadow-offset, 1px) 0 0
+    color-mix(in srgb, var(--worktree-sidebar-border) 80%, transparent);
   backdrop-filter: none;
 }
 
@@ -3384,7 +3413,7 @@ html.native-shell .app-layout {
 
 @keyframes workspace-kanban-sheet-in {
   from {
-    clip-path: inset(0 100% 0 0);
+    clip-path: inset(var(--workspace-board-reveal-inset, 0 100% 0 0));
   }
 
   to {
@@ -3398,7 +3427,7 @@ html.native-shell .app-layout {
   }
 
   to {
-    clip-path: inset(0 100% 0 0);
+    clip-path: inset(var(--workspace-board-reveal-inset, 0 100% 0 0));
   }
 }
 

@@ -1,16 +1,16 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
+import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
+import { selectSwapSidebarPositions } from '@/app-shell/chrome/sidebar-placement'
 import { useAppStore } from '@/store/index'
 import { useShallow } from 'zustand/react/shallow'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
-import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DndContext, PointerSensor, useSensor, useSensors, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { getTopActivityBarLayout } from './activity-bar/activity-bar-overflow'
 import { measureTabTitle } from './right-sidebar-tab-title-width'
-import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { TopActivityOverflowMenu } from './activity-bar/activity-bar-buttons'
 import { SortableActivityButton } from './activity-bar/sortable-activity-button'
 import {
@@ -20,7 +20,6 @@ import {
   reorderActivityOrders
 } from './activity-bar/activity-bar-arrangement'
 import { getActiveChecksStatus } from './checks-panel/status/active-checks-status'
-import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import {
   RIGHT_SIDEBAR_MIN_WIDTH,
   clampRightSidebarPanelWidth,
@@ -61,11 +60,14 @@ function RightSidebarInner(): React.JSX.Element {
   const [sideContextMenuOpen, setSideContextMenuOpen] = useState(false)
   useUiLanguageRevision()
   useBotPanelMemory()
-  const hasDesktopWindowChrome = shouldRenderDesktopWindowChrome({
-    platform: getRendererAppPlatform(),
-    isWebClient: isPairedWebClientWindow()
-  })
-  const rightSidebarShortcut = useShortcutLabel('sidebar.right.toggle')
+  const swapSidebarPositions = useAppStore(selectSwapSidebarPositions)
+  const seamEdge: 'left' | 'right' = swapSidebarPositions ? 'right' : 'left'
+  const hasDesktopWindowChrome =
+    !swapSidebarPositions &&
+    shouldRenderDesktopWindowChrome({
+      platform: getRendererAppPlatform(),
+      isWebClient: isPairedWebClientWindow()
+    })
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const routeRequestId = useAppStore((s) => s.rightSidebarRouteRequestId)
@@ -78,7 +80,6 @@ function RightSidebarInner(): React.JSX.Element {
   const captureWidth = usePluginViewCaptureStore((s) => s.panelWidth)
   const rightSidebarWidth = captureWidth ?? userRightSidebarWidth
   const setRightSidebarWidth = useAppStore((s) => s.setRightSidebarWidth)
-  const toggleRightSidebar = useAppStore((s) => s.toggleRightSidebar)
   // Creation keeps the prior worktree active until handoff, so its panels would show that worktree.
   const creatingWorktree = useAppStore(selectWorktreeCreationSurfaceShown)
   const checksStatus = useAppStore((s) =>
@@ -180,7 +181,7 @@ function RightSidebarInner(): React.JSX.Element {
     width: renderedRightSidebarWidth,
     minWidth: RIGHT_SIDEBAR_MIN_WIDTH,
     maxWidth,
-    deltaSign: -1,
+    deltaSign: swapSidebarPositions ? 1 : -1,
     renderedExtraWidth: activityBarSideWidth,
     setWidth: setRightSidebarWidth
   })
@@ -189,6 +190,7 @@ function RightSidebarInner(): React.JSX.Element {
   // The grab continues 4 px past the handle into the panel; the workspace's scrollbars sit right at the seam.
   const seamBand = useRightSidebarSeamBand({
     enabled: rightSidebarOpen,
+    seamEdge,
     containerRef,
     handleRef: resizeHandleRef,
     startResize: onResizeStart
@@ -203,10 +205,11 @@ function RightSidebarInner(): React.JSX.Element {
     () => ({
       startResize: (event: React.MouseEvent) => onResizeStartRef.current(event),
       containerRef,
+      seamEdge,
       handleRef: resizeHandleRef,
       hoverOwnerRef: gutterHoverOwnerRef
     }),
-    [containerRef]
+    [containerRef, seamEdge]
   )
 
   const panelContent = rightSidebarOpen ? (
@@ -259,24 +262,7 @@ function RightSidebarInner(): React.JSX.Element {
   ))
 
   const closeButton = rightSidebarOpen ? (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          className="sidebar-toggle mr-1"
-          onClick={toggleRightSidebar}
-          {...keepPaneFocusPressProps}
-          aria-label={t('auto.components.right.sidebar.index.e8e2e4ce74', 'Toggle right sidebar')}
-        >
-          <SidebarToggleIcon side="right" size={16} />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={6}>
-        {t('auto.components.right.sidebar.index.9fffaf17c1', 'Toggle right sidebar ({{value0}})', {
-          value0: rightSidebarShortcut
-        })}
-      </TooltipContent>
-    </Tooltip>
+    <RightSidebarToggle side={swapSidebarPositions ? 'left' : 'right'} compact />
   ) : null
 
   return (
@@ -311,8 +297,10 @@ function RightSidebarInner(): React.JSX.Element {
     >
       <div
         ref={containerRef}
+        data-files-git-panel={swapSidebarPositions ? 'left' : 'right'}
         className={cn(
-          'relative flex-shrink-0 flex flex-row',
+          'relative flex-shrink-0 flex',
+          swapSidebarPositions ? 'order-first flex-row-reverse' : 'flex-row',
           // Allow the open resize handle to overflow; at width zero, clip mounted content and icons.
           rightSidebarOpen ? 'overflow-visible' : 'overflow-hidden'
         )}
@@ -321,7 +309,9 @@ function RightSidebarInner(): React.JSX.Element {
           className="flex flex-col flex-1 min-w-0 bg-sidebar overflow-hidden"
           {...seamBand}
           style={{
-            borderLeft: rightSidebarOpen ? '1px solid var(--sidebar-border)' : 'none'
+            [swapSidebarPositions ? 'borderRight' : 'borderLeft']: rightSidebarOpen
+              ? '1px solid var(--sidebar-border)'
+              : 'none'
           }}
         >
           {activityBarPosition === 'top' ? (
@@ -358,7 +348,8 @@ function RightSidebarInner(): React.JSX.Element {
           <div
             ref={resizeHandleRef}
             className={cn(
-              'panel-drag-handle is-vertical is-edge-left absolute top-0 left-0 z-20 h-full w-1 cursor-col-resize',
+              'panel-drag-handle is-vertical absolute top-0 z-20 h-full w-1 cursor-col-resize',
+              swapSidebarPositions ? 'is-edge-right right-0' : 'is-edge-left left-0',
               isResizing && 'is-dragging'
             )}
             onMouseDown={onResizeStart}
@@ -374,7 +365,12 @@ function RightSidebarInner(): React.JSX.Element {
               onContextMenu={contextPlugin.onContextMenu}
               onPointerDown={contextPlugin.onPointerDown}
             >
-              <div className="flex flex-col items-center w-10 min-w-[40px] bg-sidebar border-l border-border side-activity-bar-windows-inset">
+              <div
+                className={cn(
+                  'flex flex-col items-center w-10 min-w-[40px] bg-sidebar border-border',
+                  swapSidebarPositions ? 'border-r' : 'border-l side-activity-bar-windows-inset'
+                )}
+              >
                 <TooltipProvider>
                   <SortableContext
                     items={visibleItems.map((item) => item.id)}

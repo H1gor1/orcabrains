@@ -39,6 +39,7 @@ type AppearanceWindowSidebarSectionProps = {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void
   tilingWindowModeEntry?: SettingsSearchEntry
+  swapSidebarPositionsEntry?: SettingsSearchEntry
   /** Absent when the drawn cards ignore the layout. */
   workspaceCardLayoutEntry?: SettingsSearchEntry
   forceVisiblePrimary?: boolean
@@ -49,6 +50,7 @@ export function AppearanceWindowSidebarSection({
   settings,
   updateSettings,
   tilingWindowModeEntry,
+  swapSidebarPositionsEntry,
   workspaceCardLayoutEntry,
   forceVisiblePrimary = false
 }: AppearanceWindowSidebarSectionProps): React.JSX.Element {
@@ -115,6 +117,18 @@ export function AppearanceWindowSidebarSection({
           />
         </SearchableSetting>
       )}
+      {swapSidebarPositionsEntry ? (
+        <SearchableSetting {...swapSidebarPositionsEntry} forceVisible={forceVisiblePrimary}>
+          <SettingsSwitchRow
+            label={swapSidebarPositionsEntry.title}
+            description={swapSidebarPositionsEntry.description}
+            checked={settings.swapSidebarPositions === true}
+            onChange={() =>
+              updateSettings({ swapSidebarPositions: settings.swapSidebarPositions !== true })
+            }
+          />
+        </SearchableSetting>
+      ) : null}
       <SearchableSetting
         title={leftSidebarAppearanceEntry.title}
         description={leftSidebarAppearanceEntry.description}

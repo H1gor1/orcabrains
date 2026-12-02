@@ -27,6 +27,7 @@ import { getMenuBarIconEntries, getSystemTrayEntries } from './appearance-system
 import {
   getSidebarEntries,
   getLeftSidebarAppearanceEntry,
+  getSwapSidebarPositionsEntry,
   getWorkspaceCardLayoutEntry
 } from './appearance-sidebar-search'
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
@@ -139,6 +140,7 @@ export function AppearancePane({
     ...getLayoutEntries(),
     ...(tilingWindowModeEntry ? [tilingWindowModeEntry] : []),
     getLeftSidebarAppearanceEntry(),
+    ...(!isWebClient ? [getSwapSidebarPositionsEntry()] : []),
     ...(workspaceCardLayoutEntry ? [workspaceCardLayoutEntry] : [])
   ]
 
@@ -192,6 +194,7 @@ export function AppearancePane({
             settings={settings}
             updateSettings={updateSettings}
             tilingWindowModeEntry={tilingWindowModeEntry}
+            swapSidebarPositionsEntry={isWebClient ? undefined : getSwapSidebarPositionsEntry()}
             workspaceCardLayoutEntry={workspaceCardLayoutEntry}
             forceVisiblePrimary={windowLabelMatches}
           />

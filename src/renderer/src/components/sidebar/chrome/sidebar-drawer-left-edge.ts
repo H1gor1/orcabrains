@@ -17,3 +17,15 @@ export function resolveSidebarDrawerLeftEdge({
     leftCss: railWidth > 0 ? `calc(${railWidth}px + ${listLeftCss})` : listLeftCss
   }
 }
+
+export function isPointerTowardWorkspaceList(
+  clientX: number,
+  drawer: HTMLElement | null | undefined,
+  side: 'left' | 'right',
+  offset: number
+): boolean {
+  const bounds = drawer?.getBoundingClientRect()
+  return side === 'right'
+    ? clientX > (bounds?.right ?? window.innerWidth - offset)
+    : clientX < (bounds?.left ?? offset)
+}

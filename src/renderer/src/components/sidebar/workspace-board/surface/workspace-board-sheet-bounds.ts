@@ -3,7 +3,7 @@ import { trackSidebarLiveWidth } from '../../chrome/sidebar-live-width'
 const MIN_DOCKED_BOARD_WIDTH = 320
 const BOARD_RIGHT_EDGE = '--workspace-board-right-edge'
 
-/** Board sheets start at the workspace sidebar; this tracks where the center column ends. */
+/** Track the far edge of the center column from the workspace list's dock. */
 export function trackWorkspaceBoardBounds(element: HTMLElement | null): (() => void) | undefined {
   if (!element) {
     return
@@ -18,7 +18,12 @@ export function trackWorkspaceBoardBounds(element: HTMLElement | null): (() => v
   let lastRightEdge: string | null = null
   // Why: ResizeObserver's initial delivery runs before first paint, so no synchronous sync is needed.
   const observer = new ResizeObserver(() => {
-    const next = `${workspace.getBoundingClientRect().right}px`
+    const bounds = workspace.getBoundingClientRect()
+    const farEdge =
+      element.getAttribute('data-sidebar-drawer-side') === 'right'
+        ? (element.ownerDocument.defaultView?.innerWidth ?? 0) - bounds.left
+        : bounds.right
+    const next = `${farEdge}px`
     if (next === lastRightEdge) {
       return
     }
@@ -32,7 +37,7 @@ export function trackWorkspaceBoardBounds(element: HTMLElement | null): (() => v
   }
 }
 
-/** Ends the sheet at the tracked right edge; without it the width falls back to the viewport. */
+/** Ends the sheet at the tracked far edge, falling back to the viewport. */
 export function workspaceBoardSheetWidth(drawerLeftCss: string): string {
   return `min(max(var(${BOARD_RIGHT_EDGE}, 100vw) - ${drawerLeftCss}, ${MIN_DOCKED_BOARD_WIDTH}px), 100vw - ${drawerLeftCss}, 1294px)`
 }

@@ -5,7 +5,11 @@ import {
   STATUS_BAR_RESERVE_HEIGHT,
   WORKSPACE_TOP_CHROME_HEIGHT
 } from '../../../../app-shell/chrome/workspace-chrome-metrics'
-import { resolveSidebarDrawerLeftEdge } from '../../chrome/sidebar-drawer-left-edge'
+import { selectSwapSidebarPositions } from '@/app-shell/chrome/sidebar-placement'
+import {
+  isPointerTowardWorkspaceList,
+  resolveSidebarDrawerLeftEdge
+} from '../../chrome/sidebar-drawer-left-edge'
 import { useAppStore } from '@/store/index'
 import { selectAppRailWidth } from '@/components/app-rail/app-rail-layout'
 import { trackWorkspaceBoardBounds, workspaceBoardSheetWidth } from './workspace-board-sheet-bounds'
@@ -35,8 +39,9 @@ export default function WorkspaceKanbanSheet({
   sidebarWidth,
   statusBarVisible
 }: WorkspaceKanbanSheetProps): React.JSX.Element {
+  const side = useAppStore(selectSwapSidebarPositions) ? 'right' : 'left'
   const railWidth = useAppStore(selectAppRailWidth)
-  const { left: drawerLeft, leftCss: drawerLeftCss } = resolveSidebarDrawerLeftEdge({
+  const { left: drawerOffset, leftCss: drawerOffsetCss } = resolveSidebarDrawerLeftEdge({
     sidebarOpen,
     sidebarWidth,
     railWidth
@@ -52,14 +57,12 @@ export default function WorkspaceKanbanSheet({
       event.preventDefault()
       return
     }
-    const liveDrawerLeft =
-      boardRef.current?.closest<HTMLElement>('[data-slot="sheet-content"]')?.getBoundingClientRect()
-        .left ?? drawerLeft
+    const drawer = boardRef.current?.closest<HTMLElement>('[data-slot="sheet-content"]')
     const pointerX =
       'clientX' in originalEvent && typeof originalEvent.clientX === 'number'
         ? originalEvent.clientX
         : null
-    if (pointerX !== null && pointerX < liveDrawerLeft) {
+    if (pointerX !== null && isPointerTowardWorkspaceList(pointerX, drawer, side, drawerOffset)) {
       event.preventDefault()
     }
   }
@@ -75,23 +78,24 @@ export default function WorkspaceKanbanSheet({
       modal={false}
     >
       <SheetContent
-        side="left"
+        side={side}
+        data-sidebar-drawer-side={side}
         showCloseButton={false}
         ref={trackWorkspaceBoardBounds}
         className="workspace-kanban-sheet-content bg-worktree-sidebar p-0 sm:max-w-none"
         overlayStyle={{
           top: WORKSPACE_TOP_CHROME_HEIGHT,
           bottom: drawerBottom,
-          left: drawerLeftCss,
+          [side]: drawerOffsetCss,
           pointerEvents: 'none'
         }}
         style={{
           ...leftSidebarStyle,
-          left: drawerLeftCss,
+          [side]: drawerOffsetCss,
           top: WORKSPACE_TOP_CHROME_HEIGHT,
           bottom: drawerBottom,
           height: 'auto',
-          width: workspaceBoardSheetWidth(drawerLeftCss)
+          width: workspaceBoardSheetWidth(drawerOffsetCss)
         }}
         data-contextual-tour-target="workspace-board-surface"
         data-workspace-board-sheet=""

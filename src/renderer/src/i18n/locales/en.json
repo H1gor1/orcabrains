@@ -895,6 +895,14 @@
       }
     },
     "appearance": {
+      "swapSidebarPositions": {
+        "title": "Swap sidebar positions",
+        "description": "Show Worktrees on the right and Files and Git on the left.",
+        "keyword": {
+          "layout": "layout",
+          "panels": "panels"
+        }
+      },
       "language": {
         "title": "Language",
         "description": "Choose the language used by the Orca interface.",
@@ -26456,6 +26464,10 @@
       "existing": "Existing branch",
       "existingHint": "New commits go on this branch.",
       "new": "New branch",
+      "panels": {
+        "toggleFilesAndGit": "Toggle Files and Git panel",
+        "toggleFilesAndGitShortcut": "Toggle Files and Git panel ({{shortcut}})"
+      },
       "newHint": "Create a new local branch",
       "newName": "New branch name",
       "automaticName": "Automatic name"

@@ -20,6 +20,7 @@ import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
 import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
 import { RightSidebarToggle } from './chrome/RightSidebarToggle'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
+import { hasCustomTitleBar, hasMacTrafficLights } from './chrome/app-window-chrome'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 
@@ -160,7 +161,9 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'terminal' && creationLayoutActive && activePendingCreationId ? (
         <PendingCreationSurface
           creationId={activePendingCreationId}
-          reserveCollapsedSidebarHeaderSpace={layout.leftTitlebarChromeLayout.isFloating}
+          reserveCollapsedSidebarHeaderSpace={
+            !layout.swapSidebarPositions && layout.leftTitlebarChromeLayout.isFloating
+          }
         />
       ) : null}
       {activeView === 'terminal' && !hasActiveWorktree && !creationLayoutActive ? (
@@ -176,6 +179,7 @@ export function AppWorkspaceShell(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
+  const { swapSidebarPositions } = layout
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -204,14 +208,30 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
+      {swapSidebarPositions ? (
+        <div className="titlebar">
+          {hasMacTrafficLights && !layout.isFullScreen ? (
+            <div className="titlebar-traffic-light-pad" />
+          ) : null}
+          {layout.showRightSidebarControls && !layout.rightSidebarOpen ? (
+            <RightSidebarToggle side="left" />
+          ) : null}
+          <TitlebarMainStrip layout={layout} />
+          <div className="ml-auto flex h-full shrink-0">
+            <TitlebarLeftControls layout={layout} dockRight />
+          </div>
+          {hasCustomTitleBar ? <div className="window-controls-titlebar-spacer" /> : null}
+        </div>
+      ) : null}
       <div
         className="flex flex-row flex-1 min-h-0 overflow-hidden"
+        data-swapped-sidebars={swapSidebarPositions ? '' : undefined}
         data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
       >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-          {!layout.leftTitlebarChromeLayout.shouldMount ? (
+          {!swapSidebarPositions && !layout.leftTitlebarChromeLayout.shouldMount ? (
             <div className="titlebar">
               <div
                 className="flex items-center shrink-0 mr-2"
@@ -232,7 +252,10 @@ export function AppWorkspaceShell(props: {
               {titlebarMainStrip}
             </div>
           ) : null}
-          <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+          <div
+            className="flex flex-row flex-1 min-h-0 overflow-hidden"
+            data-workspace-shell-columns=""
+          >
             <AppShellLeftColumn
               layout={layout}
               titlebarLeftControls={titlebarLeftControls}
@@ -249,12 +272,12 @@ export function AppWorkspaceShell(props: {
               data-workspace-shell-content=""
             >
               {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
-              {layout.stackedSidebarOpen ? (
+              {!swapSidebarPositions && layout.stackedSidebarOpen ? (
                 <div className="titlebar">{titlebarMainStrip}</div>
               ) : null}
               <div className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
                 {/* Match the open sidebar header’s alignment to prevent toggle jitter. */}
-                {showsFloatingRightSidebarToggle(layout) && (
+                {!swapSidebarPositions && showsFloatingRightSidebarToggle(layout) && (
                   <div
                     className="absolute top-0 z-10 flex h-(--app-header-height) items-center"
                     style={
