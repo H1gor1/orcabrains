@@ -1,3 +1,4 @@
+import { app, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import {
   isJavaDefinitionPath,
@@ -8,6 +9,7 @@ import {
 import type { IpcHandleRegistrar } from '../../ipc/lazy-ipc-handle-group'
 import { isTrustedUIRenderer } from '../../ipc/ui'
 import type { Store } from '../../persistence/loading-store/store'
+import { JavaAnalyzerPool } from './java-analyzer-pool'
 import { findJavaDefinition } from './java-definition-engine'
 import { resolveJavaDefinitionWorkspace } from './java-definition-workspace'
 
@@ -20,13 +22,42 @@ const requestSchema = z.lazy(() =>
   })
 )
 
+const isTrustedEditor = (event: IpcMainInvokeEvent): boolean =>
+  isTrustedUIRenderer(event.sender) && event.senderFrame === event.sender.mainFrame
+
 export function registerJavaDefinitionHandlers(store: Store, ipc: IpcHandleRegistrar): void {
+  const analyzer = new JavaAnalyzerPool()
+  app.once('will-quit', () => analyzer.dispose())
+  const warming = new Set<string>()
+  ipc.handle('javaDefinition:warmup', async (event, id: unknown) => {
+    if (
+      !isTrustedEditor(event) ||
+      typeof id !== 'string' ||
+      !id ||
+      id.length > 8192 ||
+      warming.has(id) ||
+      warming.size >= 2
+    ) {
+      return
+    }
+    warming.add(id)
+    try {
+      const root = await resolveJavaDefinitionWorkspace(store, id)
+      if (root) {
+        await analyzer.warm(root)
+      }
+    } catch {
+      // A lookup can retry if the workspace becomes available.
+    } finally {
+      warming.delete(id)
+    }
+  })
   const pending = new Set<{
     request: JavaDefinitionRequest
     result: Promise<JavaDefinition | null>
   }>()
   ipc.handle('javaDefinition:resolve', async (event, raw: unknown) => {
-    if (!isTrustedUIRenderer(event.sender) || event.senderFrame !== event.sender.mainFrame) {
+    if (!isTrustedEditor(event)) {
       return null
     }
     const parsed = requestSchema.safeParse(raw)
@@ -48,7 +79,12 @@ export function registerJavaDefinitionHandlers(store: Store, ipc: IpcHandleRegis
       return null
     }
     const result = resolveJavaDefinitionWorkspace(store, request.worktreeId)
-      .then((root) => (root ? findJavaDefinition(root, request) : null))
+      .then(async (root) => {
+        if (!root) {
+          return null
+        }
+        return (await analyzer.resolve(root, request)) ?? findJavaDefinition(root, request)
+      })
       .catch(() => null)
     const entry = { request, result }
     pending.add(entry)

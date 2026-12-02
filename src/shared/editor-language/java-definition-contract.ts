@@ -15,6 +15,7 @@ export type JavaDefinition = {
 }
 
 export type JavaDefinitionApi = {
+  warmup(worktreeId: string): Promise<void>
   resolve(request: JavaDefinitionRequest): Promise<JavaDefinition | null>
 }
 

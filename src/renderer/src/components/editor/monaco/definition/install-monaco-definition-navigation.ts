@@ -5,7 +5,7 @@ import { scheduleEditorLineReveal } from '@/store/slices/editor/focus/editor-foc
 import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
 import { getEditorModelOwnerKey } from '../../model-lifetime/identity/editor-model-owner'
 import { toEditorModelUri } from '../../model-lifetime/identity/editor-model-uri'
-import { requestJavaDefinitions } from './java-definition-client'
+import { requestJavaDefinitions, warmJavaDefinitions } from './java-definition-client'
 import {
   acquireDefinitionProject,
   findOpenDefinitionFile,
@@ -59,6 +59,13 @@ export function installMonacoDefinitionNavigation(
       sourceVersion: number
     }
   >()
+  if (language === 'java') {
+    try {
+      warmJavaDefinitions(acquireDefinitionProject(fileId, sourceModel))
+    } catch {
+      // The workspace may still be opening. The first lookup can start the server.
+    }
+  }
   let disposed = false
   const getPreview = (fileName: string, text: string): Monaco.editor.ITextModel => {
     const cached = previews.get(fileName)

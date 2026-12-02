@@ -3,6 +3,13 @@ import { MAX_JAVA_DEFINITION_SOURCE_LENGTH } from '../../../../../../shared/edit
 import type { acquireDefinitionProject } from './monaco-definition-files'
 import { DEFINITION_PROJECT_ROOT, type ProjectDefinition } from './typescript-definition-protocol'
 
+export function warmJavaDefinitions(project: ReturnType<typeof acquireDefinitionProject>): void {
+  const context = project?.operation.context
+  if (context?.target.kind === 'local' && context.expectedExecutionHostId === 'local') {
+    void window.api.javaDefinition?.warmup(context.worktreeId).catch(() => {})
+  }
+}
+
 export async function requestJavaDefinitions(
   project: NonNullable<ReturnType<typeof acquireDefinitionProject>>,
   model: editor.ITextModel,
@@ -32,6 +39,7 @@ export async function requestJavaDefinitions(
   const { relativePath, text, start, end } = definition
   const lines = text.slice(0, start).split(/\r\n|[\r\n]/)
   const startColumn = (lines.at(-1)?.length ?? 0) + 1
+  const endLines = text.slice(start, end).split(/\r\n|[\r\n]/)
   return [
     {
       fileName: `${DEFINITION_PROJECT_ROOT}/${relativePath}`,
@@ -39,8 +47,8 @@ export async function requestJavaDefinitions(
       range: {
         startLineNumber: lines.length,
         startColumn,
-        endLineNumber: lines.length,
-        endColumn: startColumn + end - start
+        endLineNumber: lines.length + endLines.length - 1,
+        endColumn: endLines.length === 1 ? startColumn + end - start : endLines.at(-1)!.length + 1
       }
     }
   ]

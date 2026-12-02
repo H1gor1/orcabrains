@@ -10,6 +10,7 @@ export const BUNDLED_MAIN_DEPENDENCIES = new Set([
   'fflate',
   'mime-types',
   'mime-db',
+  'vscode-jsonrpc',
   // Linear save confirmation; bundled like orcad so packaging needs no extra node_modules.
   'unified',
   'remark-parse',

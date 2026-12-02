@@ -41,7 +41,7 @@ export const DOCKER_SERVICES_IPC_CHANNELS = [
 ] as const
 
 export function registerLazyRareIpcHandlers(store: Store): void {
-  registerLazyIpcHandleGroup(['javaDefinition:resolve'], async (ipc) => {
+  registerLazyIpcHandleGroup(['javaDefinition:resolve', 'javaDefinition:warmup'], async (ipc) => {
     const { registerJavaDefinitionHandlers } =
       await import('../../editor/java-definition/java-definition-ipc')
     registerJavaDefinitionHandlers(store, ipc)

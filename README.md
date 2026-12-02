@@ -42,6 +42,14 @@ pnpm dev
 
 No app, adicione a pasta ou o repositório da sua aplicação e abra o workspace. O seletor de **Run/Debug Configurations** fica na barra superior e os painéis **Services** (`Alt+8`) e **Debug** (`Alt+5`) ficam na barra inferior.
 
+## Navegue pelas definições Java
+
+Instale o binário da [release v0.3.11 do java-analyzer](https://github.com/l0ng-ai/java-analyzer/releases/tag/v0.3.11), coloque-o no `PATH` e reinicie o OrcaBrains. Você também pode iniciar o app com `ORCA_JAVA_ANALYZER` apontando para o caminho absoluto do binário. O servidor em Rust usa o JDK para ler as classes da plataforma.
+
+Ao abrir um arquivo Java no desktop local, o OrcaBrains começa a indexar a worktree ou pasta. **Ctrl+clique** (**⌘+clique** no Mac) abre declarações nos fontes do workspace, inclusive de outros módulos importados. O servidor recebe o texto da aba atual, incluindo mudanças ainda sem salvar. Se o servidor estiver indisponível ou a busca não encontrar um destino no workspace, o OrcaBrains tenta a navegação pelo `javac`.
+
+O servidor importa Maven a partir dos POMs e das dependências no cache local. Para permitir que execute o Gradle na importação de um projeto em que você confia, inicie o app com `ORCA_JAVA_ANALYZER_GRADLE=1`. Sem essa variável, o servidor usa o modelo Gradle já em cache, quando disponível.
+
 ## Depure um projeto Java
 
 1. Compile a aplicação com a ferramenta do projeto. Para um projeto Spring Boot com o plugin correspondente, use `./mvnw -DskipTests package` ou `./gradlew bootJar`.
@@ -84,7 +92,7 @@ Em um projeto Gradle, os caminhos mais comuns são `build/classes/java/main` par
 ## Escopo atual
 
 - O debugger Java roda no desktop local e usa classes ou um JAR já compilados.
-- A navegação Java resolve declarações nos fontes do módulo com o JDK disponível. A indexação global por classes e símbolos e a navegação em dependências externas ainda estão fora do escopo atual.
+- A navegação Java abre declarações dentro do workspace local. Dependências externas entram na resolução de tipos, e seus fontes ainda não abrem no editor.
 - A execução de comandos em **Services** usa o terminal do workspace. A depuração Java e Node.js exige um workspace local.
 
 ## Desenvolvimento
