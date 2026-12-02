@@ -18,3 +18,239 @@ index cbe9bb8e8bb97ca69e1026d2335857ec7ae32a16..86c4f393b76a4d433be297833188058c
          this._domNode.className = 'gutter monaco-editor';
          const scrollDecoration = this._domNode.appendChild(h('div.scroll-decoration', { role: 'presentation', ariaHidden: 'true', style: { width: '100%' } })
              .root);
+diff --git a/esm/vs/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.js b/esm/vs/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.js
+--- a/esm/vs/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.js
++++ b/esm/vs/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.js
+@@ -101,6 +101,10 @@
+         this._register(this._editor.onMouseUp((e) => this._onEditorMouseUp(new ClickLinkMouseEvent(e, this._opts))));
+         this._register(this._editor.onKeyDown((e) => this._onEditorKeyDown(new ClickLinkKeyboardEvent(e, this._opts))));
+         this._register(this._editor.onKeyUp((e) => this._onEditorKeyUp(new ClickLinkKeyboardEvent(e, this._opts))));
++        if (opts?.resetOnMouseLeave) {
++            this._register(this._editor.onMouseLeave(() => this._resetHandler()));
++            this._register(this._editor.onDidBlurEditorWidget(() => this._resetHandler()));
++        }
+         this._register(this._editor.onMouseDrag(() => this._resetHandler()));
+         this._register(this._editor.onDidChangeCursorSelection((e) => this._onDidChangeCursorSelection(e)));
+         this._register(this._editor.onDidChangeModel((e) => this._resetHandler()));
+diff --git a/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.js b/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.js
+--- a/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.js
++++ b/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.js
+@@ -45,7 +45,7 @@
+         this.previousPromise = null;
+         this.editor = editor;
+         this.linkDecorations = this.editor.createDecorationsCollection();
+-        const linkGesture = new ClickLinkGesture(editor);
++        const linkGesture = new ClickLinkGesture(editor, { resetOnMouseLeave: true });
+         this.toUnhook.add(linkGesture);
+         this.toUnhook.add(linkGesture.onMouseMoveOrRelevantKeyDown(([mouseEvent, keyboardEvent]) => {
+             this.startFindDefinitionFromMouse(mouseEvent, keyboardEvent ?? undefined);
+@@ -53,18 +53,10 @@
+         this.toUnhook.add(linkGesture.onExecute((mouseEvent) => {
+             if (this.isEnabled(mouseEvent)) {
+                 this.gotoDefinition(mouseEvent.target.position, mouseEvent.hasSideBySideModifier)
+-                    .catch((error) => {
+-                    onUnexpectedError(error);
+-                })
+-                    .finally(() => {
+-                    this.removeLinkDecorations();
+-                });
++                    .catch(onUnexpectedError);
+             }
+         }));
+-        this.toUnhook.add(linkGesture.onCancel(() => {
+-            this.removeLinkDecorations();
+-            this.currentWordAtPosition = null;
+-        }));
++        this.toUnhook.add(linkGesture.onCancel(() => this.resetDefinitionHover()));
+     }
+     static get(editor) {
+         return editor.getContribution(GotoDefinitionAtPositionEditorContribution_1.ID);
+@@ -81,14 +73,12 @@
+         // serve as a best effort. After removing the link decorations, the hover
+         // widget is clean and will only show declarations per next request.
+         this.toUnhookForKeyboard.add(this.editor.onDidChangeCursorPosition(() => {
+-            this.currentWordAtPosition = null;
+-            this.removeLinkDecorations();
++            this.resetDefinitionHover();
+             this.toUnhookForKeyboard.clear();
+         }));
+         this.toUnhookForKeyboard.add(this.editor.onKeyDown((e) => {
+             if (e) {
+-                this.currentWordAtPosition = null;
+-                this.removeLinkDecorations();
++                this.resetDefinitionHover();
+                 this.toUnhookForKeyboard.clear();
+             }
+         }));
+@@ -99,8 +89,7 @@
+             return;
+         }
+         if (!this.editor.hasModel() || !this.isEnabled(mouseEvent, withKey)) {
+-            this.currentWordAtPosition = null;
+-            this.removeLinkDecorations();
++            this.resetDefinitionHover();
+             return;
+         }
+         const position = mouseEvent.target.position;
+@@ -112,37 +101,57 @@
+         // Find word at mouse position
+         const word = position ? this.editor.getModel()?.getWordAtPosition(position) : null;
+         if (!word) {
+-            this.currentWordAtPosition = null;
+-            this.removeLinkDecorations();
+-            return;
+-        }
+-        // Return early if word at position is still the same
+-        if (this.currentWordAtPosition && this.currentWordAtPosition.startColumn === word.startColumn && this.currentWordAtPosition.endColumn === word.endColumn && this.currentWordAtPosition.word === word.word) {
+-            return;
+-        }
+-        this.currentWordAtPosition = word;
+-        // Find definition and decorate word if found
++            this.resetDefinitionHover();
++            return;
++        }
++        const current = this.currentWordAtPosition;
++        if (current?.lineNumber === position.lineNumber && current.startColumn === word.startColumn && current.endColumn === word.endColumn && current.word === word.word) {
++            return;
++        }
++        this.resetDefinitionHover();
++        this.currentWordAtPosition = { ...word, lineNumber: position.lineNumber };
++        // Show the possible Java link while the external language engine resolves it.
+         const state = new EditorState(this.editor, 4 /* CodeEditorStateFlag.Position */ | 1 /* CodeEditorStateFlag.Value */ | 2 /* CodeEditorStateFlag.Selection */ | 8 /* CodeEditorStateFlag.Scroll */);
+-        if (this.previousPromise) {
+-            this.previousPromise.cancel();
+-            this.previousPromise = null;
+-        }
+-        this.previousPromise = createCancelablePromise(token => this.findDefinition(position, token));
++        const wordRange = new Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
++        const showFeedback = this.editor.getModel()?.getLanguageId() === 'java';
++        const request = this.previousPromise = createCancelablePromise(token => this.findDefinition(position, token));
++        if (showFeedback) {
++            this.addDecoration(wordRange);
++            this.loadingTimer = setTimeout(() => {
++                if (this.previousPromise === request && state.validate(this.editor)) {
++                    this.showDefinitionStatus(wordRange, localize(1132, "Loading..."));
++                }
++            }, 400);
++        }
+         let results;
+         try {
+-            results = await this.previousPromise;
++            results = await request;
+         }
+         catch (error) {
+-            onUnexpectedError(error);
+-            return;
+-        }
+-        if (!results || !results.length || !state.validate(this.editor)) {
++            if (this.previousPromise === request) {
++                this.resetDefinitionHover();
++                onUnexpectedError(error);
++            }
++            return;
++        }
++        if (this.previousPromise !== request) {
++            return;
++        }
++        this.hideDefinitionStatus();
++        if (!state.validate(this.editor)) {
++            this.resetDefinitionHover();
++            return;
++        }
++        if (!results?.length) {
+             this.removeLinkDecorations();
++            if (showFeedback) {
++                this.showDefinitionStatus(wordRange, localize(1041, "No definition found"));
++            }
+             return;
+         }
+         const linkRange = results[0].originSelectionRange
+             ? Range.lift(results[0].originSelectionRange)
+-            : new Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
++            : wordRange;
+         // Multiple results
+         if (results.length > 1) {
+             let combinedRange = linkRange;
+@@ -160,7 +169,7 @@
+                 return;
+             }
+             return this.textModelResolverService.createModelReference(result.uri).then(ref => {
+-                if (!ref.object || !ref.object.textEditorModel) {
++                if (this.previousPromise !== request || !state.validate(this.editor) || !ref.object?.textEditorModel) {
+                     ref.dispose();
+                     return;
+                 }
+@@ -221,6 +230,41 @@
+         };
+         this.linkDecorations.set([newDecorations]);
+     }
++    showDefinitionStatus(range, message) {
++        this.hideDefinitionStatus();
++        const node = this.editor.getDomNode()?.ownerDocument.createElement('div');
++        if (!node) {
++            return;
++        }
++        node.className = 'monaco-hover goto-definition-status';
++        node.setAttribute('role', 'status');
++        node.textContent = message;
++        this.statusWidget = {
++            getId: () => 'orca.goto-definition-status',
++            getDomNode: () => node,
++            getPosition: () => ({
++                position: range.getStartPosition(),
++                preference: [1 /* ContentWidgetPositionPreference.ABOVE */, 2 /* ContentWidgetPositionPreference.BELOW */]
++            }),
++            allowEditorOverflow: true
++        };
++        this.editor.addContentWidget(this.statusWidget);
++    }
++    hideDefinitionStatus() {
++        clearTimeout(this.loadingTimer);
++        if (this.statusWidget) {
++            this.editor.removeContentWidget(this.statusWidget);
++            this.statusWidget = undefined;
++        }
++    }
++    resetDefinitionHover() {
++        const request = this.previousPromise;
++        this.previousPromise = null;
++        request?.cancel();
++        this.currentWordAtPosition = null;
++        this.hideDefinitionStatus();
++        this.removeLinkDecorations();
++    }
+     removeLinkDecorations() {
+         this.linkDecorations.clear();
+     }
+@@ -241,10 +285,12 @@
+         return getDefinitionsAtPosition(this.languageFeaturesService.definitionProvider, model, position, false, token);
+     }
+     async gotoDefinition(position, openToSide) {
++        const showNoResult = this.editor.getModel()?.getLanguageId() === 'java';
++        this.resetDefinitionHover();
+         this.editor.setPosition(position);
+         return this.editor.invokeWithinContext((accessor) => {
+             const canPeek = !openToSide && this.editor.getOption(101 /* EditorOption.definitionLinkOpensInPeek */) && !this.isInPeekEditor(accessor);
+-            const action = new DefinitionAction({ openToSide, openInPeek: canPeek, muteMessage: true }, { title: { value: '', original: '' }, id: '', precondition: undefined });
++            const action = new DefinitionAction({ openToSide, openInPeek: canPeek, muteMessage: !showNoResult }, { title: { value: '', original: '' }, id: '', precondition: undefined });
+             return action.run(accessor);
+         });
+     }
+@@ -253,6 +299,7 @@
+         return PeekContext.inPeekEditor.getValue(contextKeyService);
+     }
+     dispose() {
++        this.resetDefinitionHover();
+         this.toUnhook.dispose();
+         this.toUnhookForKeyboard.dispose();
+     }
+diff --git a/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.css b/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.css
+--- a/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.css
++++ b/esm/vs/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.css
+@@ -10,1 +10,6 @@
+ }
++
++.monaco-editor .goto-definition-status {
++	padding: 4px 8px;
++	pointer-events: none;
++}
