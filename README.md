@@ -20,13 +20,14 @@ O **OrcaBrains** é uma variante do [Orca](https://github.com/stablyai/orca) ins
 
 ## O que você encontra
 
-| Área              | O que dá para fazer                                                                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Services**      | Descobrir módulos Maven, Gradle e JavaScript, salvar configurações por workspace, executar comandos e acompanhar o terminal.                                                       |
-| **Debugger Java** | Iniciar uma classe principal ou um JAR executável com um JDK escolhido na configuração. Inspecionar a pilha e variáveis, executar passo a passo e abrir o fonte a partir da pilha. |
-| **Editor**        | Ir à definição com clique modificado em Java, JavaScript e TypeScript. Marcar breakpoints na margem de arquivos Java e de scripts Node.js.                                         |
-| **Layout**        | Trocar os lados de Worktrees e Arquivos/Git em **Settings → Appearance → Window & sidebar → Swap sidebar positions**.                                                              |
-| **Orca**          | Trabalhar com worktrees, agentes, automações, tarefas, Git e hosts remotos.                                                                                                        |
+| Área              | O que dá para fazer                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Run / Debug**   | Barra superior no estilo IntelliJ com seletor de configurações (`Recent`, `All Configurations`, `Current File`, `Edit Configurations…`) e botões **Run / Rerun**, **Debug** e **Stop**.                  |
+| **Services**      | Painel inferior (`Alt+8`) com árvore **Docker** (`Docker-compose`, `Containers`, `Images`) e execuções ativas, abas **Console** e **Dashboard**, logs ao vivo e ações **Start / Restart / Stop / Down**. |
+| **Debugger Java** | Painel inferior (`Alt+5`) para iniciar classe principal ou JAR executável (Spring Boot) com JDK por configuração, inspecionar pilha/variáveis, executar passo a passo e abrir o fonte.                   |
+| **Editor**        | Ir à definição com clique modificado em Java, JavaScript e TypeScript. Marcar breakpoints na margem de arquivos Java e de scripts Node.js.                                                               |
+| **Layout**        | Trocar os lados de Worktrees e Arquivos/Git em **Settings → Appearance → Window & sidebar → Swap sidebar positions**.                                                                                    |
+| **Orca**          | Trabalhar com worktrees, agentes, automações, tarefas, Git e hosts remotos.                                                                                                                              |
 
 ## Comece aqui
 
@@ -39,15 +40,21 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-No app, adicione a pasta ou o repositório da sua aplicação e abra o workspace. O ícone **Services** fica na barra do painel de Arquivos/Git.
+No app, adicione a pasta ou o repositório da sua aplicação e abra o workspace. O seletor de **Run/Debug Configurations** fica na barra superior e os painéis **Services** (`Alt+8`) e **Debug** (`Alt+5`) ficam na barra inferior.
 
 ## Depure um projeto Java
 
 1. Compile a aplicação com a ferramenta do projeto. Para um projeto Spring Boot com o plugin correspondente, use `./mvnw -DskipTests package` ou `./gradlew bootJar`.
-2. Em **Services → Add**, nomeie a configuração. Para partir de um módulo detectado, abra o menu desse módulo em **Services → Modules** e crie uma configuração Java.
-3. Escolha **Main class** e informe a classe qualificada, como `com.example.Main`, e o classpath. Informe um diretório de classes ou JAR de dependência por linha. Para um JAR já empacotado, escolha **Executable JAR** e informe o caminho do artefato.
+2. Na barra superior, abra o seletor de configurações → **Edit Configurations…** e crie uma configuração **Spring Boot** ou **Java Application** (ou escolha um módulo Maven/Gradle detectado na lista).
+3. Escolha **Main class** e informe a classe qualificada, como `com.example.Main`, e o classpath. Informe um diretório de classes ou JAR de dependência por linha. Para um JAR já empacotado, escolha **Executable JAR** e informe o caminho do artefato. Se quiser apenas rodar (sem debug), também é possível informar um comando como `mvn spring-boot:run`.
 4. Ajuste **Working directory**, **Source roots** e **JDK home**, se necessário. Classpath, JAR e fontes são relativos ao diretório de trabalho. Com o campo de JDK vazio, o app procura `JAVA_HOME` e depois o `PATH`.
-5. Clique na margem de numeração de um arquivo `.java` para marcar um breakpoint. Abra a configuração pelo botão **Debug** e clique em **Start Debugging**. Você também pode inserir um breakpoint manualmente, como `src/main/java/com/example/Main.java:12`.
+5. Clique na margem de numeração de um arquivo `.java` para marcar um breakpoint e clique no botão **Debug** na barra superior. O painel inferior **Debug** (`Alt+5`) abre automaticamente com pilha, variáveis, passo a passo e console.
+
+## Gerencie Docker e Docker Compose em Services
+
+1. Abra o painel inferior **Services** clicando em **Services** na barra inferior ou pressionando `Alt+8`.
+2. Expanda **Docker** na árvore à esquerda para inspecionar stacks **Docker-compose** (descobertos no workspace e em execução no daemon local), **Containers** e **Images**.
+3. Use as abas **Console** (saída de comando e logs ao vivo) e **Dashboard** (status, portas e containers) e os botões **Start / Restart**, **Stop** e **Down**. Você também pode salvar configurações do tipo **Docker Compose** no seletor da barra superior.
 
 ### Exemplo de configuração
 
@@ -71,6 +78,8 @@ Em um projeto Gradle, os caminhos mais comuns são `build/classes/java/main` par
 | Buscar ações                    | `Ctrl+Shift+A`     | `⌘+Shift+A`        |
 | Ir à definição                  | `Ctrl+clique`      | `⌘+clique`         |
 | Alternar breakpoint no editor   | `Ctrl+F8`          | `⌘+F8`             |
+| Abrir / fechar Services         | `Alt+8`            | `⌥+8`              |
+| Abrir / fechar Debug            | `Alt+5`            | `⌥+5`              |
 
 ## Escopo atual
 
