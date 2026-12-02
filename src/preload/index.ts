@@ -25,6 +25,7 @@ import { workspacePortsApi } from './api/workspaces/workspace-ports-bridge'
 import { javaDefinitionApi } from './api/workspaces/java-definition-bridge'
 import { nodeDebugApi } from './api/workspaces/node-debug-bridge'
 import { javaDebugApi } from './api/workspaces/java-debug-bridge'
+import { dockerServicesApi } from './api/docker-services/docker-services-bridge'
 import { linkPreviewApi } from './api/link-preview/link-preview-bridge'
 import { ptyApi } from './api/terminal/pty-bridge'
 import { feedbackApi } from './api/diagnostics/feedback-bridge'
@@ -140,6 +141,7 @@ const api = {
   javaDefinition: javaDefinitionApi,
   nodeDebug: nodeDebugApi,
   javaDebug: javaDebugApi,
+  dockerServices: dockerServicesApi,
   linkPreview: linkPreviewApi,
   pty: ptyApi,
   feedback: feedbackApi,
