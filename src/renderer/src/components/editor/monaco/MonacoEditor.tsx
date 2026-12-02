@@ -39,6 +39,7 @@ import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-model-rekey-carry'
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
 import { useMonacoDefinitionNavigation } from './definition/use-monaco-definition-navigation'
+import { useMonacoDebugBreakpoints } from './use-monaco-debug-breakpoints'
 
 type MonacoEditorProps = {
   fileId: string
@@ -94,6 +95,14 @@ export default function MonacoEditor({
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const [mountedEditor, setMountedEditor] = useState<editor.IStandaloneCodeEditor | null>(null)
   const [autoHeightContentHeight, setAutoHeightContentHeight] = useState<number | null>(null)
+  const breakpointGutter = useMonacoDebugBreakpoints(
+    mountedEditor,
+    filePath,
+    relativePath,
+    worktreeId,
+    noteSource,
+    !readOnly && !passiveMirror && viewStateId !== undefined
+  )
   const language = usePluginSyntaxLanguage(filePath, coreLanguage)
   useMonacoDefinitionNavigation(
     mountedEditor,
@@ -332,6 +341,7 @@ export default function MonacoEditor({
           ...buildFileEditorWordWrapOptions(editorWordWrap),
           ...typographyOptions,
           lineNumbers: 'on',
+          glyphMargin: breakpointGutter,
           renderLineHighlight: 'line',
           automaticLayout: true,
           unicodeHighlight: buildEditorUnicodeHighlightOptions(language),

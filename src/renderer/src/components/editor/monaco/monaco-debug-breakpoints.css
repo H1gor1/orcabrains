@@ -1,0 +1,12 @@
+.monaco-editor .orca-debug-breakpoint {
+  display: grid;
+  place-items: center;
+}
+
+.monaco-editor .orca-debug-breakpoint::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--destructive);
+  content: '';
+}

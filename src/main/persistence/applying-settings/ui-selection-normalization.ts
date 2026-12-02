@@ -1,6 +1,7 @@
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import { getDefaultUIState } from '../../../shared/orca-profiles/constants'
 import { isPluginPanelTabKey } from '../../../shared/plugins/manifest/plugin-manifest'
+import { isStaticRightSidebarTab } from '../../../shared/ui-chrome/ui-chrome-types'
 
 export function normalizeGroupBy(groupBy: unknown): PersistedState['ui']['groupBy'] {
   if (
@@ -71,20 +72,7 @@ export function normalizeProjectOrderBy(
 }
 
 export function normalizeRightSidebarTab(tab: unknown): PersistedState['ui']['rightSidebarTab'] {
-  if (
-    tab === 'explorer' ||
-    tab === 'search' ||
-    tab === 'vault' ||
-    tab === 'workspaces' ||
-    tab === 'pr-checks' ||
-    tab === 'source-control' ||
-    tab === 'checks' ||
-    tab === 'ports' ||
-    tab === 'bot-activity' ||
-    tab === 'bot-automations' ||
-    tab === 'bot-connectors' ||
-    tab === 'bot-chats'
-  ) {
+  if (isStaticRightSidebarTab(tab)) {
     return tab
   }
   // Accept valid plugin panel keys so restored tabs do not fall back to Explorer.

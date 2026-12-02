@@ -89,6 +89,8 @@ import type {
 } from './api/workspaces/workspace-port-api'
 import type { LinkPreviewApi } from './api/link-preview/link-preview-api'
 import type { JavaDefinitionApi } from '../shared/editor-language/java-definition-contract'
+import type { NodeDebugApi } from '../shared/ide-debug/node-debug-contract'
+import type { JavaDebugApi } from '../shared/ide-debug/java-debug-contract'
 import type { WorkspaceSessionApi } from './api/workspaces/workspace-session-api'
 import type {
   FolderWorkspacesApi,
@@ -114,6 +116,8 @@ export type PreloadApi = {
   workspaceSpace: WorkspaceSpaceApi
   workspacePorts: WorkspacePortsApi
   javaDefinition?: JavaDefinitionApi
+  nodeDebug?: NodeDebugApi
+  javaDebug?: JavaDebugApi
   linkPreview: LinkPreviewApi
   pty: PtyApi
   feedback: FeedbackApi

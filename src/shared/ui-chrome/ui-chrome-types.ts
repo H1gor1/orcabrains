@@ -98,6 +98,7 @@ export const STATIC_RIGHT_SIDEBAR_TABS = [
   'workspaces',
   'pr-checks',
   'source-control',
+  'services',
   'checks',
   'ports',
   'bot-activity',
@@ -106,6 +107,11 @@ export const STATIC_RIGHT_SIDEBAR_TABS = [
   'bot-chats'
 ] as const
 export type StaticRightSidebarTab = (typeof STATIC_RIGHT_SIDEBAR_TABS)[number]
+
+export function isStaticRightSidebarTab(value: unknown): value is StaticRightSidebarTab {
+  return STATIC_RIGHT_SIDEBAR_TABS.some((tab) => tab === value)
+}
+
 export type RightSidebarTab =
   | StaticRightSidebarTab
   // Plugin IDs encode their dynamic panel namespace without opening the static tab union.

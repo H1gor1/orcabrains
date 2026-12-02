@@ -11,6 +11,7 @@ const FolderWorkspaceSourceControl = lazy(
 )
 const SourceControl = lazy(() => import('./source-control/panel/SourceControl'))
 const ChecksPanel = lazy(() => import('./checks-panel/ChecksPanel'))
+const ServicesPanel = lazy(() => import('./services/ServicesPanel'))
 const PortsPanel = lazy(() => import('./ports/PortsPanel'))
 const AiVaultSidebarPanel = lazy(() => import('./ai-vault/panel/AiVaultSidebarPanel'))
 const FolderWorkspaceWorktreesPanel = lazy(
@@ -57,6 +58,7 @@ export function RightSidebarPanelContent({
             <SourceControl />
           ))}
         {effectiveTab === 'checks' && <ChecksPanel />}
+        {effectiveTab === 'services' && rightSidebarOpen && <ServicesPanel />}
         {/* SSH forwarding needs raw ports.detect data absent from the workspace-scoped status popover. */}
         {effectiveTab === 'ports' && (
           <PortsPanel isVisible={rightSidebarOpen && effectiveTab === 'ports'} />

@@ -5,6 +5,7 @@ import {
   House,
   ListChecks,
   MessagesSquare,
+  PanelsTopLeft,
   Plug,
   Workflow
 } from 'lucide-react'
@@ -112,6 +113,12 @@ export function getDefaultRightSidebarActivityItems({
       title: t('auto.components.right.sidebar.index.0314901467', 'Source Control'),
       shortcut: sourceControlShortcut === 'Unassigned' ? '' : sourceControlShortcut,
       gitOnly: true
+    },
+    {
+      id: 'services',
+      icon: PanelsTopLeft,
+      title: t('ide.services.title', 'Services'),
+      shortcut: ''
     },
     {
       id: 'checks',

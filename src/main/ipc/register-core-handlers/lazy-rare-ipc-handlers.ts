@@ -41,6 +41,20 @@ export function registerLazyRareIpcHandlers(store: Store): void {
       await import('../../editor/java-definition/java-definition-ipc')
     registerJavaDefinitionHandlers(store, ipc)
   })
+  registerLazyIpcHandleGroup(
+    ['nodeDebug:start', 'nodeDebug:read', 'nodeDebug:command'],
+    async (ipc) => {
+      const { registerNodeDebugHandlers } = await import('../../ide-debug/node-debug-ipc')
+      registerNodeDebugHandlers(store, ipc)
+    }
+  )
+  registerLazyIpcHandleGroup(
+    ['javaDebug:start', 'javaDebug:read', 'javaDebug:command'],
+    async (ipc) => {
+      const { registerJavaDebugHandlers } = await import('../../ide-debug/java-debug-ipc')
+      registerJavaDebugHandlers(store, ipc)
+    }
+  )
   registerLazyIpcHandleGroup(ORCA_UNINSTALL_IPC_CHANNELS, async (ipc) => {
     const { registerOrcaUninstallHandlers } = await import('../orca-uninstall')
     registerOrcaUninstallHandlers(store, ipc)

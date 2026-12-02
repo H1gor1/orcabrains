@@ -1,6 +1,7 @@
-import type {
-  ActiveRightSidebarTab,
-  RightSidebarExplorerView
+import {
+  isStaticRightSidebarTab,
+  type ActiveRightSidebarTab,
+  type RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { isPluginPanelTabKey } from '../../../../../shared/plugins/frames/plugin-tab-key'
 
@@ -34,19 +35,7 @@ export function normalizeRightSidebarRoute(
     }
     return { rightSidebarTab: tab, rightSidebarExplorerView: 'files' }
   }
-  if (
-    tab === 'explorer' ||
-    tab === 'vault' ||
-    tab === 'workspaces' ||
-    tab === 'pr-checks' ||
-    tab === 'source-control' ||
-    tab === 'checks' ||
-    tab === 'ports' ||
-    tab === 'bot-activity' ||
-    tab === 'bot-automations' ||
-    tab === 'bot-connectors' ||
-    tab === 'bot-chats'
-  ) {
+  if (isStaticRightSidebarTab(tab) && tab !== 'search') {
     return {
       rightSidebarTab: tab,
       rightSidebarExplorerView:
