@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import { joinPath } from '@/lib/path'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
 import {
@@ -66,6 +67,7 @@ export function useProjectRunConfigurationEditor(
   workspace: ServiceWorkspace,
   configuration: RunConfiguration | undefined
 ) {
+  const t = useTranslate()
   const path = configuration?.projectFile?.path
   const id = configuration?.id
   const editable = Boolean(path && path !== '.idea/workspace.xml')
@@ -124,19 +126,21 @@ export function useProjectRunConfigurationEditor(
     savingRef.current = true
     setSaving(true)
     setFailure(null)
-    try {
+    const save = async () => {
       const updated = patchIntelliJRunConfiguration(source.content, id, values)
       const store = useRunConfigurationsStore.getState()
       if (
         updated.id !== id &&
         store.configurationsByWorkspace[workspace.key]?.some((entry) => entry.id === updated.id)
       ) {
-        throw new Error(
-          translate(
+        setFailure({
+          key: loadKey,
+          message: t(
             'ide.runEditor.duplicateName',
             'A configuration of this type already uses that name.'
           )
-        )
+        })
+        return null
       }
       if (updated.xml !== source.content) {
         await writeWorkspaceRunConfigurationFile({
@@ -153,13 +157,19 @@ export function useProjectRunConfigurationEditor(
         setRevision((current) => current + 1)
       }
       return updated.id
-    } catch (error) {
-      setFailure({ key: loadKey, message: error instanceof Error ? error.message : String(error) })
-      return null
-    } finally {
-      savingRef.current = false
-      setSaving(false)
     }
+    return save()
+      .catch((error: unknown) => {
+        setFailure({
+          key: loadKey,
+          message: error instanceof Error ? error.message : String(error)
+        })
+        return null
+      })
+      .finally(() => {
+        savingRef.current = false
+        setSaving(false)
+      })
   }
 
   return {

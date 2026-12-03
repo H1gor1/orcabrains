@@ -42,6 +42,10 @@ pnpm dev
 
 No app, adicione a pasta ou o repositório da sua aplicação e abra o workspace. O seletor de **Run/Debug Configurations** fica na barra superior e os painéis **Services** (`Alt+8`) e **Debug** (`Alt+5`) ficam na barra inferior.
 
+## AppImage para Linux
+
+Baixe o `orcabrains-linux.AppImage` na [página de releases do OrcaBrains](https://github.com/H1gor1/orcabrains/releases/latest). O [guia de publicação local](docs/RELEASE-LINUX.md) mostra como compilar no Linux x64 e enviar o arquivo ao GitHub Releases.
+
 ## Navegue pelas definições Java
 
 O OrcaBrains inclui o [java-analyzer v0.3.11](https://github.com/l0ng-ai/java-analyzer/releases/tag/v0.3.11) nos pacotes desktop para Linux, macOS e Windows. O servidor em Rust usa o JDK que você já tem no projeto para ler as classes da plataforma.
