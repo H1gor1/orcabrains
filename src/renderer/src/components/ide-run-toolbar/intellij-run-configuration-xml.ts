@@ -39,6 +39,16 @@ export function ideaValue(element: Element, tag: string): string {
   return xmlChild(element, tag)?.getAttribute('value') ?? element.getAttribute(tag) ?? ''
 }
 
+export function intelliJRunConfigurationIdentity(element: Element) {
+  const name = element.getAttribute('name')?.trim()
+  const type = element.getAttribute('type')
+  if (!name || !type) {
+    return null
+  }
+  const factory = element.getAttribute('factoryName') ?? ''
+  return { id: `intellij:${JSON.stringify([type, factory, name])}`, name, type }
+}
+
 export function parseIntelliJRunConfigurationElements(xml: string, personal: boolean): Element[] {
   if (/<!DOCTYPE/i.test(xml)) {
     return []

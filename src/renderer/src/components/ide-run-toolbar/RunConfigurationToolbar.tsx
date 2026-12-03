@@ -93,7 +93,7 @@ function WorkspaceRunConfigurationToolbar({
   const openEditDialog = useRunConfigurationsStore((s) => s.openEditDialog)
 
   useEffect(() => {
-    refreshProjectConfigurations(workspace)
+    void refreshProjectConfigurations(workspace)
   }, [refreshProjectConfigurations, workspace])
 
   const configurations = useRunConfigurationsStore(
@@ -270,7 +270,7 @@ function WorkspaceRunConfigurationToolbar({
   function handlePickerOpenChange(open: boolean): void {
     setPickerOpen(open)
     if (open) {
-      refreshProjectConfigurations(workspace)
+      void refreshProjectConfigurations(workspace)
     }
   }
 

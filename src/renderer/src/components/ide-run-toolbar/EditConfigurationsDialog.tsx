@@ -27,6 +27,7 @@ import {
 } from '@/components/right-sidebar/services/run-configuration-storage'
 import {
   forgetServiceRun,
+  runServiceConfiguration,
   serviceRunKey
 } from '@/components/right-sidebar/services/run-service-configuration'
 import { discoverWorkspaceComposeFiles, type DetectedComposeFile } from './compose-discovery'
@@ -38,6 +39,8 @@ import {
 } from './edit-configuration-draft'
 import { EditConfigurationsForm } from './EditConfigurationsForm'
 import { EditConfigurationsSidebar } from './EditConfigurationsSidebar'
+import { ProjectRunConfigurationForm } from './ProjectRunConfigurationForm'
+import { useProjectRunConfigurationEditor } from './use-project-run-configuration-editor'
 import { EMPTY_RUN_CONFIGURATIONS, useRunConfigurationsStore } from './run-configuration-store'
 
 export function EditConfigurationsDialog(): React.JSX.Element | null {
@@ -89,7 +92,7 @@ function EditConfigurationsDialogBody({
   const selectConfiguration = useRunConfigurationsStore((s) => s.selectConfiguration)
 
   useEffect(() => {
-    refreshProjectConfigurations(workspace)
+    void refreshProjectConfigurations(workspace)
   }, [refreshProjectConfigurations, workspace])
 
   const [stagedConfigurations, setStagedConfigurations] = useState<RunConfiguration[]>(() =>
@@ -106,6 +109,7 @@ function EditConfigurationsDialogBody({
   const projectConfigurations = configurations.filter((entry) => entry.projectFile)
   const selectedProject = projectConfigurations.find((entry) => entry.id === selectedProjectFileId)
   const projectFile = selectedProject?.projectFile
+  const projectEditor = useProjectRunConfigurationEditor(workspace, selectedProject)
   const [draft, setDraft] = useState<EditorFormDraft | null>(() => {
     if (initialDraft) {
       return createDraftFromConfiguration(initialDraft, true)
@@ -136,17 +140,66 @@ function EditConfigurationsDialogBody({
     return () => controller.abort()
   }, [workspace])
 
+  function stageLocalDraft(): RunConfiguration[] | null {
+    if (projectEditor.saving) {
+      return null
+    }
+    if (projectEditor.dirty) {
+      setError(
+        t('ide.runEditor.pendingEdits', 'Apply the XML changes before switching configurations.')
+      )
+      return null
+    }
+    if (!draft) {
+      return stagedConfigurations
+    }
+    const result = validateAndBuildConfiguration(draft, t)
+    if (!result.configuration) {
+      setError(result.error ?? '')
+      return null
+    }
+    const current = result.configuration
+    return stagedConfigurations.some((entry) => entry.id === current.id)
+      ? stagedConfigurations.map((entry) => (entry.id === current.id ? current : entry))
+      : [...stagedConfigurations, current]
+  }
+
   function selectExisting(config: RunConfiguration): void {
+    if (config.id === (selectedProjectFileId ?? draft?.id)) {
+      return
+    }
+    const next = stageLocalDraft()
+    if (!next) {
+      return
+    }
+    setStagedConfigurations(next)
     setError('')
     setSelectedProjectFileId(config.projectFile ? config.id : null)
     setDraft(config.projectFile ? null : createDraftFromConfiguration(config, false))
   }
 
   function createNew(kind: RunConfigurationKind, customDraft?: Partial<EditorFormDraft>): void {
+    const next = stageLocalDraft()
+    if (!next) {
+      return
+    }
+    setStagedConfigurations(next)
     setSelectedProjectFileId(null)
     setError('')
     setDraft({ ...createDraftFromKind(kind), ...customDraft })
     requestAnimationFrame(() => nameInputRef.current?.focus())
+  }
+
+  function duplicateDraft(): void {
+    const source = draft
+    if (source) {
+      createNew(source.kind, {
+        ...source,
+        id: createDraftFromKind(source.kind).id,
+        isNew: true,
+        name: t('ide.runEditor.copyName', '{{name}} copy', { name: source.name })
+      })
+    }
   }
 
   function removeSelected(): void {
@@ -160,9 +213,23 @@ function EditConfigurationsDialogBody({
     setDraft(nextConfig ? createDraftFromConfiguration(nextConfig, false) : null)
   }
 
-  function applyDraft(closeAfter: boolean): void {
+  async function applyDraft(closeAfter: boolean, runAfter = false): Promise<void> {
+    if (projectEditor.saving) {
+      return
+    }
     let nextConfigurations = stagedConfigurations
     let savedConfig: RunConfiguration | null = null
+    if (selectedProject) {
+      const savedId = projectEditor.editable ? await projectEditor.apply() : selectedProject.id
+      if (!savedId) {
+        return
+      }
+      savedConfig =
+        useRunConfigurationsStore
+          .getState()
+          .configurationsByWorkspace[workspace.key]?.find((entry) => entry.id === savedId) ?? null
+      setSelectedProjectFileId(savedId)
+    }
     if (draft) {
       const result = validateAndBuildConfiguration(draft, t)
       if (!result.configuration) {
@@ -189,16 +256,27 @@ function EditConfigurationsDialogBody({
     }
     if (savedConfig) {
       selectConfiguration(workspace.key, savedConfig.id)
-      setDraft(createDraftFromConfiguration(savedConfig, false))
+      if (!savedConfig.projectFile) {
+        setDraft(createDraftFromConfiguration(savedConfig, false))
+      }
     }
     setStagedConfigurations(nextConfigurations)
     setError('')
     if (closeAfter) {
       onClose()
     }
+    if (runAfter && savedConfig && !savedConfig.projectFile?.unavailable) {
+      void runServiceConfiguration(workspace, savedConfig)
+    }
   }
 
   function openProjectFile(path: string): void {
+    if (projectEditor.dirty) {
+      setError(
+        t('ide.runEditor.pendingEdits', 'Apply the XML changes before switching configurations.')
+      )
+      return
+    }
     const state = useAppStore.getState()
     state.openFile({
       filePath: joinPath(workspace.path, path),
@@ -214,8 +292,18 @@ function EditConfigurationsDialogBody({
   return (
     <DialogContent
       surface="panel"
-      className="flex h-[540px] max-h-[calc(100dvh-2rem)] flex-col sm:max-w-3xl"
-      showCloseButton
+      className="flex h-[640px] max-h-[calc(100dvh-2rem)] flex-col sm:max-w-4xl"
+      showCloseButton={!projectEditor.saving}
+      onEscapeKeyDown={(event) => {
+        if (projectEditor.saving) {
+          event.preventDefault()
+        }
+      }}
+      onInteractOutside={(event) => {
+        if (projectEditor.saving) {
+          event.preventDefault()
+        }
+      }}
     >
       <div className="shrink-0 border-b border-border px-4 py-3">
         <DialogHeader>
@@ -235,29 +323,19 @@ function EditConfigurationsDialogBody({
           onSelectExisting={selectExisting}
           onCreateNew={createNew}
           onRemoveSelected={removeSelected}
+          onDuplicate={duplicateDraft}
         />
 
         <section className="flex min-h-0 flex-1 flex-col">
           {projectFile ? (
-            <div className="min-w-0 space-y-3 p-4">
-              <div>
-                <h3 className="text-sm font-medium">{selectedProject?.name}</h3>
-                <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                  {projectFile.path}
-                </p>
-              </div>
-              {projectFile.unavailable && (
-                <p className="text-xs text-destructive">{projectFile.unavailable}</p>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => openProjectFile(projectFile.path)}
-              >
-                {t('ide.toolbar.openConfigurationFile', 'Open configuration file')}
-              </Button>
-            </div>
+            <ProjectRunConfigurationForm
+              key={selectedProjectFileId}
+              path={projectFile.path}
+              unavailable={projectFile.unavailable}
+              editor={projectEditor}
+              onOpenFile={() => openProjectFile(projectFile.path)}
+              onSubmit={() => void applyDraft(true)}
+            />
           ) : draft ? (
             <EditConfigurationsForm
               draft={draft}
@@ -267,7 +345,7 @@ function EditConfigurationsDialogBody({
                 setError('')
                 setDraft((prev) => (prev ? updater(prev) : prev))
               }}
-              onSubmit={() => applyDraft(true)}
+              onSubmit={() => void applyDraft(true)}
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
@@ -283,19 +361,54 @@ function EditConfigurationsDialogBody({
               </Button>
             </div>
           )}
+          {projectFile && error && (
+            <p role="alert" className="border-t border-border px-4 py-2 text-xs text-destructive">
+              {error}
+            </p>
+          )}
         </section>
       </div>
 
       <DialogFooter variant="bar" className="shrink-0">
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-          {t('ide.services.cancel', 'Cancel')}
-        </Button>
-        {draft && (
-          <Button type="button" variant="secondary" size="sm" onClick={() => applyDraft(false)}>
-            {t('ide.toolbar.apply', 'Apply')}
+        {(draft || (selectedProject && !projectFile?.unavailable)) && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={projectEditor.saving}
+            onClick={() => void applyDraft(true, true)}
+          >
+            {t('ide.runEditor.run', 'Run')}
           </Button>
         )}
-        <Button type="button" size="sm" onClick={() => applyDraft(true)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={projectEditor.saving}
+          onClick={onClose}
+        >
+          {t('ide.services.cancel', 'Cancel')}
+        </Button>
+        {(draft || projectEditor.editable) && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={projectEditor.saving || (!draft && !projectEditor.dirty)}
+            onClick={() => void applyDraft(false)}
+          >
+            {projectEditor.saving
+              ? t('ide.runEditor.saving', 'Saving…')
+              : t('ide.toolbar.apply', 'Apply')}
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          disabled={projectEditor.saving}
+          onClick={() => void applyDraft(true)}
+        >
           {t('ide.toolbar.ok', 'OK')}
         </Button>
       </DialogFooter>

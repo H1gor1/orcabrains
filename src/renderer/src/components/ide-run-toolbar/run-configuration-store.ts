@@ -75,11 +75,14 @@ type EditDialogState = {
   draft: RunConfiguration | null
 }
 
-const projectConfigurationRequests = new Set<string>()
+const projectConfigurationRequests = new Map<string, Promise<void>>()
 
 type RunConfigurationsStore = {
   projectConfigurationsByWorkspace: Record<string, RunConfiguration[]>
-  refreshProjectConfigurations: (workspace: ServiceWorkspace) => void
+  refreshProjectConfigurations: (
+    workspace: ServiceWorkspace,
+    afterPendingRead?: boolean
+  ) => Promise<void>
   configurationsByWorkspace: Record<string, RunConfiguration[]>
   selectedIdByWorkspace: Record<string, string | null>
   recentIdsByWorkspace: Record<string, string[]>
@@ -97,14 +100,16 @@ type RunConfigurationsStore = {
 
 export const useRunConfigurationsStore = create<RunConfigurationsStore>((set, get) => ({
   projectConfigurationsByWorkspace: {},
-  refreshProjectConfigurations: (workspace) => {
+  refreshProjectConfigurations: (workspace, afterPendingRead = false) => {
     const { key } = workspace
     get().ensureWorkspaceLoaded(key)
-    if (projectConfigurationRequests.has(key)) {
-      return
+    const pending = projectConfigurationRequests.get(key)
+    if (pending) {
+      return afterPendingRead
+        ? pending.then(() => get().refreshProjectConfigurations(workspace))
+        : pending
     }
-    projectConfigurationRequests.add(key)
-    void discoverIntelliJRunConfigurations(workspace, AbortSignal.timeout(30_000))
+    const request = discoverIntelliJRunConfigurations(workspace, AbortSignal.timeout(30_000))
       .then((projectConfigurations) => {
         set((state) => ({
           projectConfigurationsByWorkspace: {
@@ -115,7 +120,11 @@ export const useRunConfigurationsStore = create<RunConfigurationsStore>((set, ge
         get().syncWorkspaceFromStorage(key, readRunConfigurations(key))
       })
       .catch(() => undefined)
-      .finally(() => projectConfigurationRequests.delete(key))
+      .finally(() => {
+        projectConfigurationRequests.delete(key)
+      })
+    projectConfigurationRequests.set(key, request)
+    return request
   },
   configurationsByWorkspace: {},
   selectedIdByWorkspace: {},

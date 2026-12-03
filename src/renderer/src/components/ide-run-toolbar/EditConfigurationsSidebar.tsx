@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { Copy, FileCode2, Minus, Plus } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ import {
 } from '@/components/right-sidebar/services/run-configuration-storage'
 import type { DetectedComposeFile } from './compose-discovery'
 import type { EditorFormDraft } from './edit-configuration-draft'
+import { getIntelliJRunConfigurationTypeLabel } from './intellij-run-configuration-edit'
 import { getRunConfigurationKindLabel, RunConfigurationIcon } from './RunConfigurationIcon'
 
 export function EditConfigurationsSidebar({
@@ -33,7 +34,8 @@ export function EditConfigurationsSidebar({
   detectedCompose,
   onSelectExisting,
   onCreateNew,
-  onRemoveSelected
+  onRemoveSelected,
+  onDuplicate
 }: {
   configurations: RunConfiguration[]
   draft: EditorFormDraft | null
@@ -43,25 +45,29 @@ export function EditConfigurationsSidebar({
   onSelectExisting: (config: RunConfiguration) => void
   onCreateNew: (kind: RunConfigurationKind, customDraft?: Partial<EditorFormDraft>) => void
   onRemoveSelected: () => void
+  onDuplicate: () => void
 }): React.JSX.Element {
   const t = useTranslate()
 
   const groupedConfigurations = useMemo(() => {
-    const groups = new Map<RunConfigurationKind, RunConfiguration[]>()
+    const groups = new Map<string, { label: string; items: RunConfiguration[] }>()
     for (const kind of RUN_CONFIGURATION_KINDS) {
-      groups.set(kind, [])
+      groups.set(kind, { label: getRunConfigurationKindLabel(kind), items: [] })
     }
     for (const config of configurations) {
-      groups.get(inferRunConfigurationKind(config))?.push(config)
+      const key = config.projectFile?.type ?? inferRunConfigurationKind(config)
+      const group = groups.get(key)
+      if (group) {
+        group.items.push(config)
+      } else {
+        groups.set(key, { label: getIntelliJRunConfigurationTypeLabel(key), items: [config] })
+      }
     }
-    return RUN_CONFIGURATION_KINDS.map((kind) => ({
-      kind,
-      items: groups.get(kind) ?? []
-    })).filter((group) => group.items.length > 0)
+    return Array.from(groups.entries()).filter(([, group]) => group.items.length > 0)
   }, [configurations])
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-border sm:w-64 sm:border-r sm:border-b-0">
+    <aside className="flex max-h-40 w-full shrink-0 flex-col border-b border-border sm:max-h-none sm:w-64 sm:border-r sm:border-b-0">
       <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border px-2">
         <DropdownMenu>
           <Tooltip>
@@ -122,6 +128,23 @@ export function EditConfigurationsSidebar({
             {t('ide.toolbar.removeConfiguration', 'Remove configuration')}
           </TooltipContent>
         </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!draft}
+              onClick={onDuplicate}
+              aria-label={t('ide.runEditor.duplicate', 'Duplicate configuration')}
+            >
+              <Copy />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {t('ide.runEditor.duplicate', 'Duplicate configuration')}
+          </TooltipContent>
+        </Tooltip>
       </div>
 
       <div className="scrollbar-sleek min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
@@ -143,10 +166,10 @@ export function EditConfigurationsSidebar({
           </div>
         )}
 
-        {groupedConfigurations.map(({ kind, items }) => (
-          <div key={kind}>
+        {groupedConfigurations.map(([key, { label, items }]) => (
+          <div key={key}>
             <div className="px-2 pb-1 text-2xs font-semibold tracking-wider uppercase text-muted-foreground">
-              {getRunConfigurationKindLabel(kind)}
+              {label}
             </div>
             <ul className="space-y-0.5">
               {items.map((config) => {
@@ -166,7 +189,13 @@ export function EditConfigurationsSidebar({
                       )}
                     >
                       <RunConfigurationIcon kind={inferRunConfigurationKind(config)} />
-                      <span className="truncate">{config.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{config.name}</span>
+                      {config.projectFile && (
+                        <FileCode2
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                      )}
                     </button>
                   </li>
                 )

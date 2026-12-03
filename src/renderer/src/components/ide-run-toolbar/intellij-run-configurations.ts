@@ -9,6 +9,7 @@ import {
 import {
   createIntelliJRunPaths,
   ideaOption,
+  intelliJRunConfigurationIdentity,
   xmlChild,
   xmlChildren,
   type IntelliJRunPaths,
@@ -108,13 +109,13 @@ export function convertIntelliJRunConfiguration(
   sourcePath: string,
   context: LaunchContext
 ): RunConfiguration | null {
-  const name = element.getAttribute('name')?.trim()
-  const type = element.getAttribute('type')
-  if (!name || !type) {
+  const identity = intelliJRunConfigurationIdentity(element)
+  if (!identity) {
     return null
   }
+  const { id, name, type } = identity
   const configuration: RunConfiguration = {
-    id: `intellij:${JSON.stringify([type, element.getAttribute('factoryName') ?? '', name])}`,
+    id,
     name,
     command: '',
     directory: '',
