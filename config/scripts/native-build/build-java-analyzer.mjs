@@ -61,7 +61,9 @@ async function buildFromSource(stage, platform, arch, output) {
       SOURCE_SHA256
     )
   )
-  await run('tar', ['-xzf', archive, '--strip-components=1', '-C', source])
+  await run('tar', ['-xzf', 'source.tar.gz', '--strip-components=1', '-C', 'source'], {
+    cwd: stage
+  })
   const cargoArgs = ['build', '--locked', '--release', '--package', 'java-analyzer']
   const profile = { CARGO_PROFILE_RELEASE_DEBUG: '0', CARGO_PROFILE_RELEASE_STRIP: 'debuginfo' }
   if (platform === 'linux') {
