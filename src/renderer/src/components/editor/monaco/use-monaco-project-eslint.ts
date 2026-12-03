@@ -141,7 +141,7 @@ export function useMonacoProjectESLint({
         const progressDelay = setTimeout(() => {
           progress = toast.loading(t('editor.eslint.running', 'Checking with project ESLint…'))
         }, 200)
-        try {
+        const lintCurrentModel = async (): Promise<void> => {
           const operation = acquireEditorFileOperation(useAppStore.getState, file)
           const { context } = operation
           if (
@@ -172,21 +172,24 @@ export function useMonacoProjectESLint({
               })
             )
           }
-        } catch (error) {
-          if (isCurrent()) {
-            toast.error(t('editor.eslint.runError', 'Could not run project ESLint.'), {
-              description: error instanceof Error ? error.message : undefined
-            })
-          }
-        } finally {
-          clearTimeout(progressDelay)
-          if (progress !== undefined) {
-            toast.dismiss(progress)
-          }
-          if (!disposed) {
-            running.reset()
-          }
         }
+        await lintCurrentModel()
+          .catch((error: unknown) => {
+            if (isCurrent()) {
+              toast.error(t('editor.eslint.runError', 'Could not run project ESLint.'), {
+                description: error instanceof Error ? error.message : undefined
+              })
+            }
+          })
+          .finally(() => {
+            clearTimeout(progressDelay)
+            if (progress !== undefined) {
+              toast.dismiss(progress)
+            }
+            if (!disposed) {
+              running.reset()
+            }
+          })
       }
     })
     return () => {
