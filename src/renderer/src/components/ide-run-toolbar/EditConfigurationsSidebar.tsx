@@ -28,6 +28,7 @@ import { getRunConfigurationKindLabel, RunConfigurationIcon } from './RunConfigu
 export function EditConfigurationsSidebar({
   configurations,
   draft,
+  selectedProjectFileId,
   detectedModules,
   detectedCompose,
   onSelectExisting,
@@ -36,6 +37,7 @@ export function EditConfigurationsSidebar({
 }: {
   configurations: RunConfiguration[]
   draft: EditorFormDraft | null
+  selectedProjectFileId: string | null
   detectedModules: WorkspaceProjectModule[]
   detectedCompose: DetectedComposeFile[]
   onSelectExisting: (config: RunConfiguration) => void
@@ -148,7 +150,8 @@ export function EditConfigurationsSidebar({
             </div>
             <ul className="space-y-0.5">
               {items.map((config) => {
-                const selected = !draft?.isNew && draft?.id === config.id
+                const selected =
+                  selectedProjectFileId === config.id || (!draft?.isNew && draft?.id === config.id)
                 return (
                   <li key={config.id}>
                     <button

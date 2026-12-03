@@ -104,7 +104,12 @@ export function RunConfigurationMenuContent({
           }}
         >
           <RunConfigurationIcon kind={kind} />
-          <span className="truncate">{config.name}</span>
+          <span
+            className="truncate"
+            title={config.projectFile?.unavailable ?? config.projectFile?.path}
+          >
+            {config.name}
+          </span>
         </button>
 
         <div
@@ -117,7 +122,8 @@ export function RunConfigurationMenuContent({
         >
           <button
             type="button"
-            className="flex size-5 items-center justify-center rounded-sm text-status-success hover:bg-foreground/10"
+            className="flex size-5 items-center justify-center rounded-sm text-status-success hover:bg-foreground/10 disabled:opacity-40"
+            disabled={Boolean(config.projectFile?.unavailable)}
             aria-label={
               rowRunActive
                 ? t('ide.toolbar.rerunConfig', 'Rerun {{name}}', { name: config.name })

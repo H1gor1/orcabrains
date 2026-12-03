@@ -254,6 +254,7 @@ export function EditorEditFileSurface({
 
   // Remount per pane/path so cleanup snapshots scroll instead of reusing an instance across files.
   const monacoRemountKey = `${viewStateScopeId}\u0000${activeFile.filePath}`
+  const onContentChange = activeFile.readOnly ? noopEditorContentChange : handleContentChange
   const monacoEditor = (
     // Contain Monaco initialization errors to this pane; retry remounts the editor.
     <RecoverableRenderErrorBoundary
@@ -270,12 +271,11 @@ export function EditorEditFileSurface({
         viewStateId={viewStateScopeId}
         relativePath={activeFile.relativePath}
         content={currentContent}
+        gitDiff={diffContent}
         language={monacoLanguage}
         readOnly={activeFile.readOnly === true}
         liveTail={activeFile.liveTail === true}
-        onContentChange={
-          activeFile.readOnly === true ? noopEditorContentChange : handleContentChange
-        }
+        onContentChange={onContentChange}
         onSave={
           activeFile.readOnly === true
             ? noopEditorSave

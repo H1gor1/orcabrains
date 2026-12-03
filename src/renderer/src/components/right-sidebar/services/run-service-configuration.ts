@@ -6,7 +6,6 @@ import { closeTerminalTab } from '@/components/terminal/tab-lifecycle/terminal-t
 import { persistAgentLaunchTabOrder } from '@/lib/agent-session/launch/pane/launch-agent-tab-order'
 import { createWebRuntimeSessionTerminalOnHost } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-creation'
 import { startStoppedWslHostForUserAct } from '@/runtime/hosts/wsl/wsl-host-user-start'
-import { ORCA_TERMINAL_COMMAND_FINISHED_EVENT } from '@/lib/terminal/output/terminal-command-finished-event'
 import { useRunConfigurationsStore } from '@/components/ide-run-toolbar/run-configuration-store'
 import {
   isWindowsWorkspaceTarget,
@@ -15,7 +14,6 @@ import {
 import { runDockerComposeAction } from '@/components/ide-run-toolbar/docker-compose-launch'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { collectLeafIds } from '../../../../../shared/workspace-layout/terminal-topology/terminal-pane-layout-tree'
-import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import {
   resolveServiceWorkspace,
   statRunDirectory,
@@ -23,8 +21,12 @@ import {
 } from './service-workspace'
 import { inferRunConfigurationKind, type RunConfiguration } from './run-configuration-storage'
 import { workspaceRelativeDirectory } from './project-manifests'
+import { beginProjectRun } from '@/components/ide-run-toolbar/project-run-exclusivity'
+import { getProjectRunIdentity } from '@/components/ide-run-toolbar/project-run-identity'
+import { readIntelliJRunEnvironment } from '@/components/ide-run-toolbar/intellij-run-environment'
+import { watchServiceRunTerminal } from './service-run-terminal-watch'
 
-type Run = {
+export type ServiceRun = {
   tabId?: string
 } & (
   | { status: 'starting' | 'active' | 'closed' | 'opened' }
@@ -32,9 +34,9 @@ type Run = {
   | { status: 'failed'; message: string }
 )
 
-export const useServiceRuns = create<Record<string, Run>>(() => ({}))
+export const useServiceRuns = create<Record<string, ServiceRun>>(() => ({}))
 
-export function updateServiceRun(key: string, run: Run): void {
+export function updateServiceRun(key: string, run: ServiceRun): void {
   useServiceRuns.setState({ [key]: run })
 }
 
@@ -42,7 +44,7 @@ export function serviceRunKey(workspace: ServiceWorkspace, configurationId: stri
   return JSON.stringify([workspace.key, configurationId])
 }
 
-export function serviceRunIsActive(run: Run | undefined): boolean {
+export function serviceRunIsActive(run: ServiceRun | undefined): boolean {
   return run?.status === 'starting' || run?.status === 'active'
 }
 
@@ -52,76 +54,7 @@ export function forgetServiceRun(key: string): void {
   useServiceRuns.setState(runs, true)
 }
 
-function watchRun(key: string, worktreeId: string, tabId: string, initialLeafId?: string): void {
-  let leafId = initialLeafId
-  let seenTab = false
-  let ptyId: string | undefined
-
-  function finish(run: Run): void {
-    unsubscribe()
-    unsubscribeExit()
-    window.removeEventListener(ORCA_TERMINAL_COMMAND_FINISHED_EVENT, onCommandFinished)
-    updateServiceRun(key, { ...run, tabId })
-  }
-
-  function onCommandFinished(
-    event: WindowEventMap[typeof ORCA_TERMINAL_COMMAND_FINISHED_EVENT]
-  ): void {
-    const { detail } = event
-    if (
-      detail.worktreeId === worktreeId &&
-      detail.tabId === tabId &&
-      leafId &&
-      detail.paneKey === makePaneKey(tabId, leafId)
-    ) {
-      finish({ status: 'finished', exitCode: detail.exitCode })
-    }
-  }
-
-  function observe(state: ReturnType<typeof useAppStore.getState>): void {
-    const tab = state.tabsByWorktree[worktreeId]?.find((entry) => entry.id === tabId)
-    if (!tab) {
-      if (seenTab) {
-        finish({ status: 'closed' })
-      }
-      return
-    }
-    seenTab = true
-    const layout = state.terminalLayoutsByTabId[tabId]
-    const leaves = collectLeafIds(layout?.root)
-    leafId ??= leaves[0]
-    if (leafId && layout && !leaves.includes(leafId)) {
-      finish({ status: 'closed' })
-      return
-    }
-    const start = leafId ? state.terminalPaneStartsByPaneKey[makePaneKey(tabId, leafId)] : undefined
-    if (start?.status === 'failed') {
-      finish({
-        status: 'failed',
-        message:
-          start.reason ?? translate('ide.services.startFailed', 'Could not start the terminal')
-      })
-      return
-    }
-    ptyId =
-      (leafId && layout?.ptyIdsByLeafId?.[leafId]) ||
-      (leaves.length <= 1 ? tab.ptyId || undefined : undefined)
-    if (ptyId && useServiceRuns.getState()[key]?.status === 'starting') {
-      updateServiceRun(key, { status: 'active', tabId })
-    }
-  }
-
-  const unsubscribe = useAppStore.subscribe(observe)
-  const unsubscribeExit = window.api.pty.onExit((event) => {
-    if (event.id === ptyId && !event.ptySourceDisowned && !event.replacedByRestart) {
-      finish({ status: 'finished', exitCode: event.code })
-    }
-  })
-  window.addEventListener(ORCA_TERMINAL_COMMAND_FINISHED_EVENT, onCommandFinished)
-  observe(useAppStore.getState())
-}
-
-export function stopServiceRun(run: Run): void {
+export function stopServiceRun(run: ServiceRun): void {
   const tabId = run.tabId
   if (!tabId) {
     return
@@ -141,8 +74,9 @@ export async function launchTerminalCommand(args: {
   label: string
   command: string
   directory: string
-}): Promise<void> {
-  const { key, workspace, label, command, directory } = args
+  env?: Record<string, string>
+}): Promise<boolean> {
+  const { key, workspace, label, command, directory, env } = args
   if (
     !command.trim() ||
     Array.from(command).some((character) => {
@@ -164,57 +98,92 @@ export async function launchTerminalCommand(args: {
   if (!(await statRunDirectory(workspace, cwd)).isDirectory) {
     throw new Error(translate('ide.services.directoryMissing', 'Working directory is unavailable'))
   }
-  const state = useAppStore.getState()
-  if (
-    state.activeWorktreeId !== workspace.worktreeId ||
-    resolveServiceWorkspace(state, workspace.worktreeId, workspace.path)?.key !== workspace.key
-  ) {
-    throw new Error(
-      translate(
-        'ide.services.workspaceChanged',
-        'The selected workspace changed. Open it and run again.'
-      )
-    )
-  }
-  if (workspace.environmentId) {
-    const outcome = await createWebRuntimeSessionTerminalOnHost(
-      {
-        environmentId: workspace.environmentId,
-        worktreeId: workspace.worktreeId,
-        command,
-        cwd,
-        startupCommandDelivery: 'shell-ready',
-        viewMode: 'terminal',
-        activate: true,
-        selectWorktree: false
-      },
-      { notifyFailure: false }
-    )
-    if (outcome.status === 'failed') {
-      throw new Error(outcome.message)
+  const launched = Promise.withResolvers<string | null>()
+  const releaseProjectRun = await beginProjectRun({
+    ...getProjectRunIdentity(workspace),
+    runLabel: label,
+    stop: async () => {
+      const tabId = await launched.promise
+      if (tabId) {
+        stopServiceRun({ status: 'active', tabId })
+      }
     }
-    if (outcome.mirroredTabId) {
-      updateServiceRun(key, { status: 'starting', tabId: outcome.mirroredTabId })
-      watchRun(key, workspace.worktreeId, outcome.mirroredTabId)
-    } else {
-      updateServiceRun(key, { status: 'opened' })
-    }
-    return
-  }
-  const tabId = createNonSecureContextUuid()
-  const leafId = createNonSecureContextUuid()
-  state.createTab(workspace.worktreeId, undefined, undefined, {
-    id: tabId,
-    initialLeafId: leafId,
-    startupCwd: cwd,
-    pendingStartup: { command, startupCommandDelivery: 'shell-ready' },
-    quickCommandLabel: label,
-    viewMode: 'terminal'
   })
-  updateServiceRun(key, { status: 'starting', tabId })
-  watchRun(key, workspace.worktreeId, tabId, leafId)
-  state.setActiveTabType('terminal', workspace.worktreeId)
-  persistAgentLaunchTabOrder(workspace.worktreeId, tabId)
+  if (!releaseProjectRun) {
+    updateServiceRun(key, { status: 'closed' })
+    return false
+  }
+  let handedToWatcher = false
+  try {
+    const state = useAppStore.getState()
+    if (
+      state.activeWorktreeId !== workspace.worktreeId ||
+      resolveServiceWorkspace(state, workspace.worktreeId, workspace.path)?.key !== workspace.key
+    ) {
+      throw new Error(
+        translate(
+          'ide.services.workspaceChanged',
+          'The selected workspace changed. Open it and run again.'
+        )
+      )
+    }
+    if (workspace.environmentId) {
+      const outcome = await createWebRuntimeSessionTerminalOnHost(
+        {
+          environmentId: workspace.environmentId,
+          worktreeId: workspace.worktreeId,
+          command,
+          cwd,
+          env,
+          startupCommandDelivery: 'shell-ready',
+          viewMode: 'terminal',
+          activate: true,
+          selectWorktree: false
+        },
+        { notifyFailure: false }
+      )
+      if (outcome.status === 'failed') {
+        throw new Error(outcome.message)
+      }
+      if (outcome.mirroredTabId) {
+        updateServiceRun(key, { status: 'starting', tabId: outcome.mirroredTabId })
+        watchServiceRunTerminal(
+          key,
+          workspace.worktreeId,
+          outcome.mirroredTabId,
+          undefined,
+          releaseProjectRun
+        )
+        launched.resolve(outcome.mirroredTabId)
+        handedToWatcher = true
+      } else {
+        updateServiceRun(key, { status: 'opened' })
+      }
+      return true
+    }
+    const tabId = createNonSecureContextUuid()
+    const leafId = createNonSecureContextUuid()
+    state.createTab(workspace.worktreeId, undefined, undefined, {
+      id: tabId,
+      initialLeafId: leafId,
+      startupCwd: cwd,
+      pendingStartup: { command, startupCommandDelivery: 'shell-ready', env },
+      quickCommandLabel: label,
+      viewMode: 'terminal'
+    })
+    updateServiceRun(key, { status: 'starting', tabId })
+    watchServiceRunTerminal(key, workspace.worktreeId, tabId, leafId, releaseProjectRun)
+    launched.resolve(tabId)
+    handedToWatcher = true
+    state.setActiveTabType('terminal', workspace.worktreeId)
+    persistAgentLaunchTabOrder(workspace.worktreeId, tabId)
+    return true
+  } finally {
+    if (!handedToWatcher) {
+      launched.resolve(null)
+      releaseProjectRun()
+    }
+  }
 }
 
 export async function runServiceConfiguration(
@@ -236,6 +205,10 @@ export async function runServiceConfiguration(
           'Enter one shell command and a working directory inside the workspace.'
         )
       )
+    }
+
+    if (configuration.projectFile?.unavailable) {
+      throw new Error(configuration.projectFile.unavailable)
     }
 
     const kind = inferRunConfigurationKind(configuration)
@@ -265,7 +238,15 @@ export async function runServiceConfiguration(
         )
       )
     }
-    await launchTerminalCommand({ key, workspace, label: configuration.name, command, directory })
+    const env = await readIntelliJRunEnvironment(workspace, configuration)
+    await launchTerminalCommand({
+      key,
+      workspace,
+      label: configuration.name,
+      command,
+      directory,
+      env
+    })
   } catch (error) {
     updateServiceRun(key, {
       status: 'failed',

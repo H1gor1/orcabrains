@@ -712,6 +712,11 @@
     }
   },
   "editor": {
+    "gitGutter": {
+      "added": "Added lines",
+      "modified": "Modified lines",
+      "deleted": "Deleted lines"
+    },
     "richMarkdown": {
       "tooLarge": "File is larger than the {{limit}} rich editing limit. Showing source mode instead.",
       "openAnyway": "Open anyway"
@@ -32145,6 +32150,14 @@
     }
   },
   "ide": {
+    "projectRun": {
+      "conflictTitle": "Stop runs in another worktree?",
+      "conflictDescription": "This project has active runs in {{current}}. Stop them and start “{{run}}” in {{requested}}?",
+      "switchWorktree": "Stop and start",
+      "debugLabel": "Debug",
+      "stopFailed": "The active run could not be stopped.",
+      "stopTimeout": "The active run did not stop in time."
+    },
     "debug": {
       "toggleBreakpoint": "Toggle Breakpoint",
       "stack": "Call stack",
@@ -32359,6 +32372,7 @@
     },
     "toolbar": {
       "editConfigurationsTitle": "Run/Debug Configurations",
+      "openConfigurationFile": "Open configuration file",
       "addConfiguration": "Add Configuration",
       "removeConfiguration": "Remove configuration",
       "kindSpringBoot": "Spring Boot",

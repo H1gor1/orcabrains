@@ -393,6 +393,11 @@
     }
   },
   "editor": {
+    "gitGutter": {
+      "added": "Linhas adicionadas",
+      "modified": "Linhas alteradas",
+      "deleted": "Linhas removidas"
+    },
     "eslint": {
       "runAction": "Executar ESLint do projeto",
       "fileTooLarge": "Este arquivo é grande demais para rodar o ESLint no editor.",
@@ -32113,6 +32118,17 @@
     }
   },
   "ide": {
+    "toolbar": {
+      "openConfigurationFile": "Abrir arquivo de configuração"
+    },
+    "projectRun": {
+      "conflictTitle": "Parar as execuções em outra worktree?",
+      "conflictDescription": "Este projeto tem execuções ativas em {{current}}. Quer pará-las e iniciar “{{run}}” em {{requested}}?",
+      "switchWorktree": "Parar e iniciar",
+      "debugLabel": "Depuração",
+      "stopFailed": "Não foi possível parar a execução ativa.",
+      "stopTimeout": "A execução ativa demorou demais para encerrar."
+    },
     "services": {
       "title": "Serviços",
       "moduleActions": "Ações do módulo",

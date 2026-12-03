@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
+import { joinPath } from '@/lib/path'
+import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
@@ -81,16 +83,29 @@ function EditConfigurationsDialogBody({
   const configurations = useRunConfigurationsStore(
     (s) => s.configurationsByWorkspace[workspace.key] ?? EMPTY_RUN_CONFIGURATIONS
   )
-  const ensureWorkspaceLoaded = useRunConfigurationsStore((s) => s.ensureWorkspaceLoaded)
+  const refreshProjectConfigurations = useRunConfigurationsStore(
+    (s) => s.refreshProjectConfigurations
+  )
   const selectConfiguration = useRunConfigurationsStore((s) => s.selectConfiguration)
 
   useEffect(() => {
-    ensureWorkspaceLoaded(workspace.key)
-  }, [ensureWorkspaceLoaded, workspace.key])
+    refreshProjectConfigurations(workspace)
+  }, [refreshProjectConfigurations, workspace])
 
-  const [stagedConfigurations, setStagedConfigurations] = useState<RunConfiguration[]>(
-    () => configurations
+  const [stagedConfigurations, setStagedConfigurations] = useState<RunConfiguration[]>(() =>
+    configurations.filter((entry) => !entry.projectFile)
   )
+  const [selectedProjectFileId, setSelectedProjectFileId] = useState<string | null>(() => {
+    if (initialDraft) {
+      return null
+    }
+    const id =
+      initialConfigId ?? useRunConfigurationsStore.getState().selectedIdByWorkspace[workspace.key]
+    return id?.startsWith('intellij:') ? id : null
+  })
+  const projectConfigurations = configurations.filter((entry) => entry.projectFile)
+  const selectedProject = projectConfigurations.find((entry) => entry.id === selectedProjectFileId)
+  const projectFile = selectedProject?.projectFile
   const [draft, setDraft] = useState<EditorFormDraft | null>(() => {
     if (initialDraft) {
       return createDraftFromConfiguration(initialDraft, true)
@@ -100,7 +115,7 @@ function EditConfigurationsDialogBody({
       useRunConfigurationsStore.getState().selectedIdByWorkspace[workspace.key] ??
       null
     const existing = configurations.find((entry) => entry.id === targetId) ?? configurations[0]
-    return existing ? createDraftFromConfiguration(existing, false) : null
+    return existing && !existing.projectFile ? createDraftFromConfiguration(existing, false) : null
   })
   const [error, setError] = useState('')
   const [detectedModules, setDetectedModules] = useState<WorkspaceProjectModule[]>([])
@@ -123,10 +138,12 @@ function EditConfigurationsDialogBody({
 
   function selectExisting(config: RunConfiguration): void {
     setError('')
-    setDraft(createDraftFromConfiguration(config, false))
+    setSelectedProjectFileId(config.projectFile ? config.id : null)
+    setDraft(config.projectFile ? null : createDraftFromConfiguration(config, false))
   }
 
   function createNew(kind: RunConfigurationKind, customDraft?: Partial<EditorFormDraft>): void {
+    setSelectedProjectFileId(null)
     setError('')
     setDraft({ ...createDraftFromKind(kind), ...customDraft })
     requestAnimationFrame(() => nameInputRef.current?.focus())
@@ -162,7 +179,7 @@ function EditConfigurationsDialogBody({
 
     const nextIds = new Set(nextConfigurations.map((entry) => entry.id))
     for (const existing of configurations) {
-      if (!nextIds.has(existing.id)) {
+      if (!existing.projectFile && !nextIds.has(existing.id)) {
         updateRunConfiguration(workspace.key, existing.id)
         forgetServiceRun(serviceRunKey(workspace, existing.id))
       }
@@ -181,6 +198,19 @@ function EditConfigurationsDialogBody({
     }
   }
 
+  function openProjectFile(path: string): void {
+    const state = useAppStore.getState()
+    state.openFile({
+      filePath: joinPath(workspace.path, path),
+      relativePath: path,
+      worktreeId: workspace.worktreeId,
+      runtimeEnvironmentId: workspace.environmentId,
+      language: detectLanguage(path),
+      mode: 'edit'
+    })
+    onClose()
+  }
+
   return (
     <DialogContent
       surface="panel"
@@ -197,8 +227,9 @@ function EditConfigurationsDialogBody({
 
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
         <EditConfigurationsSidebar
-          configurations={stagedConfigurations}
+          configurations={[...stagedConfigurations, ...projectConfigurations]}
           draft={draft}
+          selectedProjectFileId={selectedProjectFileId}
           detectedModules={detectedModules}
           detectedCompose={detectedCompose}
           onSelectExisting={selectExisting}
@@ -207,7 +238,27 @@ function EditConfigurationsDialogBody({
         />
 
         <section className="flex min-h-0 flex-1 flex-col">
-          {draft ? (
+          {projectFile ? (
+            <div className="min-w-0 space-y-3 p-4">
+              <div>
+                <h3 className="text-sm font-medium">{selectedProject?.name}</h3>
+                <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+                  {projectFile.path}
+                </p>
+              </div>
+              {projectFile.unavailable && (
+                <p className="text-xs text-destructive">{projectFile.unavailable}</p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => openProjectFile(projectFile.path)}
+              >
+                {t('ide.toolbar.openConfigurationFile', 'Open configuration file')}
+              </Button>
+            </div>
+          ) : draft ? (
             <EditConfigurationsForm
               draft={draft}
               error={error}

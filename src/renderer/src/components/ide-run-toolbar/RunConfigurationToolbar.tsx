@@ -86,13 +86,15 @@ function WorkspaceRunConfigurationToolbar({
   const t = useTranslate()
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const ensureWorkspaceLoaded = useRunConfigurationsStore((s) => s.ensureWorkspaceLoaded)
+  const refreshProjectConfigurations = useRunConfigurationsStore(
+    (s) => s.refreshProjectConfigurations
+  )
   const selectConfiguration = useRunConfigurationsStore((s) => s.selectConfiguration)
   const openEditDialog = useRunConfigurationsStore((s) => s.openEditDialog)
 
   useEffect(() => {
-    ensureWorkspaceLoaded(workspace.key)
-  }, [ensureWorkspaceLoaded, workspace.key])
+    refreshProjectConfigurations(workspace)
+  }, [refreshProjectConfigurations, workspace])
 
   const configurations = useRunConfigurationsStore(
     (s) => s.configurationsByWorkspace[workspace.key] ?? EMPTY_RUN_CONFIGURATIONS
@@ -242,7 +244,9 @@ function WorkspaceRunConfigurationToolbar({
         : 'java'
       : null
 
-  const canRun = Boolean(selectedConfiguration) || Boolean(isCurrentFileSelected && currentFileSpec)
+  const canRun =
+    Boolean(selectedConfiguration && !selectedConfiguration.projectFile?.unavailable) ||
+    Boolean(isCurrentFileSelected && currentFileSpec)
   const canDebug = Boolean(debugRuntime)
 
   function handleRun(): void {
@@ -260,6 +264,13 @@ function WorkspaceRunConfigurationToolbar({
       void rerunServiceConfiguration(workspace, selectedConfiguration)
     } else {
       void runServiceConfiguration(workspace, selectedConfiguration)
+    }
+  }
+
+  function handlePickerOpenChange(open: boolean): void {
+    setPickerOpen(open)
+    if (open) {
+      refreshProjectConfigurations(workspace)
     }
   }
 
@@ -294,7 +305,7 @@ function WorkspaceRunConfigurationToolbar({
       style={NO_DRAG_STYLE}
       data-run-configuration-toolbar=""
     >
-      <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+      <Popover open={pickerOpen} onOpenChange={handlePickerOpenChange}>
         <PopoverTrigger asChild>
           <button
             type="button"

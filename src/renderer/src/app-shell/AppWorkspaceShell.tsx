@@ -16,6 +16,7 @@ import { FloatingTerminalToggleButton } from '../components/floating-terminal/tr
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
 import { IdeBottomDock } from '../components/ide-bottom-dock/IdeBottomDock'
 import { EditConfigurationsDialog } from '../components/ide-run-toolbar/EditConfigurationsDialog'
+import { ProjectRunConflictDialog } from '../components/ide-run-toolbar/ProjectRunConflictDialog'
 import type { VirtualizedScrollAnchor } from '../lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import { TitlebarLeftControls } from './chrome/TitlebarLeftControls'
 import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
@@ -363,6 +364,7 @@ export function AppWorkspaceShell(props: {
         ) : null}
       </div>
       <EditConfigurationsDialog />
+      <ProjectRunConflictDialog />
     </RecoverableRenderErrorBoundary>
   )
 }

@@ -17,6 +17,13 @@ export type RunConfiguration = {
   node?: { entry: string; args: string[] }
   java?: Omit<JavaDebugTarget, 'cwd'>
   dockerCompose?: DockerComposeTarget
+  projectFile?: {
+    path: string
+    type: string
+    unavailable?: string
+    env?: Record<string, string>
+    envFiles?: string[]
+  }
 }
 
 export const RUN_CONFIGURATION_KINDS: readonly RunConfigurationKind[] = [
@@ -90,6 +97,7 @@ function isRunConfiguration(value: unknown): value is RunConfiguration {
   return (
     value !== null &&
     typeof value === 'object' &&
+    !('projectFile' in value) &&
     'id' in value &&
     typeof value.id === 'string' &&
     'name' in value &&
@@ -126,8 +134,17 @@ export function inferRunConfigurationKind(
 }
 
 export function isDebuggableRunConfiguration(
-  configuration: Pick<RunConfiguration, 'kind' | 'java' | 'node' | 'dockerCompose'>
+  configuration: Pick<RunConfiguration, 'kind' | 'java' | 'node' | 'dockerCompose' | 'projectFile'>
 ): boolean {
+  if (
+    configuration.projectFile &&
+    (configuration.projectFile.unavailable ||
+      configuration.projectFile.env ||
+      configuration.projectFile.envFiles?.length ||
+      (!configuration.java && !configuration.node))
+  ) {
+    return false
+  }
   const kind = inferRunConfigurationKind(configuration)
   return kind === 'java' || kind === 'spring-boot' || kind === 'node'
 }
@@ -147,6 +164,9 @@ export function updateRunConfiguration(
   configuration?: RunConfiguration
 ): RunConfiguration[] {
   const configurations = readRunConfigurations(workspaceKey)
+  if (configuration?.projectFile) {
+    return configurations
+  }
   const index = configurations.findIndex((entry) => entry.id === id)
   if (index !== -1) {
     configurations.splice(index, 1, ...(configuration ? [configuration] : []))

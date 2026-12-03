@@ -13,6 +13,7 @@ import type {
 } from './editor-panel-content-types'
 import { isReloadableSingleFileDiffTab } from './editor-panel-diff-reload'
 import type { EditorPanelDiffContentLoader } from './useEditorPanelDiffContentLoader'
+import { canToggleChangesModeForFile } from '../view-mode/editor-panel-file-mode'
 import { useQuickOpenHistoryVisit } from '../panel/use-quick-open-history-visit'
 
 // Showing a tab is a user act: its first load may start a stopped WSL distro. Re-runs from
@@ -157,7 +158,10 @@ export function useEditorPanelActiveTabContentLoad({
           load
         )
       }
-      if (isChangesMode && needsDiffRead(fileToLoad.id)) {
+      if (
+        (isChangesMode || canToggleChangesModeForFile(fileToLoad)) &&
+        needsDiffRead(fileToLoad.id)
+      ) {
         void loadDiffContent(fileToLoad, load)
       }
     } else if (isReloadableSingleFileDiffTab(fileToLoad) && needsDiffRead(fileToLoad.id)) {

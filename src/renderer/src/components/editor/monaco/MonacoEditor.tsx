@@ -40,6 +40,8 @@ import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-mode
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
 import { useMonacoDefinitionNavigation } from './definition/use-monaco-definition-navigation'
 import { useMonacoDebugBreakpoints } from './use-monaco-debug-breakpoints'
+import { useMonacoGitGutter } from './use-monaco-git-gutter'
+import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
 import { useMonacoProjectESLint } from './use-monaco-project-eslint'
 
 type MonacoEditorProps = {
@@ -50,6 +52,7 @@ type MonacoEditorProps = {
   viewStateId?: string
   relativePath: string
   content: string
+  gitDiff?: GitDiffResult
   language: string
   onContentChange: (content: string) => void
   onSave: (content: string) => void
@@ -76,6 +79,7 @@ export default function MonacoEditor({
   viewStateId,
   relativePath,
   content,
+  gitDiff,
   language: coreLanguage,
   onContentChange,
   onSave,
@@ -241,6 +245,14 @@ export default function MonacoEditor({
     passiveMirror,
     inlineEnabled: settings?.editorInlineBlame === true
   })
+
+  useMonacoGitGutter(
+    mountedEditor,
+    gitDiff?.kind === 'text' && !gitDiff.largeDiffRenderLimit?.limited
+      ? gitDiff.originalContent
+      : undefined,
+    content
+  )
 
   const decorations = useMonacoEditorDecorations({
     editorRef,

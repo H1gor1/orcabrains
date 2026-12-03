@@ -82,6 +82,20 @@ function quoteShellExecutable(executable: string, isWindows: boolean): string {
   return quoteShellArg(executable, isWindows)
 }
 
+export function buildRunShellCommand(
+  executable: string,
+  args: string[],
+  isWindows: boolean,
+  homeRelativeExecutable = false
+): string {
+  const program = homeRelativeExecutable
+    ? isWindows
+      ? `& (Join-Path $HOME ${quotePowerShellLiteral(executable)})`
+      : `"$HOME"/${quotePosixShellUnlessPlain(executable)}`
+    : quoteShellExecutable(executable, isWindows)
+  return [program, ...args.map((arg) => quoteShellArg(arg, isWindows))].join(' ')
+}
+
 export function resolveConfigurationLaunchCommand(
   configuration: RunConfiguration,
   isWindows = false

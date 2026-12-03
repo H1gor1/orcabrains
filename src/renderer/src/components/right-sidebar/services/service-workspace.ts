@@ -47,7 +47,7 @@ export function resolveServiceWorkspace(
   }
 }
 
-function fileContext(workspace: ServiceWorkspace): RuntimeFileOperationArgs {
+export function serviceWorkspaceFileContext(workspace: ServiceWorkspace) {
   return {
     worktreeId: workspace.worktreeId,
     worktreePath: workspace.path,
@@ -55,11 +55,11 @@ function fileContext(workspace: ServiceWorkspace): RuntimeFileOperationArgs {
       ? { kind: 'environment', environmentId: workspace.environmentId }
       : { kind: 'local' },
     connectionId: workspace.connectionId ?? undefined
-  }
+  } satisfies RuntimeFileOperationArgs
 }
 
 export async function discoverWorkspaceModules(workspace: ServiceWorkspace, signal: AbortSignal) {
-  const context = fileContext(workspace)
+  const context = serviceWorkspaceFileContext(workspace)
   const listings = new Map<string, Promise<DirEntry[]>>()
   const files = {
     directory: (path: string) => {
@@ -115,11 +115,13 @@ export function exportWorkspaceIntelliJMetadata(
   modules: readonly WorkspaceProjectModule[]
 ) {
   return generateIntelliJMetadata(
-    fileContext(workspace),
+    serviceWorkspaceFileContext(workspace),
     modules.filter((module) => module.kind !== 'IntelliJ')
   )
 }
 
 export function statRunDirectory(workspace: ServiceWorkspace, cwd: string) {
-  return statRuntimePath(fileContext(workspace), cwd, undefined, { wakeWslDistro: true })
+  return statRuntimePath(serviceWorkspaceFileContext(workspace), cwd, undefined, {
+    wakeWslDistro: true
+  })
 }

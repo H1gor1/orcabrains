@@ -2,6 +2,8 @@ import type { Translate } from '@/i18n/use-translate'
 import type { DebugRuntime } from '@/components/ide-debug/DebugSession'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
 import { resolveActiveEditorFile } from '@/components/ide-run-toolbar/run-configuration-launch-command'
+import { beginProjectRun } from '@/components/ide-run-toolbar/project-run-exclusivity'
+import { getProjectRunIdentity } from '@/components/ide-run-toolbar/project-run-identity'
 import {
   prepareJavaLaunch,
   type JavaLaunchDraft
@@ -18,6 +20,8 @@ export const BREAKPOINT_EXTENSIONS: Record<DebugRuntime, RegExp> = {
   java: /\.java$/i,
   node: /\.[cm]?[jt]s$/i
 }
+
+const releaseByTarget = new Map<string, () => void>()
 
 export function isDebugSessionActive(snapshot: NodeDebugSnapshot | null): boolean {
   return Boolean(snapshot && snapshot.status !== 'exited' && snapshot.status !== 'failed')
@@ -99,6 +103,42 @@ export async function launchDebugTarget(args: {
     ...storedBreakpoints.filter(({ file }) => ext.test(file)),
     ...manualBreakpoints
   ]
+  const invokeStart = (action: () => Promise<void>): Promise<void> =>
+    invokeAction(targetApi, async () => {
+      const key = JSON.stringify([workspace.key, targetRuntime])
+      let starting = true
+      let start: Promise<void> | undefined
+      const release = await beginProjectRun({
+        ...getProjectRunIdentity(workspace),
+        runLabel: config?.name ?? t('ide.projectRun.debugLabel', 'Debug'),
+        isActive: async () => {
+          const active =
+            starting || isDebugSessionActive(await targetApi.read(workspace.worktreeId))
+          if (!active && releaseByTarget.get(key) === release) {
+            releaseByTarget.delete(key)
+          }
+          return active
+        },
+        stop: async () => {
+          await start
+          await targetApi.command(workspace.worktreeId, 'stop')
+        }
+      })
+      if (!release) {
+        return
+      }
+      try {
+        start = action()
+        await start
+        releaseByTarget.get(key)?.()
+        releaseByTarget.set(key, release)
+      } catch (error) {
+        release()
+        throw error
+      } finally {
+        starting = false
+      }
+    })
 
   if (isCurrentFile) {
     const activeFile = resolveActiveEditorFile(workspace.worktreeId)
@@ -109,7 +149,7 @@ export async function launchDebugTarget(args: {
       }
     }
     if (targetRuntime === 'node') {
-      await invokeAction(targetApi, () =>
+      await invokeStart(() =>
         window.api.nodeDebug!.start({
           worktreeId: workspace.worktreeId,
           worktreePath: workspace.path,
@@ -148,7 +188,7 @@ export async function launchDebugTarget(args: {
         }
       }
       const javaTarget = config.java
-      await invokeAction(targetApi, () =>
+      await invokeStart(() =>
         window.api.javaDebug!.start({
           ...javaTarget,
           cwd: config.directory || '.',
@@ -172,7 +212,7 @@ export async function launchDebugTarget(args: {
       }
     }
     const nodeTarget = config.node
-    await invokeAction(targetApi, () =>
+    await invokeStart(() =>
       window.api.nodeDebug!.start({
         worktreeId: workspace.worktreeId,
         worktreePath: workspace.path,
@@ -188,7 +228,7 @@ export async function launchDebugTarget(args: {
   if (targetRuntime === 'java') {
     try {
       const prepared = prepareJavaLaunch(manualJavaDraft, manualJavaDir, t)
-      await invokeAction(targetApi, () =>
+      await invokeStart(() =>
         window.api.javaDebug!.start({
           ...prepared,
           worktreeId: workspace.worktreeId,
@@ -209,7 +249,7 @@ export async function launchDebugTarget(args: {
       error: t('ide.debug.enterNodeScript', 'Enter a Node script path to start debugging.')
     }
   }
-  await invokeAction(targetApi, () =>
+  await invokeStart(() =>
     window.api.nodeDebug!.start({
       worktreeId: workspace.worktreeId,
       worktreePath: workspace.path,

@@ -1,3 +1,4 @@
+import { canToggleChangesModeForFile } from '../view-mode/editor-panel-file-mode'
 import { useEffect, useMemo, type MutableRefObject } from 'react'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { useAppStore } from '@/store/index'
@@ -71,7 +72,13 @@ export function useEditorPanelContentReloadTriggers({
     if (!current) {
       return
     }
-    if (!(isChangesMode || activeFileShouldReloadOnGitStatusChange)) {
+    if (
+      !(
+        isChangesMode ||
+        canToggleChangesModeForFile(current) ||
+        activeFileShouldReloadOnGitStatusChange
+      )
+    ) {
       return
     }
     if (!isVisibleRef.current) {

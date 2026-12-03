@@ -5019,3 +5019,23 @@ body[data-tab-create-menu-open] [data-contextual-tour-overlay='workspace-agent-s
 :root[data-browser-annotate-see-through] [data-annotate-palette-tooltip] {
   display: none;
 }
+
+.monaco-editor .orca-git-gutter-added,
+.monaco-editor .orca-git-gutter-modified {
+  border-left: 3px solid var(--git-decoration-added);
+  margin-left: 3px;
+}
+
+.monaco-editor .orca-git-gutter-modified {
+  border-left-color: var(--git-decoration-modified);
+}
+
+.monaco-editor .orca-git-gutter-deleted::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0;
+  border-left: 5px solid var(--git-decoration-deleted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}

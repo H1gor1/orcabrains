@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
+import { discoverIntelliJRunConfigurations } from './intellij-run-configuration-discovery'
 import {
   readRunConfigurations,
   RUN_CONFIGURATIONS_CHANGED_EVENT,
@@ -73,7 +75,11 @@ type EditDialogState = {
   draft: RunConfiguration | null
 }
 
+const projectConfigurationRequests = new Set<string>()
+
 type RunConfigurationsStore = {
+  projectConfigurationsByWorkspace: Record<string, RunConfiguration[]>
+  refreshProjectConfigurations: (workspace: ServiceWorkspace) => void
   configurationsByWorkspace: Record<string, RunConfiguration[]>
   selectedIdByWorkspace: Record<string, string | null>
   recentIdsByWorkspace: Record<string, string[]>
@@ -90,6 +96,27 @@ type RunConfigurationsStore = {
 }
 
 export const useRunConfigurationsStore = create<RunConfigurationsStore>((set, get) => ({
+  projectConfigurationsByWorkspace: {},
+  refreshProjectConfigurations: (workspace) => {
+    const { key } = workspace
+    get().ensureWorkspaceLoaded(key)
+    if (projectConfigurationRequests.has(key)) {
+      return
+    }
+    projectConfigurationRequests.add(key)
+    void discoverIntelliJRunConfigurations(workspace, AbortSignal.timeout(30_000))
+      .then((projectConfigurations) => {
+        set((state) => ({
+          projectConfigurationsByWorkspace: {
+            ...state.projectConfigurationsByWorkspace,
+            [key]: projectConfigurations
+          }
+        }))
+        get().syncWorkspaceFromStorage(key, readRunConfigurations(key))
+      })
+      .catch(() => undefined)
+      .finally(() => projectConfigurationRequests.delete(key))
+  },
   configurationsByWorkspace: {},
   selectedIdByWorkspace: {},
   recentIdsByWorkspace: {},
@@ -137,21 +164,21 @@ export const useRunConfigurationsStore = create<RunConfigurationsStore>((set, ge
       recentIdsByWorkspace: { ...prev.recentIdsByWorkspace, [workspaceKey]: nextRecent }
     }))
   },
-  syncWorkspaceFromStorage: (workspaceKey, configurations) => {
+  syncWorkspaceFromStorage: (workspaceKey, saved) => {
+    const configurations = [
+      ...saved,
+      ...(get().projectConfigurationsByWorkspace[workspaceKey] ?? [])
+    ]
     const validIds = new Set(configurations.map((entry) => entry.id))
     const currentSelected =
-      get().selectedIdByWorkspace[workspaceKey] ?? readSelectedRunConfigurationId(workspaceKey)
+      readSelectedRunConfigurationId(workspaceKey) ?? get().selectedIdByWorkspace[workspaceKey]
     const nextSelected =
       currentSelected === CURRENT_FILE_CONFIGURATION_ID ||
       (currentSelected && validIds.has(currentSelected))
         ? currentSelected
         : (configurations[0]?.id ?? null)
-    if (nextSelected !== currentSelected) {
-      writeSelectedRunConfigurationId(workspaceKey, nextSelected)
-    }
-    const filteredRecent = writeRecentRunConfigurationIds(
-      workspaceKey,
-      readRecentRunConfigurationIds(workspaceKey).filter((id) => validIds.has(id))
+    const filteredRecent = readRecentRunConfigurationIds(workspaceKey).filter((id) =>
+      validIds.has(id)
     )
     set((prev) => ({
       configurationsByWorkspace: {

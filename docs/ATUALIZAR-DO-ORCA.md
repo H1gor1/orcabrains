@@ -126,6 +126,10 @@ Os commits abaixo servem como pontos de referência para rastrear a intenção c
 
 Revise também os pontos de ligação em `src/main/ipc/register-core-handlers/lazy-rare-ipc-handlers.ts`, `src/preload/index.ts`, `src/preload/api-types.ts`, os contratos em `src/shared/` e as traduções em `src/renderer/src/i18n/locales/`.
 
+Na descoberta de execuções do IntelliJ, confira a leitura de arquivos `*.run.xml` aninhados e dos arquivos em `.idea`. Preserve a resolução dos caminhos a partir da worktree, a precedência entre as fontes e a indicação de configurações incompatíveis. Na execução, confira a confirmação entre worktrees do mesmo projeto e a espera pelo encerramento antes da troca. Os arquivos `intellij-*` e `project-run-*` em `src/renderer/src/components/ide-run-toolbar/` concentram essas decisões.
+
+No Monaco, preserve os marcadores Git ao lado dos números de linha no editor normal. Confira a comparação com `HEAD`, as marcas de inclusão, modificação e exclusão e a atualização enquanto o usuário digita. A integração está em `src/renderer/src/components/editor/monaco/use-monaco-git-gutter.ts` e no carregamento do conteúdo do editor.
+
 ### Marca e compatibilidade
 
 Aplique **OrcaBrains** aos ícones e rótulos visíveis, incluindo o nome exibido no Linux, o atalho no Windows e `CFBundleDisplayName` no macOS. Para regenerar os ícones com a imagem-fonte do fork, rode `node resources/icon-source/generate.mjs`. Preserve a atribuição ao Orca no README e na licença. Preserve `com.stablyai.orca`, o nome interno `Orca` usado pelo Electron, as identidades de assinatura e armazenamento seguro, a classe de janela Linux `orca`, os executáveis e comandos `orca-ide` e `orca`, o esquema `orca://`, `userData` e `ORCA_USER_DATA_PATH`. Preserve os contratos de descoberta de CLI, hooks, daemon e RPC e revise migrações quando a versão upstream realmente mudar algum deles. Um rename global de `Orca` pode separar perfis, credenciais e processos do mesmo usuário.
