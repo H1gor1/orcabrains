@@ -1007,7 +1007,7 @@ module.exports = {
     category: 'Development;IDE'
   },
   appImage: {
-    artifactName: isLinuxArm64Release ? 'orca-linux-arm64.${ext}' : 'orca-linux.${ext}'
+    artifactName: isLinuxArm64Release ? 'orcabrains-linux-arm64.${ext}' : 'orcabrains-linux.${ext}'
   },
   deb: {
     packageName: 'orca-ide',
