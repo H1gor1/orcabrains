@@ -48,7 +48,7 @@ export function EditorWordWrapSetting({
           'auto.components.settings.GeneralEditorSettingsSection.75e326278e',
           'Editor word wrap'
         )}
-        value={settings.editorWordWrap === false ? 'off' : 'on'}
+        value={settings.editorWordWrap ? 'on' : 'off'}
         onChange={(option) => updateSettings({ editorWordWrap: option === 'on' })}
         options={[
           {

@@ -1,12 +1,13 @@
 import { realpath, stat } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
 import { describeDockerDaemonError, execDocker } from './docker-cli'
+import { resolveAvailableComposeFiles, type DockerWorkspaceRoots } from './docker-compose-manifests'
 import {
   DOCKER_PS_JSON_FORMAT,
   parseComposeLsOutput,
   parseDockerPsOutput,
-  resolveContainerComposeConfigFiles
+  splitComposeConfigFiles
 } from './docker-cli-parsers'
 
 export const CONTAINER_ID_PATTERN = /^[a-f0-9]{12,64}$/i
@@ -88,20 +89,30 @@ async function authorizeLiveComposePaths(
     ? parseComposeLsOutput(composeLsResult.stdout).find((entry) => entry.name === project)
     : undefined
 
-  const containerConfigFiles = resolveContainerComposeConfigFiles(projectContainers)
-  const authoritativeConfigFiles =
-    containerConfigFiles.length > 0 ? containerConfigFiles : (liveEntry?.configFiles ?? [])
-  if (authoritativeConfigFiles.length === 0) {
+  const fileLists = new Map(
+    [
+      ...projectContainers.map((container) =>
+        splitComposeConfigFiles(container.composeConfigFiles)
+      ),
+      liveEntry?.configFiles ?? []
+    ]
+      .filter((files) => files.length > 0)
+      .map((files) => [JSON.stringify(files), files])
+  )
+  if (fileLists.size === 0) {
     return null
   }
 
   const [liveNormalizedFiles, requestNormalizedFiles] = await Promise.all([
-    normalizeFileList(authoritativeConfigFiles),
+    Promise.all([...fileLists.values()].map(normalizeFileList)),
     normalizeFileList(configFiles)
   ])
   if (
-    requestNormalizedFiles.length !== liveNormalizedFiles.length ||
-    !liveNormalizedFiles.every((file, index) => file === requestNormalizedFiles[index])
+    !liveNormalizedFiles.some(
+      (files) =>
+        files.length === requestNormalizedFiles.length &&
+        files.every((file, index) => file === requestNormalizedFiles[index])
+    )
   ) {
     return null
   }
@@ -132,7 +143,7 @@ async function authorizeLiveComposePaths(
       liveWorkingDir ?? (requestNormalizedFiles[0] ? dirname(requestNormalizedFiles[0]) : undefined)
   }
 
-  return { configFiles: requestNormalizedFiles, workingDir: verifiedDir }
+  return resolveAvailableComposeFiles(requestNormalizedFiles, verifiedDir)
 }
 
 export async function authorizeComposeRequest(
@@ -140,7 +151,8 @@ export async function authorizeComposeRequest(
   authorizedRoot: string,
   project: string,
   configFiles: readonly string[],
-  workingDir?: string
+  workingDir?: string,
+  loadRoots?: DockerWorkspaceRoots
 ): Promise<{ configFiles: string[]; workingDir?: string }> {
   if (!COMPOSE_PROJECT_PATTERN.test(project)) {
     throw new Error('Invalid Docker Compose project name.')
@@ -161,6 +173,22 @@ export async function authorizeComposeRequest(
   const liveAuthorized = await authorizeLiveComposePaths(docker, project, configFiles, workingDir)
   if (liveAuthorized) {
     return liveAuthorized
+  }
+
+  if (loadRoots && configFiles.every((file) => isAbsolute(file))) {
+    const roots = await loadRoots()
+    const otherRoot = roots.find(
+      (root) =>
+        root !== authorizedRoot &&
+        configFiles.every((file) => isDescendantOrEqualExact(file, root)) &&
+        (!workingDir || isDescendantOrEqualExact(workingDir, root))
+    )
+    if (otherRoot) {
+      const registered = await authorizeWorkspaceComposePaths(otherRoot, configFiles, workingDir)
+      if (registered) {
+        return registered
+      }
+    }
   }
 
   throw new Error(

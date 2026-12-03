@@ -1,7 +1,6 @@
 import {
   Box,
-  ChevronDown,
-  ChevronRight,
+  Boxes,
   ChevronsDownUp,
   ChevronsUpDown,
   Container,
@@ -23,9 +22,13 @@ import {
 } from '@/components/right-sidebar/services/run-service-configuration'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
 import type { DockerServicesSnapshot } from '../../../../../shared/docker-services/docker-services-contract'
+import { ContainerTreeRow, ExpandChevron, TreeRow } from './ServicesTreeRows'
+import type { DockerControl } from './docker-service-controls'
 import {
-  containerStateDotClass,
+  composeServiceContainers,
+  composeServiceNames,
   isSameSelection,
+  selectionToKey,
   type ServicesTreeSelection
 } from './docker-services-tree'
 
@@ -36,73 +39,13 @@ type ServicesTreePaneProps = {
   selection: ServicesTreeSelection
   expandedIds: Set<string>
   refreshing: boolean
+  busy: boolean
   onSelect: (selection: ServicesTreeSelection) => void
+  onDockerControl: (control: DockerControl, target: ServicesTreeSelection) => void
   onToggleExpand: (nodeId: string) => void
   onExpandAll: () => void
   onCollapseAll: () => void
   onRefresh: () => void
-}
-
-function TreeRow({
-  selected,
-  indent = 0,
-  onClick,
-  children,
-  title
-}: {
-  selected: boolean
-  indent?: number
-  onClick: () => void
-  children: React.ReactNode
-  title?: string
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      title={title}
-      data-current={selected ? 'true' : undefined}
-      onClick={onClick}
-      style={{ paddingLeft: `${8 + indent * 14}px` }}
-      className={cn(
-        'flex h-7 w-full items-center gap-1.5 rounded-sm pr-2 text-left text-[13px] transition-colors',
-        'hover:bg-accent hover:text-accent-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
-        selected && 'bg-accent font-medium text-accent-foreground'
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function ExpandChevron({
-  expanded,
-  hasChildren,
-  onToggle
-}: {
-  expanded: boolean
-  hasChildren: boolean
-  onToggle: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  if (!hasChildren) {
-    return <span className="inline-block size-3.5 shrink-0" aria-hidden="true" />
-  }
-  return (
-    <span
-      role="button"
-      tabIndex={-1}
-      aria-label={
-        expanded ? t('ide.services.collapse', 'Collapse') : t('ide.services.expand', 'Expand')
-      }
-      onClick={(event) => {
-        event.stopPropagation()
-        onToggle()
-      }}
-      className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-xs text-muted-foreground hover:text-foreground"
-    >
-      {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-    </span>
-  )
 }
 
 export function ServicesTreePane({
@@ -112,7 +55,9 @@ export function ServicesTreePane({
   selection,
   expandedIds,
   refreshing,
+  busy,
   onSelect,
+  onDockerControl,
   onToggleExpand,
   onExpandAll,
   onCollapseAll,
@@ -128,6 +73,7 @@ export function ServicesTreePane({
   const stacks = snapshot?.composeStacks ?? []
   const allContainers = snapshot?.allContainers ?? []
   const images = snapshot?.images ?? []
+  const dockerMenu = { snapshot, busy, onSelect, onDockerControl }
 
   return (
     <aside className="flex w-64 max-w-80 min-w-52 shrink-0 flex-col border-r border-border bg-card/30">
@@ -209,10 +155,11 @@ export function ServicesTreePane({
             {stacks.map((stack) => {
               const stackNodeId = `stack:${stack.project}`
               const stackOpen = expandedIds.has(stackNodeId)
-              const stackSelected = isSameSelection(selection, {
+              const stackTarget: ServicesTreeSelection = {
                 kind: 'compose-stack',
                 project: stack.project
-              })
+              }
+              const services = composeServiceNames(stack)
               const stackLabel = t('ide.services.dockerComposeStack', 'Docker-compose: {{name}}', {
                 name: stack.name
               })
@@ -220,13 +167,14 @@ export function ServicesTreePane({
                 <div key={stack.project}>
                   <TreeRow
                     indent={1}
-                    selected={stackSelected}
+                    selected={isSameSelection(selection, stackTarget)}
                     title={stackLabel}
-                    onClick={() => onSelect({ kind: 'compose-stack', project: stack.project })}
+                    onClick={() => onSelect(stackTarget)}
+                    docker={{ ...dockerMenu, target: stackTarget }}
                   >
                     <ExpandChevron
                       expanded={stackOpen}
-                      hasChildren={stack.containers.length > 0}
+                      hasChildren={services.length > 0 || stack.containers.length > 0}
                       onToggle={() => onToggleExpand(stackNodeId)}
                     />
                     <span className="relative inline-flex shrink-0 items-center">
@@ -242,30 +190,65 @@ export function ServicesTreePane({
                   </TreeRow>
 
                   {stackOpen &&
-                    stack.containers.map((container) => (
-                      <TreeRow
-                        key={container.id}
-                        indent={2}
-                        selected={isSameSelection(selection, {
-                          kind: 'container',
-                          containerId: container.id
-                        })}
-                        title={container.name}
-                        onClick={() => onSelect({ kind: 'container', containerId: container.id })}
-                      >
-                        <span
-                          className={cn(
-                            'size-1.5 shrink-0 rounded-full',
-                            containerStateDotClass(container.state)
-                          )}
-                          aria-hidden="true"
+                    services.map((service) => {
+                      const target: ServicesTreeSelection = {
+                        kind: 'compose-service',
+                        project: stack.project,
+                        service
+                      }
+                      const nodeId = selectionToKey(target)
+                      const open = expandedIds.has(nodeId)
+                      const containers = composeServiceContainers(stack, service)
+                      const running = containers.filter(
+                        (container) => container.state === 'running'
+                      ).length
+                      return (
+                        <div key={nodeId}>
+                          <TreeRow
+                            indent={2}
+                            selected={isSameSelection(selection, target)}
+                            title={service}
+                            onClick={() => onSelect(target)}
+                            docker={{ ...dockerMenu, target }}
+                          >
+                            <ExpandChevron
+                              expanded={open}
+                              hasChildren={containers.length > 0}
+                              onToggle={() => onToggleExpand(nodeId)}
+                            />
+                            <Boxes className="size-3.5 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 flex-1 truncate">{service}</span>
+                            {containers.length > 0 && (
+                              <span className="text-2xs text-muted-foreground">
+                                {running}/{containers.length}
+                              </span>
+                            )}
+                          </TreeRow>
+                          {open &&
+                            containers.map((container) => (
+                              <ContainerTreeRow
+                                key={container.id}
+                                indent={3}
+                                container={container}
+                                selection={selection}
+                                menu={dockerMenu}
+                              />
+                            ))}
+                        </div>
+                      )
+                    })}
+                  {stackOpen &&
+                    stack.containers
+                      .filter((container) => !container.composeService)
+                      .map((container) => (
+                        <ContainerTreeRow
+                          key={container.id}
+                          indent={2}
+                          container={container}
+                          selection={selection}
+                          menu={dockerMenu}
                         />
-                        <Container className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate">
-                          {container.composeService || container.name}
-                        </span>
-                      </TreeRow>
-                    ))}
+                      ))}
                 </div>
               )
             })}
@@ -291,26 +274,13 @@ export function ServicesTreePane({
 
             {containersOpen &&
               allContainers.map((container) => (
-                <TreeRow
+                <ContainerTreeRow
                   key={`all-${container.id}`}
                   indent={2}
-                  selected={isSameSelection(selection, {
-                    kind: 'container',
-                    containerId: container.id
-                  })}
-                  title={container.name}
-                  onClick={() => onSelect({ kind: 'container', containerId: container.id })}
-                >
-                  <span
-                    className={cn(
-                      'size-1.5 shrink-0 rounded-full',
-                      containerStateDotClass(container.state)
-                    )}
-                    aria-hidden="true"
-                  />
-                  <Container className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{container.name}</span>
-                </TreeRow>
+                  container={container}
+                  selection={selection}
+                  menu={dockerMenu}
+                />
               ))}
 
             <TreeRow

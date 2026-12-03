@@ -1,3 +1,7 @@
+import {
+  getKeymapPresetBindings,
+  normalizeKeybindingPreset
+} from '../../shared/keybindings/keymap-presets'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { findKeybindingConflicts, formatKeybindingList } from '../../shared/keybindings/formatting'
@@ -74,6 +78,8 @@ export function readKeybindingFile(
   }
 
   const document = readResult.document
+  const preset = normalizeKeybindingPreset(document.preset)
+  defaultOverrides = { ...defaultOverrides, ...getKeymapPresetBindings(preset, platform) }
   const commonOverrides =
     document.keybindings === undefined
       ? parseBindingSection(document, 'root', diagnostics, { skipRootKeys: true })
@@ -93,6 +99,7 @@ export function readKeybindingFile(
 
   return {
     path,
+    preset,
     platform: keybindingPlatform,
     exists: readResult.exists,
     floatingWorkspaceShortcutsActive,
@@ -212,10 +219,16 @@ export function writeKeybindingOverride(
   const ignoredActionIds = inactiveFloatingWorkspaceActionIds(
     options.floatingWorkspaceShortcutsActive === true
   )
-  const currentSnapshot = readKeybindingFile(path, platform, {}, {}, options)
+  const currentSnapshot = readKeybindingFile(path, platform, defaultOverrides, {}, options)
+  defaultOverrides = currentSnapshot.defaultOverrides ?? defaultOverrides
   const normalizedBindings =
     bindings === null
-      ? getKeybindingResetBindings(actionId, platform, currentSnapshot.commonOverrides)
+      ? getKeybindingResetBindings(
+          actionId,
+          platform,
+          currentSnapshot.commonOverrides,
+          currentSnapshot.preset
+        )
       : normalizeWriteBindingValue(actionId, bindings)
   const candidateOverrides = {
     ...fallbackOverrides,

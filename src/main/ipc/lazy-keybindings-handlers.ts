@@ -5,6 +5,7 @@ const KEYBINDINGS_IPC_CHANNELS = [
   'keybindings:get',
   'keybindings:ensureFile',
   'keybindings:setAction',
+  'keybindings:setPreset',
   'keybindings:reload',
   'keybindings:openFile',
   'keybindings:revealFile'

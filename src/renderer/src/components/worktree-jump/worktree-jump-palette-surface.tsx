@@ -45,15 +45,25 @@ export function WorktreeJumpPaletteSurface({
     ? t('worktreeJumpPalette.actions.placeholder', 'Search actions...')
     : scoped
       ? t('bots.palette.scopedPlaceholder', 'Search bots...')
-      : botsEnabled
-        ? t(
-            'bots.palette.placeholder',
-            'Search bots, chats, terminals, workspaces, tasks, settings, and actions...'
-          )
-        : t(
-            'auto.components.WorktreeJumpPalette.27f10cca63',
-            'Search chats, terminals, workspaces, tasks, settings, and actions...'
-          )
+      : controller.activeWorktreeId
+        ? botsEnabled
+          ? t(
+              'worktreeJumpPalette.withFilesAndBotsPlaceholder',
+              'Search files, bots, chats, terminals, workspaces, tasks, settings, and actions…'
+            )
+          : t(
+              'worktreeJumpPalette.withFilesPlaceholder',
+              'Search files, chats, terminals, workspaces, tasks, settings, and actions…'
+            )
+        : botsEnabled
+          ? t(
+              'bots.palette.placeholder',
+              'Search bots, chats, terminals, workspaces, tasks, settings, and actions...'
+            )
+          : t(
+              'auto.components.WorktreeJumpPalette.27f10cca63',
+              'Search chats, terminals, workspaces, tasks, settings, and actions...'
+            )
   const paletteDialog = (
     <CommandDialog
       open={controller.visible}

@@ -370,12 +370,15 @@ export default function MonacoEditor({
           unicodeHighlight: buildEditorUnicodeHighlightOptions(language),
           tabSize: 2,
           readOnly,
-          scrollbar: autoHeight
-            ? {
-                vertical: autoHeightUsesInternalScroll ? 'auto' : 'hidden',
-                handleMouseWheel: autoHeightUsesInternalScroll
-              }
-            : undefined,
+          scrollbar: {
+            horizontal: 'auto',
+            ...(autoHeight
+              ? {
+                  vertical: autoHeightUsesInternalScroll ? 'auto' : 'hidden',
+                  handleMouseWheel: autoHeightUsesInternalScroll
+                }
+              : {})
+          },
           smoothScrolling: true,
           cursorSmoothCaretAnimation: 'off',
           padding: { top: 0 },

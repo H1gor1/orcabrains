@@ -18,6 +18,7 @@ import type {
 } from '../../../../../shared/docker-services/docker-services-contract'
 import { ContainersTable } from './ContainersTable'
 import {
+  composeServiceContainers,
   containerStateLabel,
   findSelectedComposeStack,
   findSelectedContainer,
@@ -48,7 +49,7 @@ export function ServicesDashboardView({
   const t = useTranslate()
   const runs = useServiceRuns()
 
-  if (selection.kind === 'compose-stack') {
+  if (selection.kind === 'compose-stack' || selection.kind === 'compose-service') {
     const stack = findSelectedComposeStack(snapshot, selection)
     if (!stack) {
       return (
@@ -65,7 +66,11 @@ export function ServicesDashboardView({
           </div>
         )}
         <ContainersTable
-          containers={stack.containers}
+          containers={
+            selection.kind === 'compose-service'
+              ? composeServiceContainers(stack, selection.service)
+              : stack.containers
+          }
           showProject={false}
           busyKey={busyKey}
           onContainerAction={onContainerAction}

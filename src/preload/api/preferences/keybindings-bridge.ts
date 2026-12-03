@@ -1,5 +1,9 @@
 import { ipcRenderer } from 'electron'
-import type { KeybindingActionId, KeybindingFileSnapshot } from '../../../shared/keybindings/types'
+import type {
+  KeybindingActionId,
+  KeybindingFileSnapshot,
+  KeybindingPreset
+} from '../../../shared/keybindings/types'
 import type { PreloadApi } from '../../api-types'
 
 export const keybindingsApi = {
@@ -9,6 +13,8 @@ export const keybindingsApi = {
     actionId: KeybindingActionId
     bindings: string[] | null
   }): Promise<KeybindingFileSnapshot> => ipcRenderer.invoke('keybindings:setAction', args),
+  setPreset: (preset: KeybindingPreset): Promise<KeybindingFileSnapshot> =>
+    ipcRenderer.invoke('keybindings:setPreset', preset),
   reload: (): Promise<KeybindingFileSnapshot> => ipcRenderer.invoke('keybindings:reload'),
   openFile: (): Promise<KeybindingFileSnapshot> => ipcRenderer.invoke('keybindings:openFile'),
   revealFile: (): Promise<KeybindingFileSnapshot> => ipcRenderer.invoke('keybindings:revealFile'),

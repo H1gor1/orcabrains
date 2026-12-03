@@ -1,3 +1,4 @@
+import { writeKeybindingPreset } from './keybinding-preset-file'
 import {
   getKeybindingPlatform,
   getLegacySearchBindings,
@@ -124,6 +125,11 @@ export class KeybindingService {
     )
     this.fallbackOverrides = {}
     return this.publish(snapshot)
+  }
+
+  async setPreset(preset: unknown): Promise<KeybindingFileSnapshot> {
+    await writeKeybindingPreset(this.configPath, preset)
+    return this.reload()
   }
 
   /** The predicate published with the current map; never reads disk, so matchers can pair it safely. */

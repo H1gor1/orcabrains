@@ -1,6 +1,7 @@
 import { WorktreeJumpPaletteTaskRow } from '../tasks/worktree-jump-palette-task-row'
 import type React from 'react'
-import { LayoutTemplate, Search } from 'lucide-react'
+import { FileText, LayoutTemplate, Search } from 'lucide-react'
+import { basename, dirname } from '@/lib/path'
 import { flushSync } from 'react-dom'
 import { CommandItem } from '@/components/ui/command'
 import { cn } from '@/lib/class-names'
@@ -125,6 +126,22 @@ export function WorktreeJumpPaletteEntry({
         renderKey={renderKey}
         controller={controller}
       />
+    )
+  }
+  if (entry.type === 'worktree-file') {
+    const path = entry.result.path
+    return (
+      <CommandItem
+        value={renderKey}
+        shape="palette-row"
+        onSelect={() => controller.handleSelectItem(entry)}
+      >
+        <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0 truncate font-medium">{basename(path)}</span>
+        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+          {dirname(path)}
+        </span>
+      </CommandItem>
     )
   }
   if (entry.type === 'extra') {

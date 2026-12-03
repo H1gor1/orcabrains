@@ -1,5 +1,4 @@
 import {
-  ArrowDownToLine,
   Box,
   Container,
   Disc,
@@ -7,10 +6,8 @@ import {
   Loader2,
   Play,
   RefreshCw,
-  RotateCw,
   Square,
-  Terminal,
-  Trash2
+  Terminal
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -25,14 +22,10 @@ import {
   useServiceRuns
 } from '@/components/right-sidebar/services/run-service-configuration'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
-import type {
-  DockerComposeAction,
-  DockerComposeStack,
-  DockerContainerAction,
-  DockerContainerInfo,
-  DockerServicesSnapshot
-} from '../../../../../shared/docker-services/docker-services-contract'
+import type { DockerServicesSnapshot } from '../../../../../shared/docker-services/docker-services-contract'
+import { dockerControls, type DockerControl } from './docker-service-controls'
 import {
+  composeServiceContainers,
   containerStateLabel,
   findSelectedComposeStack,
   findSelectedContainer,
@@ -48,8 +41,7 @@ export function ServicesContextHeader({
   busyKey,
   refreshing,
   onRefresh,
-  onComposeAction,
-  onContainerAction
+  onDockerControl
 }: {
   workspace: ServiceWorkspace
   snapshot: DockerServicesSnapshot | null
@@ -58,8 +50,7 @@ export function ServicesContextHeader({
   busyKey: string | null
   refreshing: boolean
   onRefresh: () => void
-  onComposeAction: (stack: DockerComposeStack, action: DockerComposeAction) => void
-  onContainerAction: (container: DockerContainerInfo, action: DockerContainerAction) => void
+  onDockerControl: (control: DockerControl, target: ServicesTreeSelection) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const runs = useServiceRuns()
@@ -73,6 +64,28 @@ export function ServicesContextHeader({
     ? runs[serviceRunKey(workspace, selectedRunConfig.id)]
     : undefined
   const isBusy = busyKey === selectionToKey(selection)
+  const service = selection.kind === 'compose-service' ? selection.service : null
+  const serviceContainers =
+    selectedStack && service ? composeServiceContainers(selectedStack, service) : null
+  const dockerActions = dockerControls(snapshot, selection, t).filter(
+    ({ control }) => control.kind === 'action' || control.kind === 'scale'
+  )
+  const dockerButtons = (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {dockerActions.map(({ control, label, icon: Icon, destructive }) => (
+        <Button
+          key={control.kind === 'action' ? control.request.action : control.kind}
+          variant={destructive ? 'ghost-destructive' : 'outline'}
+          size="xs"
+          disabled={busyKey !== null}
+          onClick={() => onDockerControl(control, selection)}
+        >
+          <Icon />
+          {label}
+        </Button>
+      ))}
+    </div>
+  )
 
   return (
     <div className="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/20 px-3 py-1.5">
@@ -81,66 +94,23 @@ export function ServicesContextHeader({
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <Layers className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate font-medium">
-              {t('ide.services.dockerComposeStack', 'Docker-compose: {{name}}', {
-                name: selectedStack.name
-              })}
+              {service ??
+                t('ide.services.dockerComposeStack', 'Docker-compose: {{name}}', {
+                  name: selectedStack.name
+                })}
             </span>
             <span className="text-border">|</span>
             <span className="shrink-0 text-muted-foreground">
               {t('ide.services.composeRunningCount', 'Running: ({{running}}/{{total}})', {
-                running: selectedStack.runningCount,
-                total: selectedStack.totalCount
+                running: serviceContainers
+                  ? serviceContainers.filter((container) => container.state === 'running').length
+                  : selectedStack.runningCount,
+                total: serviceContainers?.length ?? selectedStack.totalCount
               })}
             </span>
             {isBusy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
           </div>
-          <div className="flex items-center gap-1.5">
-            {selectedStack.runningCount === 0 ? (
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={isBusy || selectedStack.configFiles.length === 0 || !snapshot?.available}
-                onClick={() => onComposeAction(selectedStack, 'up')}
-              >
-                <Play />
-                {t('ide.services.start', 'Start')}
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={
-                    isBusy || selectedStack.configFiles.length === 0 || !snapshot?.available
-                  }
-                  onClick={() => onComposeAction(selectedStack, 'restart')}
-                >
-                  <RotateCw />
-                  {t('ide.services.restart', 'Restart')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={
-                    isBusy || selectedStack.configFiles.length === 0 || !snapshot?.available
-                  }
-                  onClick={() => onComposeAction(selectedStack, 'stop')}
-                >
-                  <Square />
-                  {t('ide.services.stopAction', 'Stop')}
-                </Button>
-              </>
-            )}
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={isBusy || selectedStack.configFiles.length === 0 || !snapshot?.available}
-              onClick={() => onComposeAction(selectedStack, 'down')}
-            >
-              <ArrowDownToLine />
-              {t('ide.services.down', 'Down')}
-            </Button>
-          </div>
+          {dockerButtons}
         </>
       ) : selectedContainer ? (
         <>
@@ -154,49 +124,7 @@ export function ServicesContextHeader({
             </span>
             {isBusy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
           </div>
-          <div className="flex items-center gap-1.5">
-            {selectedContainer.state === 'running' ? (
-              <>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={isBusy}
-                  onClick={() => onContainerAction(selectedContainer, 'restart')}
-                >
-                  <RotateCw />
-                  {t('ide.services.restart', 'Restart')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={isBusy}
-                  onClick={() => onContainerAction(selectedContainer, 'stop')}
-                >
-                  <Square />
-                  {t('ide.services.stopAction', 'Stop')}
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={isBusy}
-                onClick={() => onContainerAction(selectedContainer, 'start')}
-              >
-                <Play />
-                {t('ide.services.start', 'Start')}
-              </Button>
-            )}
-            <Button
-              variant="ghost-destructive"
-              size="xs"
-              disabled={isBusy}
-              onClick={() => onContainerAction(selectedContainer, 'remove')}
-            >
-              <Trash2 />
-              {t('ide.services.remove', 'Remove')}
-            </Button>
-          </div>
+          {dockerButtons}
         </>
       ) : selectedRunConfig ? (
         <>

@@ -13,6 +13,7 @@ export function getWorktreeJumpPaletteResultCount(
         controller.projectTargetItems.length +
         controller.middleItems.length +
         controller.openTabItems.length +
+        controller.workspaceFileCount +
         controller.taskItems.length +
         controller.extraSections.reduce((count, section) => count + section.items.length, 0)
     : controller.selectableItems.length
@@ -29,6 +30,12 @@ export function getWorktreeJumpPaletteEmptyState(
     return {
       title: t('worktreeJumpPalette.actions.emptyTitle', 'No matching actions'),
       subtitle: t('worktreeJumpPalette.actions.emptySubtitle', 'Try another action name.')
+    }
+  }
+  if (controller.workspaceFilesLoading) {
+    return {
+      title: t('worktreeJumpPalette.searchingFiles', 'Searching workspace files…'),
+      subtitle: ''
     }
   }
   if (controller.filterActive) {

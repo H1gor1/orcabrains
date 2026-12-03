@@ -1441,6 +1441,14 @@
       }
     },
     "shortcuts": {
+      "keymap": "Keymap preset",
+      "keymapDescription": "Use familiar shortcuts for supported actions. Custom shortcuts take precedence.",
+      "presets": {
+        "default": "Orca",
+        "vscode": "VS Code",
+        "intellij": "IntelliJ"
+      },
+      "presetFailed": "Failed to change keymap preset.",
       "parseFailed": "Unable to parse shortcut.",
       "validation": {
         "invalidFormat": "Use a shortcut like Ctrl+Shift+P or Cmd+K.",
@@ -2563,6 +2571,10 @@
     "activityWaitingSuffix": "activity waiting"
   },
   "worktreeJumpPalette": {
+    "filesHeader": "Files in Current Workspace",
+    "searchingFiles": "Searching workspace files…",
+    "withFilesAndBotsPlaceholder": "Search files, bots, chats, terminals, workspaces, tasks, settings, and actions…",
+    "withFilesPlaceholder": "Search files, chats, terminals, workspaces, tasks, settings, and actions…",
     "actions": {
       "emptyTitle": "No matching actions",
       "emptySubtitle": "Try another action name.",
@@ -32302,7 +32314,7 @@
       "configFiles": "Config Files",
       "connected": "Connected",
       "consoleIdle": "Run a Docker action or click Refresh logs to inspect output.",
-      "consoleSelectTarget": "Select a Compose stack or container to run commands and view logs.",
+      "consoleSelectTarget": "Select a Compose stack, service, or container to run commands and view logs.",
       "consoleTab": "Console",
       "containerId": "Container ID",
       "containerNotFound": "Container is no longer present.",
@@ -32366,6 +32378,14 @@
       "tag": "Tag",
       "terminal": "Terminal",
       "unavailable": "Unavailable",
+      "applyScale": "Scale",
+      "jumpToSource": "Jump to Source",
+      "replicas": "Replicas",
+      "scale": "Scale…",
+      "scaleDescription": "Set the number of replicas for {{service}}.",
+      "scaleService": "Scale Compose service",
+      "sourceOutsideWorkspace": "The Compose file is outside the registered workspaces.",
+      "viewLogs": "View Logs",
       "containersCount": "Containers ({{count}})",
       "imagesCount": "Images ({{count}})",
       "runCount": "Run ({{count}})"

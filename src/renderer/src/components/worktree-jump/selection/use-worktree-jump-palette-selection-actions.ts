@@ -1,3 +1,4 @@
+import { selectWorkspaceTabResult } from './worktree-jump-palette-tab-selection'
 import { advanceBotPaletteGeneration } from '@/components/bots/reveal-bot-sidebar-row'
 import type { WorktreeJumpPaletteBotScope } from '../use-worktree-jump-palette-bot-scope'
 import { skipPaletteExitAnimation } from './worktree-jump-palette-exit-animation'
@@ -5,14 +6,13 @@ import { useWorktreeJumpPaletteTaskSelection } from '../tasks/use-worktree-jump-
 import type { WorktreeJumpPaletteTaskSearch } from '../tasks/use-worktree-jump-palette-task-search'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
+import { selectWorktreeFileResult } from '../search/worktree-jump-palette-file-selection'
 import { activateBrowserPagePaletteResult } from '@/lib/browser/palette/browser-page-palette-activation'
 import { activateSimulatorTabPaletteResult } from '@/lib/simulator/tabs/simulator-tab-palette-activation'
-import { activateWorkspaceTabPaletteResult } from '@/lib/workspace/search/tabs/workspace-tab-palette-activation'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { queueWorkspaceActivationTerminalFocus } from '@/lib/workspace/activation/workspace-activation-terminal-focus'
 import type { BrowserPaletteSearchResult } from '@/lib/browser/palette/browser-palette-search'
 import type { SimulatorPaletteSearchResult } from '@/lib/simulator/search/simulator-palette-search-types'
-import type { WorkspaceTabPaletteSearchResult } from '@/lib/workspace/search/tabs/workspace-tab-palette-results'
 import type { CmdJActionResult, CmdJSettingsResult } from '@/components/cmd-j/palette-results'
 import type { CmdJProjectSearchResult } from '@/components/cmd-j/palette-project-results'
 import { getUnavailableQuickActionMessage } from '../../cmd-j/quick-action-context'
@@ -141,30 +141,6 @@ export function useWorktreeJumpPaletteSelectionActions({
     },
     [dismissForSelection]
   )
-  const handleSelectWorkspaceTab = useCallback(
-    (result: WorkspaceTabPaletteSearchResult) => {
-      const activation = activateWorkspaceTabPaletteResult(result)
-      if (activation.status === 'blocked') {
-        return
-      }
-      if (activation.status === 'failed') {
-        toast.error(
-          activation.reason === 'missing-worktree'
-            ? translate(
-                'auto.components.WorktreeJumpPalette.2c38630a01',
-                'Workspace no longer exists'
-              )
-            : translate(
-                'auto.components.WorktreeJumpPalette.workspaceTabMissing',
-                'Tab no longer exists'
-              )
-        )
-        return
-      }
-      dismissForSelection()
-    },
-    [dismissForSelection]
-  )
   const handleSelectSettings = useCallback(
     (result: CmdJSettingsResult) => {
       const target = getSettingsTargetFromSectionId(result.sectionId)
@@ -273,7 +249,9 @@ export function useWorktreeJumpPaletteSelectionActions({
       } else if (item.type === 'simulator-tab') {
         handleSelectSimulatorTab(item.result)
       } else if (item.type === 'workspace-tab') {
-        handleSelectWorkspaceTab(item.result)
+        selectWorkspaceTabResult(item.result, dismissForSelection)
+      } else if (item.type === 'worktree-file') {
+        selectWorktreeFileResult(item.result, liveQueryRef.current, dismissForSelection)
       } else if (item.type === 'task') {
         handleSelectTask(item.result)
       } else if (item.type === 'settings') {
@@ -296,8 +274,8 @@ export function useWorktreeJumpPaletteSelectionActions({
       handleSelectQuickAction,
       handleSelectSettings,
       handleSelectSimulatorTab,
-      handleSelectWorkspaceTab,
-      handleSelectWorktree
+      handleSelectWorktree,
+      liveQueryRef
     ]
   )
   return { handleSelectItem, handleSelectTask }

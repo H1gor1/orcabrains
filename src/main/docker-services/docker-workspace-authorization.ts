@@ -149,3 +149,38 @@ export async function authorizeWorkspaceRoot(
   await verifyRegisteredWorktreeIdentity(store, worktreeId, canonical)
   return canonical
 }
+
+const composeRootsCache = new WeakMap<Store, { expiresAt: number; roots: Promise<string[]> }>()
+
+export function listLocalComposeWorkspaceRoots(store: Store, fresh = false): Promise<string[]> {
+  const cached = composeRootsCache.get(store)
+  if (!fresh && cached && cached.expiresAt > Date.now()) {
+    return cached.roots
+  }
+  const roots = discoverLocalComposeWorkspaceRoots(store)
+  composeRootsCache.set(store, { expiresAt: Date.now() + 15_000, roots })
+  return roots
+}
+
+async function discoverLocalComposeWorkspaceRoots(store: Store): Promise<string[]> {
+  const repos = store.getRepos().filter((repo) => !hasRemoteFilesystemOwner(repo))
+  const roots = new Set<string>()
+  const graphs = await Promise.all(
+    repos
+      .filter((repo) => !isFolderRepo(repo) && !isWslUncPath(repo.path))
+      .map(async (repo) => listWorktreeGraph(repo.path).catch(() => []))
+  )
+  for (const path of [
+    ...repos.map((repo) => repo.path),
+    ...graphs.flatMap((graph) => graph.map((entry) => entry.path))
+  ]) {
+    if (!isAbsolute(path) || isWslUncPath(path)) {
+      continue
+    }
+    const canonical = await resolveOptionalCanonicalPath(path)
+    if (canonical) {
+      roots.add(canonical)
+    }
+  }
+  return [...roots]
+}

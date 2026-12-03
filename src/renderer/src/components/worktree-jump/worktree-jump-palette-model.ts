@@ -18,6 +18,7 @@ import type { CREATE_WORKTREE_ITEM_ID } from '@/lib/workspace/search/worktrees/w
 
 import type { CmdJTaskSearchResult } from '../cmd-j/task-search-results'
 import type { PaletteExtraResult } from '../cmd-j/palette-extra-results'
+import type { WorktreeJumpPaletteFileResult } from './search/use-worktree-jump-palette-file-search'
 
 export type TaskPaletteItem = { id: string; type: 'task'; result: CmdJTaskSearchResult }
 
@@ -44,6 +45,12 @@ export type WorkspaceTabPaletteItem = {
   id: string
   type: 'workspace-tab'
   result: WorkspaceTabPaletteSearchResult
+}
+
+export type WorktreeFilePaletteItem = {
+  id: string
+  type: 'worktree-file'
+  result: WorktreeJumpPaletteFileResult
 }
 
 export type SettingsPaletteItem = {
@@ -99,6 +106,7 @@ export type PaletteItem =
   | BrowserPaletteItem
   | SimulatorPaletteItem
   | WorkspaceTabPaletteItem
+  | WorktreeFilePaletteItem
   | ExtraPaletteItem
   | BotScopeActionItem
 

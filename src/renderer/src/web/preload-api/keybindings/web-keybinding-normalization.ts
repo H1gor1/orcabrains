@@ -9,11 +9,13 @@ import type {
   KeybindingActionId,
   KeybindingFileDiagnostic,
   KeybindingOverrides,
-  KeybindingPlatform
+  KeybindingPlatform,
+  KeybindingPreset
 } from '../../../../../shared/keybindings/types'
 
 export type WebKeybindingDocument = {
   version: 1
+  preset?: KeybindingPreset
   keybindings: KeybindingOverrides
   platforms: Partial<Record<KeybindingPlatform, KeybindingOverrides>>
 }

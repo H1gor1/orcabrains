@@ -128,7 +128,7 @@ export function EditorPanelHeader({
   )
   const diffWordWrap = useAppStore((s) => s.settings?.diffWordWrap === true)
   const diffShowWhitespace = useAppStore((s) => s.settings?.diffShowWhitespace === true)
-  const editorWordWrap = useAppStore((s) => s.settings?.editorWordWrap !== false)
+  const editorWordWrap = useAppStore((s) => s.settings?.editorWordWrap === true)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const { changeCount, goToPreviousDiff, goToNextDiff } = useDiffNavigation()
   const previousChangeShortcut = useShortcutKeyDetails('editor.previousChange')

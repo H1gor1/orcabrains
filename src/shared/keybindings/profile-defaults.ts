@@ -7,7 +7,7 @@ import {
 } from './definitions'
 import { getDefaultBindings } from './effective'
 import { getKeybindingConflictIdentity, keybindingConflictIdentities } from './matching-key'
-import type { KeybindingActionId, KeybindingOverrides } from './types'
+import type { KeybindingActionId, KeybindingOverrides, KeybindingPreset } from './types'
 
 /** Ignored actions are inert: their overrides leave the resolved map and their defaults never conflict. */
 export function resolveKeybindingOverrides(
@@ -64,9 +64,10 @@ export function resolveKeybindingOverrides(
 export function getKeybindingResetBindings(
   actionId: KeybindingActionId,
   platform: NodeJS.Platform,
-  commonOverrides: KeybindingOverrides
+  commonOverrides: KeybindingOverrides,
+  preset: KeybindingPreset = 'default'
 ): string[] | null {
-  if (Object.hasOwn(commonOverrides, actionId)) {
+  if (preset !== 'default' || Object.hasOwn(commonOverrides, actionId)) {
     return null
   }
   // Persist rollout resets so another profile's inherited defaults cannot reappear.

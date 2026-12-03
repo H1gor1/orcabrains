@@ -20,6 +20,7 @@ import { useWorkspaceEmojiShortcodeInput } from '@/components/workspace-emoji/us
 import { usePaletteSearchEvaluationContext } from '@/lib/workspace/search/palette/use-palette-search-evaluation-context'
 import type { WorktreePaletteRequestGuard } from '@/lib/workspace/search/worktrees/worktree-palette-create-action'
 import { useMemo } from 'react'
+import { useWorktreeJumpPaletteFileSearch } from './search/use-worktree-jump-palette-file-search'
 
 export function useWorktreeJumpPaletteController({
   visible,
@@ -80,6 +81,22 @@ export function useWorktreeJumpPaletteController({
     createLookupGuard
   })
   const filter = useWorktreeJumpPaletteFilter({ ...storeState, ...localState })
+  const fileSearch = useWorktreeJumpPaletteFileSearch({
+    enabled:
+      visible &&
+      resultsReady &&
+      !scoped &&
+      !storeState.actionsOnly &&
+      (!filter.filterPredicate ||
+        storeState.workspaces.some(
+          (worktree) =>
+            worktree.id === storeState.activeWorktreeId &&
+            filter.filterPredicate?.matchesWorktree(worktree)
+        )),
+    query: localState.deferredQuery,
+    worktreeId: storeState.activeWorktreeId,
+    openFiles: storeState.openFiles
+  })
   // Showing only bots, task search is off: pending and debounced requests abort and no status shows.
   const taskSearch = useWorktreeJumpPaletteTaskSearch({
     ...storeState,
@@ -148,6 +165,7 @@ export function useWorktreeJumpPaletteController({
     handleExpandSection: sections.handleExpandSection
   })
   const listEntries = useWorktreeJumpPaletteListEntries({
+    workspaceFiles: fileSearch.files,
     actionEntries: storeState.actionsOnly ? quickActions.middleItems : undefined,
     ...localState,
     ...botScopeEntries,
@@ -216,6 +234,8 @@ export function useWorktreeJumpPaletteController({
     ...extraResults,
     ...sections,
     ...listEntries,
+    workspaceFileCount: fileSearch.files.length,
+    workspaceFilesLoading: fileSearch.loading,
     ...selectionLifecycle,
     ...selectionActions,
     botScope,

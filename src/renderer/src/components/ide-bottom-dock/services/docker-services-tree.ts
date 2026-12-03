@@ -1,10 +1,11 @@
-import type {
-  DockerComposeStack,
-  DockerContainerInfo,
-  DockerContainerState,
-  DockerLogsRequest,
-  DockerServicesFocusStackDetail,
-  DockerServicesSnapshot
+import {
+  COMPOSE_SERVICE_NAME_PATTERN,
+  type DockerComposeStack,
+  type DockerContainerInfo,
+  type DockerContainerState,
+  type DockerLogsRequest,
+  type DockerServicesFocusStackDetail,
+  type DockerServicesSnapshot
 } from '../../../../../shared/docker-services/docker-services-contract'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
@@ -12,6 +13,7 @@ import type { ServiceWorkspace } from '@/components/right-sidebar/services/servi
 export type ServicesTreeSelection =
   | { kind: 'docker-root' }
   | { kind: 'compose-stack'; project: string }
+  | { kind: 'compose-service'; project: string; service: string }
   | { kind: 'container'; containerId: string }
   | { kind: 'containers-folder' }
   | { kind: 'images-folder' }
@@ -39,6 +41,8 @@ export function selectionToKey(selection: ServicesTreeSelection): string {
       return 'docker-root'
     case 'compose-stack':
       return `compose:${selection.project}`
+    case 'compose-service':
+      return `service:${selection.project}:${selection.service}`
     case 'container':
       return `container:${selection.containerId}`
     case 'containers-folder':
@@ -106,6 +110,9 @@ export function buildAllExpandedNodeIds(
   }
   for (const stack of snapshot?.composeStacks ?? []) {
     next.add(`stack:${stack.project}`)
+    for (const service of composeServiceNames(stack)) {
+      next.add(selectionToKey({ kind: 'compose-service', project: stack.project, service }))
+    }
   }
   return next
 }
@@ -114,10 +121,27 @@ export function findSelectedComposeStack(
   snapshot: DockerServicesSnapshot | null,
   selection: ServicesTreeSelection
 ): DockerComposeStack | null {
-  if (selection.kind !== 'compose-stack' || !snapshot) {
+  if ((selection.kind !== 'compose-stack' && selection.kind !== 'compose-service') || !snapshot) {
     return null
   }
   return snapshot.composeStacks.find((stack) => stack.project === selection.project) ?? null
+}
+
+export function composeServiceNames(stack: DockerComposeStack): string[] {
+  const names = new Set(stack.services)
+  for (const container of stack.containers) {
+    if (container.composeService) {
+      names.add(container.composeService)
+    }
+  }
+  return [...names]
+}
+
+export function composeServiceContainers(
+  stack: DockerComposeStack,
+  service: string
+): DockerContainerInfo[] {
+  return stack.containers.filter((container) => container.composeService === service)
 }
 
 export function findSelectedContainer(
@@ -137,6 +161,13 @@ export function resolveDefaultSelection(
   if (current.kind === 'compose-stack') {
     if (snapshot.composeStacks.some((stack) => stack.project === current.project)) {
       return current
+    }
+  } else if (current.kind === 'compose-service') {
+    const stack = findSelectedComposeStack(snapshot, current)
+    if (stack) {
+      return composeServiceNames(stack).includes(current.service)
+        ? current
+        : { kind: 'compose-stack', project: current.project }
     }
   } else if (current.kind === 'container') {
     if (snapshot.allContainers.some((c) => c.id === current.containerId)) {
@@ -201,7 +232,10 @@ export function isSelectionLiveRunning(
   }
   const stack = findSelectedComposeStack(snapshot, selection)
   if (stack) {
-    return stack.runningCount > 0 && stack.configFiles.length > 0
+    return selection.kind === 'compose-service'
+      ? COMPOSE_SERVICE_NAME_PATTERN.test(selection.service) &&
+          composeServiceContainers(stack, selection.service).some((c) => c.state === 'running')
+      : stack.runningCount > 0
   }
   const container = findSelectedContainer(snapshot, selection)
   return container?.state === 'running'
@@ -213,15 +247,21 @@ export function buildLogsRequestForSelection(
   selection: ServicesTreeSelection
 ): DockerLogsRequest | null {
   const stack = findSelectedComposeStack(snapshot, selection)
-  if (stack && stack.configFiles.length > 0 && stack.totalCount > 0) {
-    return {
-      kind: 'compose',
+  if (stack && stack.totalCount > 0) {
+    const scope = {
       worktreeId: workspace.worktreeId,
       worktreePath: workspace.path,
       project: stack.project,
       configFiles: stack.configFiles,
       workingDir: stack.workingDir
     }
+    if (selection.kind === 'compose-service') {
+      return COMPOSE_SERVICE_NAME_PATTERN.test(selection.service) &&
+        composeServiceContainers(stack, selection.service).length > 0
+        ? { ...scope, kind: 'compose-service', service: selection.service }
+        : null
+    }
+    return { ...scope, kind: 'compose' }
   }
   const container = findSelectedContainer(snapshot, selection)
   if (container) {

@@ -1,5 +1,6 @@
 import type { DockerServicesSnapshot } from '../../shared/docker-services/docker-services-contract'
 import { discoverWorkspaceComposeFiles, groupDiscoveredComposeStacks } from './compose-discovery'
+import { enrichDockerComposeStacks, type DockerWorkspaceRoots } from './docker-compose-manifests'
 import { describeDockerDaemonError, execDocker, resolveDockerBinary } from './docker-cli'
 import {
   DOCKER_PS_JSON_FORMAT,
@@ -15,7 +16,8 @@ function parseDockerVersion(stdout: string): string | undefined {
 }
 
 export async function inspectDockerServices(
-  workspaceRoot: string
+  workspaceRoot: string,
+  loadRoots?: DockerWorkspaceRoots
 ): Promise<DockerServicesSnapshot> {
   const discoveredFiles = await discoverWorkspaceComposeFiles(workspaceRoot).catch(() => [])
   const discoveredGroups = groupDiscoveredComposeStacks(workspaceRoot, discoveredFiles)
@@ -26,7 +28,11 @@ export async function inspectDockerServices(
     return {
       available: false,
       error: 'Docker CLI was not found on this machine. Install Docker Desktop or Docker Engine.',
-      composeStacks: workspaceStacks,
+      composeStacks: await enrichDockerComposeStacks(
+        workspaceStacks,
+        workspaceRoot,
+        discoveredGroups
+      ),
       standaloneContainers: [],
       allContainers: [],
       images: []
@@ -55,7 +61,11 @@ export async function inspectDockerServices(
       dockerVersion,
       composeVersion,
       error: describeDockerDaemonError(psResult),
-      composeStacks: workspaceStacks,
+      composeStacks: await enrichDockerComposeStacks(
+        workspaceStacks,
+        workspaceRoot,
+        discoveredGroups
+      ),
       standaloneContainers: [],
       allContainers: [],
       images: []
@@ -77,7 +87,12 @@ export async function inspectDockerServices(
     available: true,
     dockerVersion,
     composeVersion,
-    composeStacks,
+    composeStacks: await enrichDockerComposeStacks(
+      composeStacks,
+      workspaceRoot,
+      discoveredGroups,
+      loadRoots
+    ),
     standaloneContainers,
     allContainers,
     images

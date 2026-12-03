@@ -17,6 +17,8 @@ export type KeybindingContext = 'app' | 'terminal' | 'browser'
 
 export type WorktreePaletteOptions = { openOnly?: boolean; mode?: 'actions' }
 
+export type KeybindingPreset = 'default' | 'vscode' | 'intellij'
+
 export type KeybindingPlatform = 'darwin' | 'linux' | 'win32'
 
 export type TerminalShortcutPolicy = 'orca-first' | 'terminal-first'
@@ -157,6 +159,7 @@ export type KeybindingFileDiagnostic = {
 
 export type KeybindingFileSnapshot = {
   path: string
+  preset?: KeybindingPreset
   platform: KeybindingPlatform
   exists: boolean
   overrides: KeybindingOverrides

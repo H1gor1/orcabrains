@@ -127,7 +127,11 @@ export function useKeybindingActionEditor() {
       }))
       return false
     }
-    const defaults = getEffectiveKeybindingsForDefinition(definition, platform, {})
+    const defaults = getEffectiveKeybindingsForDefinition(
+      definition,
+      platform,
+      keybindingSnapshot?.defaultOverrides ?? {}
+    )
     const explicitOverrides = keybindingSnapshot?.defaultOverrides
       ? { ...keybindingSnapshot.commonOverrides, ...keybindingSnapshot.platformOverrides[platform] }
       : keybindings
@@ -135,7 +139,12 @@ export function useKeybindingActionEditor() {
       sameBindings(normalizedResult, defaults) &&
       !hasCommonBindingOverride(keybindingSnapshot, actionId)
     const nextBindings = shouldReset
-      ? getKeybindingResetBindings(actionId, platform, keybindingSnapshot?.commonOverrides ?? {})
+      ? getKeybindingResetBindings(
+          actionId,
+          platform,
+          keybindingSnapshot?.commonOverrides ?? {},
+          keybindingSnapshot?.preset
+        )
       : normalizedResult
     const next =
       nextBindings === null

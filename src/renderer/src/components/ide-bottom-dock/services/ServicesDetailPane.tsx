@@ -6,18 +6,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
 import type {
-  DockerComposeAction,
-  DockerComposeStack,
   DockerContainerAction,
   DockerContainerInfo,
   DockerServicesSnapshot
 } from '../../../../../shared/docker-services/docker-services-contract'
 import {
-  findSelectedComposeStack,
-  findSelectedContainer,
+  buildLogsRequestForSelection,
   type ConsoleLogEntry,
   type ServicesTreeSelection
 } from './docker-services-tree'
+import type { DockerControl } from './docker-service-controls'
 import { ServicesContextHeader } from './ServicesContextHeader'
 import { ServicesDashboardView } from './ServicesDashboardView'
 
@@ -36,7 +34,7 @@ type ServicesDetailPaneProps = {
   onRefresh: () => void
   onRefreshLogs: () => void
   onClearConsole: () => void
-  onComposeAction: (stack: DockerComposeStack, action: DockerComposeAction) => void
+  onDockerControl: (control: DockerControl, target: ServicesTreeSelection) => void
   onContainerAction: (container: DockerContainerInfo, action: DockerContainerAction) => void
   onSelectContainer: (containerId: string) => void
   onSelectStack: (project: string) => void
@@ -57,15 +55,14 @@ export function ServicesDetailPane({
   onRefresh,
   onRefreshLogs,
   onClearConsole,
-  onComposeAction,
+  onDockerControl,
   onContainerAction,
   onSelectContainer,
   onSelectStack
 }: ServicesDetailPaneProps): React.JSX.Element {
   const t = useTranslate()
-  const canFetchLogs = Boolean(
-    findSelectedComposeStack(snapshot, selection) || findSelectedContainer(snapshot, selection)
-  )
+  const canFetchLogs =
+    snapshot?.available && buildLogsRequestForSelection(workspace, snapshot, selection) !== null
 
   return (
     <Tabs
@@ -113,8 +110,7 @@ export function ServicesDetailPane({
         busyKey={busyKey}
         refreshing={refreshing}
         onRefresh={onRefresh}
-        onComposeAction={onComposeAction}
-        onContainerAction={onContainerAction}
+        onDockerControl={onDockerControl}
       />
 
       <TabsContent value="console" className="flex min-h-0 flex-1 flex-col">
@@ -181,7 +177,7 @@ export function ServicesDetailPane({
                   )
                 : t(
                     'ide.services.consoleSelectTarget',
-                    'Select a Compose stack or container to run commands and view logs.'
+                    'Select a Compose stack, service, or container to run commands and view logs.'
                   )}
             </p>
           )}

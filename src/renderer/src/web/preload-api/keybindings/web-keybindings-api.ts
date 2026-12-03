@@ -1,3 +1,7 @@
+import {
+  getKeymapPresetBindings,
+  normalizeKeybindingPreset
+} from '../../../../../shared/keybindings/keymap-presets'
 import { inactiveFloatingWorkspaceActionIds } from '../../../../../shared/settings/floating-workspace-cohort'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import {
@@ -94,6 +98,7 @@ export function readWebKeybindingDocument(): WebKeybindingDocument {
   const document = readJson(KEYBINDINGS_STORAGE_KEY, createEmptyWebKeybindingDocument())
   return {
     version: 1,
+    preset: normalizeKeybindingPreset(document.preset),
     keybindings: isJsonObject(document.keybindings)
       ? (document.keybindings as KeybindingOverrides)
       : {},
@@ -111,6 +116,10 @@ export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
   const platform = getWebKeybindingPlatform()
   const diagnostics: KeybindingFileDiagnostic[] = []
   const document = readWebKeybindingDocument()
+  const defaultOverrides = {
+    ...getWebDefaultOverrides(),
+    ...getKeymapPresetBindings(document.preset ?? 'default', platform)
+  }
   const commonOverrides = normalizeStoredWebOverrides(
     document.keybindings,
     'keybindings',
@@ -122,7 +131,7 @@ export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
     resolveKeybindingOverrides(
       platform,
       { ...commonOverrides, ...platformOverrides[platform] },
-      getWebDefaultOverrides(),
+      defaultOverrides,
       WEB_INACTIVE_ACTION_IDS
     ),
     diagnostics,
@@ -132,12 +141,13 @@ export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
 
   return {
     path: 'Browser local storage',
+    preset: document.preset,
     platform,
     exists: window.localStorage.getItem(KEYBINDINGS_STORAGE_KEY) !== null,
     overrides,
     floatingWorkspaceShortcutsActive: false,
     generation: webSnapshotGeneration,
-    defaultOverrides: getWebDefaultOverrides(),
+    defaultOverrides,
     commonOverrides,
     platformOverrides,
     diagnostics
@@ -155,7 +165,12 @@ export function writeWebKeybindingAction(
   const currentSnapshot = getWebKeybindingSnapshot()
   const normalizedBindings =
     bindings === null
-      ? getKeybindingResetBindings(actionId, platform, currentSnapshot.commonOverrides)
+      ? getKeybindingResetBindings(
+          actionId,
+          platform,
+          currentSnapshot.commonOverrides,
+          currentSnapshot.preset
+        )
       : normalizeKeybindingArrayForAction(actionId, bindings)
   if (normalizedBindings !== null && !Array.isArray(normalizedBindings)) {
     throw new Error(normalizedBindings.ok ? 'Unable to parse shortcut.' : normalizedBindings.error)
@@ -180,7 +195,7 @@ export function writeWebKeybindingAction(
     resolveKeybindingOverrides(
       platform,
       candidateOverrides,
-      getWebDefaultOverrides(),
+      currentSnapshot.defaultOverrides ?? {},
       WEB_INACTIVE_ACTION_IDS
     ),
     { includeMainProcessInterception: true, ignoredActionIds: WEB_INACTIVE_ACTION_IDS }
@@ -200,6 +215,7 @@ export function writeWebKeybindingAction(
 
   writeJson(KEYBINDINGS_STORAGE_KEY, {
     version: 1,
+    preset: currentSnapshot.preset,
     keybindings: currentSnapshot.commonOverrides,
     platforms: {
       ...currentSnapshot.platformOverrides,
@@ -231,6 +247,15 @@ export function createWebKeybindingsApi(): WebKeybindingsApi {
     get: () => Promise.resolve(getWebKeybindingSnapshot()),
     ensureFile: () => Promise.resolve(getWebKeybindingSnapshot()),
     setAction: async ({ actionId, bindings }) => writeWebKeybindingAction(actionId, bindings),
+    setPreset: async (preset) => {
+      if (normalizeKeybindingPreset(preset) !== preset) {
+        throw new Error('Unknown keymap preset.')
+      }
+      writeJson(KEYBINDINGS_STORAGE_KEY, { ...readWebKeybindingDocument(), preset })
+      const snapshot = getWebKeybindingSnapshot()
+      notifyWebKeybindingListeners(snapshot)
+      return snapshot
+    },
     reload: () => {
       const snapshot = getWebKeybindingSnapshot()
       notifyWebKeybindingListeners(snapshot)

@@ -69,7 +69,6 @@ export function ContainersTable({
         </thead>
         <tbody className="divide-y divide-border/70">
           {containers.map((container) => {
-            const isBusy = busyKey === `container:${container.id}`
             const isRunning = container.state === 'running'
             return (
               <tr key={container.id} className="hover:bg-accent/50">
@@ -111,7 +110,7 @@ export function ContainersTable({
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          disabled={isBusy}
+                          disabled={busyKey !== null}
                           aria-label={
                             isRunning
                               ? t('ide.services.restartContainer', 'Restart container')
@@ -136,7 +135,7 @@ export function ContainersTable({
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            disabled={isBusy}
+                            disabled={busyKey !== null}
                             aria-label={t('ide.services.stopContainer', 'Stop container')}
                             onClick={() => onContainerAction(container, 'stop')}
                           >
@@ -153,7 +152,7 @@ export function ContainersTable({
                         <Button
                           variant="ghost-muted-destructive"
                           size="icon-xs"
-                          disabled={isBusy}
+                          disabled={busyKey !== null}
                           aria-label={t('ide.services.removeContainer', 'Remove container')}
                           onClick={() => onContainerAction(container, 'remove')}
                         >

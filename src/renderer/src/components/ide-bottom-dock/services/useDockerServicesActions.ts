@@ -1,10 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
 import type {
-  DockerComposeAction,
-  DockerComposeStack,
-  DockerContainerAction,
-  DockerContainerInfo,
+  DockerActionRequest,
   DockerServicesApi,
   DockerServicesSnapshot
 } from '../../../../../shared/docker-services/docker-services-contract'
@@ -26,7 +23,13 @@ type UseDockerServicesActionsParams = {
   ) => Promise<void>
   setBusyKey: (key: string | null) => void
   setActiveTab: (tab: 'console' | 'dashboard') => void
+  setSelection: (selection: ServicesTreeSelection) => void
 }
+
+type WorkspaceAction<T> = T extends DockerActionRequest
+  ? Omit<T, 'worktreeId' | 'worktreePath'>
+  : never
+export type DockerWorkspaceAction = WorkspaceAction<DockerActionRequest>
 
 export function useDockerServicesActions({
   workspace,
@@ -35,40 +38,69 @@ export function useDockerServicesActions({
   refresh,
   fetchLogsForSelection,
   setBusyKey,
-  setActiveTab
+  setActiveTab,
+  setSelection
 }: UseDockerServicesActionsParams) {
-  const handleComposeAction = useCallback(
-    async (stack: DockerComposeStack, action: DockerComposeAction) => {
-      const target: ServicesTreeSelection = { kind: 'compose-stack', project: stack.project }
+  const pendingRef = useRef(false)
+
+  return useCallback(
+    async (
+      request: DockerWorkspaceAction,
+      target: ServicesTreeSelection,
+      parentProject?: string,
+      options?: { preserveSelection?: boolean }
+    ) => {
+      if (pendingRef.current) {
+        return
+      }
+      pendingRef.current = true
       const key = selectionToKey(target)
       setBusyKey(key)
-      setActiveTab('console')
-      try {
-        const result = await api.runAction({
-          kind: 'compose',
-          worktreeId: workspace.worktreeId,
-          worktreePath: workspace.path,
-          action,
-          project: stack.project,
-          configFiles: stack.configFiles,
-          workingDir: stack.workingDir
-        })
-        appendConsoleEntry(key, {
-          command: result.command,
-          output: result.output,
-          error: result.ok ? undefined : result.error
-        })
-        const nextSnapshot = await refresh()
-        if (result.ok && action !== 'down' && nextSnapshot) {
-          await fetchLogsForSelection(target, nextSnapshot)
-        }
-      } catch (error) {
-        appendConsoleEntry(key, {
-          output: '',
-          error: error instanceof Error ? error.message : String(error)
-        })
+      if (!options?.preserveSelection) {
+        setSelection(target)
+        setActiveTab('console')
       }
-      setBusyKey(null)
+      await Promise.resolve()
+        .then(() =>
+          api.runAction({
+            ...request,
+            worktreeId: workspace.worktreeId,
+            worktreePath: workspace.path
+          })
+        )
+        .then(async (result) => {
+          const entry = {
+            command: result.command,
+            output: result.output,
+            error: result.ok ? undefined : result.error
+          }
+          appendConsoleEntry(key, entry)
+          if (parentProject) {
+            appendConsoleEntry(
+              selectionToKey({ kind: 'compose-stack', project: parentProject }),
+              entry
+            )
+          }
+          const nextSnapshot = await refresh()
+          if (
+            result.ok &&
+            request.action !== 'down' &&
+            request.action !== 'remove' &&
+            nextSnapshot
+          ) {
+            await fetchLogsForSelection(target, nextSnapshot)
+          }
+        })
+        .catch((error: unknown) => {
+          appendConsoleEntry(key, {
+            output: '',
+            error: error instanceof Error ? error.message : String(error)
+          })
+        })
+        .finally(() => {
+          pendingRef.current = false
+          setBusyKey(null)
+        })
     },
     [
       api,
@@ -77,58 +109,9 @@ export function useDockerServicesActions({
       refresh,
       setActiveTab,
       setBusyKey,
+      setSelection,
       workspace.path,
       workspace.worktreeId
     ]
   )
-
-  const handleContainerAction = useCallback(
-    async (container: DockerContainerInfo, action: DockerContainerAction) => {
-      const target: ServicesTreeSelection = { kind: 'container', containerId: container.id }
-      const key = selectionToKey(target)
-      setBusyKey(key)
-      try {
-        const result = await api.runAction({
-          kind: 'container',
-          worktreeId: workspace.worktreeId,
-          worktreePath: workspace.path,
-          action,
-          containerId: container.id
-        })
-        appendConsoleEntry(key, {
-          command: result.command,
-          output: result.output,
-          error: result.ok ? undefined : result.error
-        })
-        if (container.composeProject) {
-          appendConsoleEntry(`compose:${container.composeProject}`, {
-            command: result.command,
-            output: result.output,
-            error: result.ok ? undefined : result.error
-          })
-        }
-        const nextSnapshot = await refresh()
-        if (result.ok && action !== 'remove' && nextSnapshot) {
-          await fetchLogsForSelection(target, nextSnapshot)
-        }
-      } catch (error) {
-        appendConsoleEntry(key, {
-          output: '',
-          error: error instanceof Error ? error.message : String(error)
-        })
-      }
-      setBusyKey(null)
-    },
-    [
-      api,
-      appendConsoleEntry,
-      fetchLogsForSelection,
-      refresh,
-      setBusyKey,
-      workspace.path,
-      workspace.worktreeId
-    ]
-  )
-
-  return { handleComposeAction, handleContainerAction }
 }

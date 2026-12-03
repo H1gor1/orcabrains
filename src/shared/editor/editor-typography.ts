@@ -121,9 +121,8 @@ export function resolveEditorLigaturesMode(
   return mode === 'on' || mode === 'auto' ? mode : 'off'
 }
 
-/** Profiles saved before the preference existed keep Orca's previous wrapped default. */
 export function resolveFileEditorWordWrap(editorWordWrap: boolean | undefined): 'on' | 'off' {
-  return editorWordWrap === false ? 'off' : 'on'
+  return editorWordWrap ? 'on' : 'off'
 }
 
 /** Only file editors honor this; diff and notebook cells always hide the minimap. */

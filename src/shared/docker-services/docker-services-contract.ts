@@ -29,6 +29,9 @@ export type DockerComposeStack = {
   runningCount: number
   totalCount: number
   containers: DockerContainerInfo[]
+  services?: string[]
+  serviceSources?: Record<string, { filePath: string; line: number }>
+  manifestUnavailable?: boolean
 }
 
 export type DockerImageInfo = {
@@ -50,9 +53,23 @@ export type DockerServicesSnapshot = {
   images: DockerImageInfo[]
 }
 
-export type DockerComposeAction = 'up' | 'restart' | 'stop' | 'down'
+export type DockerComposeAction = 'up' | 'start' | 'restart' | 'stop' | 'down'
 
 export type DockerContainerAction = 'start' | 'stop' | 'restart' | 'remove'
+
+export type DockerComposeServiceAction = DockerContainerAction | 'up' | 'scale'
+
+export const COMPOSE_SERVICE_NAME_PATTERN = /^[A-Za-z0-9_.-]+$/
+
+type DockerComposeServiceTarget = {
+  kind: 'compose-service'
+  worktreeId: string
+  worktreePath: string
+  project: string
+  configFiles: string[]
+  workingDir?: string
+  service: string
+}
 
 export type DockerActionRequest =
   | {
@@ -71,6 +88,11 @@ export type DockerActionRequest =
       action: DockerContainerAction
       containerId: string
     }
+  | (DockerComposeServiceTarget &
+      (
+        | { action: Exclude<DockerComposeServiceAction, 'scale'> }
+        | { action: 'scale'; replicas: number }
+      ))
 
 export type DockerActionResult = {
   ok: boolean
@@ -90,6 +112,7 @@ export type DockerLogsRequest =
       workingDir?: string
       tail?: number
     }
+  | (DockerComposeServiceTarget & { tail?: number })
   | {
       kind: 'container'
       worktreeId: string

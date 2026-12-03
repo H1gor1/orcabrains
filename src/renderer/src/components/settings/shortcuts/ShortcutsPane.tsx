@@ -1,10 +1,11 @@
 import { shallow } from 'zustand/shallow'
+import { toast } from 'sonner'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import React, { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../../store/index'
 import { KeybindingsFileActions } from './KeybindingsFileActions'
-import { SettingsSubsectionHeader } from '../form-controls/SettingsFormControls'
+import { SettingsRow, SettingsSubsectionHeader } from '../form-controls/SettingsFormControls'
 import { ShortcutFilterRail } from './ShortcutFilterRail'
 import type { ShortcutFilter } from './ShortcutFilterRail'
 import { ShortcutRowsList } from './ShortcutRowsList'
@@ -17,6 +18,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { buildShortcutRowVisibility } from './shortcut-row-visibility'
 import { KeybindingFileDiagnostics } from './KeybindingFileDiagnostics'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useKeybindingActionEditor } from './use-keybinding-action-editor'
 import { useShortcutRecorderFocus } from './use-shortcut-recorder-focus'
@@ -29,6 +31,7 @@ export function ShortcutsPane(): React.JSX.Element {
   const terminalShortcutPolicy = useAppStore(
     (state) => state.settings?.terminalShortcutPolicy ?? 'orca-first'
   )
+  const setKeybindingSnapshot = useAppStore((state) => state.setKeybindingSnapshot)
   const updateSettings = useAppStore((state) => state.updateSettings)
   const disableKeybindingAction = useAppStore((state) => state.disableKeybindingAction)
   const {
@@ -128,7 +131,10 @@ export function ShortcutsPane(): React.JSX.Element {
     const restoreFocus =
       !agentDashboardEnabled && actionId === 'dashboard.toggle' && document.activeElement === button
     if (
-      (await saveBindings(actionId, effectiveBindingsForAction(actionId, {}))) &&
+      (await saveBindings(
+        actionId,
+        effectiveBindingsForAction(actionId, keybindingSnapshot?.defaultOverrides ?? {})
+      )) &&
       restoreFocus &&
       (document.activeElement === button || document.activeElement === document.body)
     ) {
@@ -171,6 +177,54 @@ export function ShortcutsPane(): React.JSX.Element {
             />
           </SettingsGroup>
         ) : null}
+
+        <SettingsGroup>
+          <SettingsRow
+            label={t('settings.shortcuts.keymap', 'Keymap preset')}
+            description={t(
+              'settings.shortcuts.keymapDescription',
+              'Use familiar shortcuts for supported actions. Custom shortcuts take precedence.'
+            )}
+            control={
+              <Select
+                value={keybindingSnapshot?.preset ?? 'default'}
+                onValueChange={(value) => {
+                  if (value !== 'default' && value !== 'vscode' && value !== 'intellij') {
+                    return
+                  }
+                  void window.api.keybindings
+                    .setPreset(value)
+                    .then(setKeybindingSnapshot)
+                    .catch((error: unknown) => {
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : t('settings.shortcuts.presetFailed', 'Failed to change keymap preset.')
+                      )
+                    })
+                }}
+              >
+                <SelectTrigger
+                  className="w-[180px]"
+                  aria-label={t('settings.shortcuts.keymap', 'Keymap preset')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">
+                    {t('settings.shortcuts.presets.default', 'Orca')}
+                  </SelectItem>
+                  <SelectItem value="vscode">
+                    {t('settings.shortcuts.presets.vscode', 'VS Code')}
+                  </SelectItem>
+                  <SelectItem value="intellij">
+                    {t('settings.shortcuts.presets.intellij', 'IntelliJ')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            }
+          />
+        </SettingsGroup>
 
         <SettingsSubsectionHeader
           title={t('auto.components.settings.ShortcutsPane.9a3a3ca03d', 'Keyboard shortcuts')}

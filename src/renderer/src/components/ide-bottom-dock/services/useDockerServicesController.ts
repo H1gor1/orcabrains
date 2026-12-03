@@ -12,8 +12,8 @@ import {
 import {
   buildAllExpandedNodeIds,
   buildLogsRequestForSelection,
-  findSelectedComposeStack,
-  findSelectedContainer,
+  isSelectionLiveRunning,
+  isSameSelection,
   matchesFocusTarget,
   readFocusStackDetail,
   resolveDefaultSelection,
@@ -30,7 +30,10 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
   const [runConfigurations, setRunConfigurations] = useState<RunConfiguration[]>(() =>
     readRunConfigurations(workspace.key)
   )
-  const [selection, setSelection] = useState<ServicesTreeSelection>({ kind: 'docker-root' })
+  const [selection, setSelectionState] = useState<ServicesTreeSelection>({ kind: 'docker-root' })
+  const setSelection = useCallback((target: ServicesTreeSelection) => {
+    setSelectionState((current) => (isSameSelection(current, target) ? current : target))
+  }, [])
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
     () => new Set(['docker', 'containers', 'run'])
   )
@@ -88,7 +91,7 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
         return null
       }
       setSnapshot(next)
-      setSelection((prev) => resolveDefaultSelection(next, prev))
+      setSelectionState((prev) => resolveDefaultSelection(next, prev))
       setRefreshing(false)
       return next
     } catch (error) {
@@ -174,13 +177,11 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
     activeLogsRequestIdRef.current = null
     logsInFlightRef.current = false
     setLogsLoading(false)
+  }, [selection])
+
+  useEffect(() => {
     const key = selectionToKey(selection)
-    if (fetchedLogKeysRef.current.has(key) || !snapshot?.available) {
-      return
-    }
-    const stack = findSelectedComposeStack(snapshot, selection)
-    const container = findSelectedContainer(snapshot, selection)
-    if ((stack && stack.runningCount > 0) || (container && container.state === 'running')) {
+    if (!fetchedLogKeysRef.current.has(key) && isSelectionLiveRunning(snapshot, selection)) {
       void fetchLogsForSelection(selection, snapshot)
     }
   }, [fetchLogsForSelection, selection, snapshot])
@@ -234,16 +235,24 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
 
     window.addEventListener(DOCKER_SERVICES_FOCUS_STACK_EVENT, onFocusStack)
     return () => window.removeEventListener(DOCKER_SERVICES_FOCUS_STACK_EVENT, onFocusStack)
-  }, [appendConsoleEntry, fetchLogsForSelection, refresh, workspace.key, workspace.worktreeId])
+  }, [
+    appendConsoleEntry,
+    fetchLogsForSelection,
+    refresh,
+    setSelection,
+    workspace.key,
+    workspace.worktreeId
+  ])
 
-  const { handleComposeAction, handleContainerAction } = useDockerServicesActions({
+  const runAction = useDockerServicesActions({
     workspace,
     api,
     appendConsoleEntry,
     refresh,
     fetchLogsForSelection,
     setBusyKey,
-    setActiveTab
+    setActiveTab,
+    setSelection
   })
 
   const toggleExpand = useCallback((nodeId: string) => {
@@ -293,8 +302,7 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
     inspectError,
     refresh,
     fetchLogsForSelection,
-    handleComposeAction,
-    handleContainerAction,
+    runAction,
     toggleExpand,
     expandAll,
     collapseAll,

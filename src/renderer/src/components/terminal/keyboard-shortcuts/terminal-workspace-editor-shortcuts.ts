@@ -55,7 +55,7 @@ export function handleTerminalWorkspaceEditorShortcut({
         const wrapOn = state.settings?.diffWordWrap === true
         void state.updateSettings({ diffWordWrap: !wrapOn })
       } else {
-        const wrapOn = state.settings?.editorWordWrap !== false
+        const wrapOn = state.settings?.editorWordWrap === true
         void state.updateSettings({ editorWordWrap: !wrapOn })
       }
       return true

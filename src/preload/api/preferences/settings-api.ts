@@ -1,4 +1,8 @@
-import type { KeybindingActionId, KeybindingFileSnapshot } from '../../../shared/keybindings/types'
+import type {
+  KeybindingActionId,
+  KeybindingFileSnapshot,
+  KeybindingPreset
+} from '../../../shared/keybindings/types'
 import type {
   WarpThemeImportPreview,
   WarpThemeImportSource
@@ -34,6 +38,7 @@ export type KeybindingsApi = {
     actionId: KeybindingActionId
     bindings: string[] | null
   }) => Promise<KeybindingFileSnapshot>
+  setPreset: (preset: KeybindingPreset) => Promise<KeybindingFileSnapshot>
   reload: () => Promise<KeybindingFileSnapshot>
   openFile: () => Promise<KeybindingFileSnapshot>
   revealFile: () => Promise<KeybindingFileSnapshot>

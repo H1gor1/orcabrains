@@ -1,8 +1,6 @@
-import { useEffect, useMemo } from 'react'
-import {
-  getWorktreePaletteSelectionItemIds,
-  CREATE_WORKTREE_ITEM_ID
-} from '@/lib/workspace/search/worktrees/worktree-palette-create-action'
+import { useMemo } from 'react'
+import { CREATE_WORKTREE_ITEM_ID } from '@/lib/workspace/search/worktrees/worktree-palette-create-action'
+import { useWorktreeJumpPaletteListSelection } from './use-worktree-jump-palette-list-selection'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
@@ -10,7 +8,6 @@ import {
   type PaletteItem,
   type PaletteListEntry
 } from '../worktree-jump-palette-model'
-import { buildPaletteListEntryRenderKeys } from '@/components/cmd-j/palette-list-entry-render-keys'
 import { BROWSER_NAVIGATION_ACTION_ID } from '@/components/cmd-j/browser-navigation-action'
 import {
   buildPaletteExtraSectionEntries,
@@ -22,10 +19,12 @@ import type { WorktreeJumpPaletteLocalState } from '../state/use-worktree-jump-p
 
 import type { WorktreeJumpPaletteTaskSearch } from '../tasks/use-worktree-jump-palette-task-search'
 import type { WorktreeJumpPaletteBotScopeEntries } from '../worktree-jump-palette-bot-scope-entries'
+import type { WorktreeJumpPaletteFileResult } from '../search/use-worktree-jump-palette-file-search'
 
 type WorktreeJumpPaletteListEntriesInput = WorktreeJumpPaletteSections & {
   actionEntries?: PaletteItem[]
   hasQuery: boolean
+  workspaceFiles: readonly WorktreeJumpPaletteFileResult[]
 } & Pick<WorktreeJumpPaletteTaskSearch, 'taskItems'> &
   Pick<WorktreeJumpPaletteLocalState, 'autoSelectedItemIdRef' | 'taskSourceUrl'> &
   Omit<WorktreeJumpPaletteBotScopeEntries, 'botScopeNote'>
@@ -41,7 +40,8 @@ export function useWorktreeJumpPaletteListEntries({
   middleLeadsSections,
   taskItems,
   botScopeEntries,
-  actionEntries
+  actionEntries,
+  workspaceFiles
 }: WorktreeJumpPaletteListEntriesInput) {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
@@ -207,6 +207,16 @@ export function useWorktreeJumpPaletteListEntries({
     if (browserNavigationItem) {
       entries.push(browserNavigationItem)
     }
+    if (workspaceFiles.length > 0) {
+      entries.push({
+        id: '__header_workspace_files__',
+        type: 'section-header',
+        label: t('worktreeJumpPalette.filesHeader', 'Files in Current Workspace')
+      })
+      for (const file of workspaceFiles) {
+        entries.push({ id: file.id, type: 'worktree-file', result: file })
+      }
+    }
     if (multiPrimaryFirstScreen && multiPrimaryLayout) {
       pushExtras('leading')
       appendMultiPrimaryPaletteSections({
@@ -261,46 +271,14 @@ export function useWorktreeJumpPaletteListEntries({
     taskSourceUrl,
     taskItems,
     languageRevision,
+    workspaceFiles,
     t
   ])
-  const selectableItems = useMemo<PaletteItem[]>(
-    () =>
-      listEntries.filter(
-        (entry): entry is PaletteItem =>
-          entry.type !== 'section-header' &&
-          entry.type !== 'hint' &&
-          entry.type !== 'create-worktree'
-      ),
-    [listEntries]
-  )
-  const listEntryRenderKeys = useMemo(
-    () => buildPaletteListEntryRenderKeys(listEntries.map((entry) => entry.id)),
-    [listEntries]
-  )
-  const selectionItemIds = useMemo(
-    () => getWorktreePaletteSelectionItemIds(listEntries, listEntryRenderKeys),
-    [listEntries, listEntryRenderKeys]
-  )
-  const defaultSelectionItemId = useMemo(
-    () =>
-      defaultSelectionStart > 0
-        ? (getWorktreePaletteSelectionItemIds(
-            listEntries.slice(defaultSelectionStart),
-            listEntryRenderKeys.slice(defaultSelectionStart)
-          )[0] ?? null)
-        : null,
-    [defaultSelectionStart, listEntries, listEntryRenderKeys]
-  )
-  useEffect(() => {
-    autoSelectedItemIdRef.current = defaultSelectionItemId ?? selectionItemIds[0] ?? null
-  }, [autoSelectedItemIdRef, defaultSelectionItemId, selectionItemIds])
-  return {
+  return useWorktreeJumpPaletteListSelection(
     listEntries,
-    listEntryRenderKeys,
-    selectableItems,
-    selectionItemIds,
-    defaultSelectionItemId
-  }
+    defaultSelectionStart,
+    autoSelectedItemIdRef
+  )
 }
 
 export type WorktreeJumpPaletteListEntries = ReturnType<typeof useWorktreeJumpPaletteListEntries>

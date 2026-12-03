@@ -1196,6 +1196,10 @@
     }
   },
   "worktreeJumpPalette": {
+    "filesHeader": "Arquivos do espaço de trabalho atual",
+    "searchingFiles": "Buscando arquivos do espaço de trabalho…",
+    "withFilesAndBotsPlaceholder": "Buscar arquivos, bots, chats, terminais, espaços de trabalho, tarefas, configurações e ações…",
+    "withFilesPlaceholder": "Buscar arquivos, chats, terminais, espaços de trabalho, tarefas, configurações e ações…",
     "matchLabel": {
       "comment": "Comentário",
       "issue": "Issue",
@@ -2345,6 +2349,14 @@
       "claudeWorkspace": "Espaço de trabalho do Claude"
     },
     "shortcuts": {
+      "keymap": "Predefinição de atalhos",
+      "keymapDescription": "Use atalhos conhecidos para ações compatíveis. Atalhos personalizados têm prioridade.",
+      "presets": {
+        "default": "Orca",
+        "vscode": "VS Code",
+        "intellij": "IntelliJ"
+      },
+      "presetFailed": "Não foi possível alterar a predefinição de atalhos.",
       "parseFailed": "Não foi possível interpretar o atalho.",
       "validation": {
         "invalidFormat": "Use um atalho como Ctrl+Shift+P ou Cmd+K.",
@@ -32224,7 +32236,22 @@
       "ideaExporting": "Gerando .idea…",
       "ideaCreated": "Arquivos de módulo do IntelliJ gerados.",
       "ideaExists": "Este espaço de trabalho já tem um arquivo .idea/modules.xml.",
-      "ideaExportFailed": "Não foi possível gerar os arquivos de módulo do IntelliJ."
+      "ideaExportFailed": "Não foi possível gerar os arquivos de módulo do IntelliJ.",
+      "applyScale": "Redimensionar",
+      "cancel": "Cancelar",
+      "consoleSelectTarget": "Selecione um projeto Compose, serviço ou contêiner para executar comandos e ver os logs.",
+      "down": "Derrubar",
+      "jumpToSource": "Ir para a definição",
+      "remove": "Remover",
+      "replicas": "Réplicas",
+      "restart": "Reiniciar",
+      "scale": "Redimensionar…",
+      "scaleDescription": "Defina o número de réplicas de {{service}}.",
+      "scaleService": "Redimensionar serviço Compose",
+      "sourceOutsideWorkspace": "O arquivo Compose está fora dos espaços de trabalho cadastrados.",
+      "start": "Iniciar",
+      "stopAction": "Parar",
+      "viewLogs": "Ver logs"
     }
   },
   "activityInbox": {
