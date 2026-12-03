@@ -1352,8 +1352,8 @@
         "title": "탭"
       },
       "about": {
-        "title": "Orca 업데이트",
-        "version": "Orca {{version}}"
+        "title": "OrcaBrains 업데이트",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "인라인 Git blame",
       "inlineBlameDescription": "커서가 있는 줄을 마지막으로 변경한 사람과 시점을 줄 끝에 표시합니다.",
@@ -1630,9 +1630,9 @@
     "selectAll": "모두 선택",
     "quitAndStopAllSessions": "완전히 종료...",
     "quitAndStopAllSessionsTooltip": "실행 중인 에이전트를 포함한 모든 터미널 세션도 중지합니다. 일반 종료는 세션을 계속 실행해 두어 다음 실행 시 Orca가 다시 연결합니다.",
-    "about": "Orca 정보",
+    "about": "OrcaBrains 정보",
     "cut": "잘라내기",
-    "hide": "Orca 숨기기",
+    "hide": "OrcaBrains 숨기기",
     "hideOthers": "기타 숨기기",
     "minimize": "최소화",
     "redo": "다시 실행",
@@ -1731,7 +1731,7 @@
       "df1d56bf87": "워크스페이스 셸에 오류가 발생했습니다.",
       "9e0b441a91": "오른쪽 사이드바 표시/숨기기",
       "e81217c1b7": "앱 이름 숨기기",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "애플리케이션 메뉴",
       "caea5b51b9": "지금 다시 시작",
       "0a9e810705": "다시 시작할 때까지 변경사항이 저장되지 않습니다. 이전 탭은 디스크에 안전합니다.",
@@ -3227,8 +3227,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "프로젝트 추가",
-        "6ca6ff404e": "Orca",
-        "520304a067": "Orca 로고",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "OrcaBrains 로고",
         "c1cf168479": "숨기기",
         "00cee697c1": "GitHub 계정을 연결하려면 터미널에서 \"gh auth login\"을 실행하세요.",
         "9f96d018b7": "GitHub CLI가 인증되지 않았습니다.",
@@ -7082,7 +7082,7 @@
           "selectedProjects_other": "프로젝트 {{count}}개"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Orca 다시 시작",
+          "ad3d3ed7f1": "OrcaBrains 다시 시작",
           "29c56f30ee": "업데이트 확인",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -8942,7 +8942,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "업데이트 다운로드를 시작할 수 없습니다.",
-          "ceb579abaf": "앱 업데이트를 확인하고 최신 Orca 버전을 설치하세요.",
+          "ceb579abaf": "앱 업데이트를 확인하고 최신 OrcaBrains 버전을 설치하세요.",
           "6d27bd46e3": "업데이트 확인",
           "externallyManagedVersionAvailable": "{{version}} 버전을 사용할 수 있습니다. Orca에서 직접 설치할 수 없으므로 시스템 패키지 관리자를 통해 업데이트하세요."
         },
@@ -11049,7 +11049,7 @@
             "c9d8c1ce66": "릴리스 노트",
             "9e86ccd05c": "버전",
             "f89a94773c": "업데이트",
-            "79ff46776e": "앱 업데이트를 확인하고 최신 Orca 버전을 설치하세요.",
+            "79ff46776e": "앱 업데이트를 확인하고 최신 OrcaBrains 버전을 설치하세요.",
             "baa263d6d8": "에이전트",
             "bda108e66c": "스킬",
             "244e3fb4c8": "에이전트가 Orca CLI를 사용하도록 Orca 스킬을 설치하세요.",
@@ -16227,10 +16227,10 @@
           "90b5d2e363": "macOS가 Orca 알림을 전달하지 않고 있습니다"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Orca에 오신 것을 환영합니다",
+          "1b5e182e9f": "OrcaBrains에 오신 것을 환영합니다",
           "adaa0aa627": "온보딩 단계 {{value0}}: {{value1}}로 이동",
-          "a249f81538": "Orca",
-          "277ba45540": "Orca 온보딩",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "OrcaBrains 온보딩",
           "97c42cda00": "GitHub CLI를 설치하여 다음을 수행합니다.",
           "ae3b00ca82": "GitHub 작업 설정",
           "ff92d15436": "에이전트 작업이 완료되거나 도움이 필요할 때 Orca가 알려 드립니다.",

@@ -1,3 +1,7 @@
+# Upstream Updates
+
+Follow [Atualizar o OrcaBrains a partir do Orca](docs/ATUALIZAR-DO-ORCA.md) when importing a stable Orca release. Review the OrcaBrains changes listed there and preserve the desktop update policy and compatibility identifiers.
+
 # Checks
 
 - **Gate**: `pnpm check:changed` runs format, lint, typecheck, the tests that import your changes, and the ratchets your paths select, and prints only failures. Run it once when you are done editing (and again after a rebase or fix), then push. A pass is cached, so don't rerun it "to be sure", and don't also run `pnpm tc`, `pnpm lint`, or the full suite. Never `--no-verify`.

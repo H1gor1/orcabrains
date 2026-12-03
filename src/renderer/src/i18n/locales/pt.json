@@ -1125,9 +1125,9 @@
     "quitApp": "Sair do {{appName}}",
     "quitAndStopAllSessions": "Sair Completamente...",
     "quitAndStopAllSessionsTooltip": "Também encerra todas as sessões de terminal, incluindo agentes em execução. Sair normalmente as mantém em execução para que o Orca se reconecte na próxima abertura.",
-    "about": "Sobre o Orca",
+    "about": "Sobre o OrcaBrains",
     "cut": "Recortar",
-    "hide": "Ocultar Orca",
+    "hide": "Ocultar OrcaBrains",
     "hideOthers": "Ocultar Outros",
     "minimize": "Minimizar",
     "redo": "Refazer",
@@ -2587,8 +2587,8 @@
         "title": "Abas"
       },
       "about": {
-        "title": "Atualizações do Orca",
-        "version": "Orca {{version}}"
+        "title": "Atualizações do OrcaBrains",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Git blame em linha",
       "inlineBlameDescription": "Mostrar no fim da linha quem alterou por último a linha do cursor e quando.",
@@ -3325,7 +3325,7 @@
       "df1d56bf87": "A visualização do espaço de trabalho encontrou um erro.",
       "9e0b441a91": "Alternar barra lateral direita",
       "e81217c1b7": "Ocultar Nome do Aplicativo",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "Menu do aplicativo",
       "caea5b51b9": "Reiniciar agora",
       "0a9e810705": "As alterações não serão salvas até reiniciar. Suas abas anteriores estão salvas no disco.",
@@ -4696,10 +4696,10 @@
           "90b5d2e363": "O macOS não está entregando as notificações do Orca"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Bem-vindo ao Orca",
+          "1b5e182e9f": "Bem-vindo ao OrcaBrains",
           "adaa0aa627": "Ir para a etapa {{value0}} da introdução: {{value1}}",
-          "a249f81538": "Orca",
-          "277ba45540": "Introdução do Orca",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "Introdução do OrcaBrains",
           "97c42cda00": "Instale a CLI do GitHub para:",
           "ae3b00ca82": "Configurar tarefas do GitHub",
           "ff92d15436": "O Orca vai avisá-lo quando os agentes terminarem ou precisarem de ajuda.",
@@ -5708,7 +5708,7 @@
             "c9d8c1ce66": "notas de versão",
             "9e86ccd05c": "versão",
             "f89a94773c": "atualização",
-            "79ff46776e": "Verifica atualizações do app e instala uma versão mais recente do Orca.",
+            "79ff46776e": "Verifica atualizações do app e instala uma versão mais recente do OrcaBrains.",
             "baa263d6d8": "agentes",
             "bda108e66c": "skill",
             "244e3fb4c8": "Instala a skill do Orca para que os agentes saibam usar a CLI do Orca.",
@@ -8877,7 +8877,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "Não foi possível iniciar o download da atualização.",
-          "ceb579abaf": "Verifica atualizações do app e instala uma versão mais recente do Orca.",
+          "ceb579abaf": "Verifica atualizações do app e instala uma versão mais recente do OrcaBrains.",
           "6d27bd46e3": "Verificar Atualizações",
           "externallyManagedVersionAvailable": "A versão {{version}} está disponível. Atualize o Orca pelo gerenciador de pacotes do sistema. O Orca não pode instalar essa versão por conta própria."
         },
@@ -13959,7 +13959,7 @@
           "cloneFolderNotEmpty": "\"{{value0}}\" já existe nesta pasta, então este clone precisa da sua própria pasta."
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Reiniciar o Orca",
+          "ad3d3ed7f1": "Reiniciar o OrcaBrains",
           "29c56f30ee": "Verificar Atualizações",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -21135,8 +21135,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "Adicionar projeto",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "Logo do Orca",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "Logo do OrcaBrains",
         "c1cf168479": "Ocultar",
         "00cee697c1": "Execute \"gh auth login\" em um terminal para conectar sua conta do GitHub.",
         "9f96d018b7": "A CLI do GitHub não está autenticada",

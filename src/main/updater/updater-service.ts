@@ -12,12 +12,13 @@ import type {
 } from '../../shared/remote-runtime/host-catalog/remote-server-update'
 import type { ReleaseBuild, ReleaseChannel } from '../../shared/updater/release-channel'
 import type { ReleaseBuildListOptions } from './releases/updater-release-build-cache'
-import { UpdaterSetup, type UpdaterSetupOptions } from './lifecycle/updater-setup'
+import type { UpdaterSetup, UpdaterSetupOptions } from './lifecycle/updater-setup'
+import { OrcaBrainsUpdater } from './orcabrains-updater'
 import type { UpdateInstallMode } from './lifecycle/updater-state'
 import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
 import { registerUpdaterService } from './updater-service-slot'
 
-const updater = new UpdaterSetup()
+const updater: UpdaterSetup = new OrcaBrainsUpdater()
 setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
 registerUpdaterService({
   getUpdateStatus: () => updater.getUpdateStatus(),

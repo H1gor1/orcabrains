@@ -11,7 +11,7 @@ import {
   School,
   ScrollText
 } from 'lucide-react'
-import logo from '../../../../../../resources/logo.svg'
+import logo from '../../../../../../resources/icon.png?url'
 import { DiscordIcon } from '../../icons/DiscordIcon'
 import { useAppStore } from '@/store/index'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
@@ -25,9 +25,9 @@ import {
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 
-const DOCS_URL = 'https://orca.dev/docs'
-const CHANGELOG_URL = 'https://orca.dev/changelog'
-const GITHUB_URL = 'https://github.com/stablyai/orca'
+const GITHUB_URL = 'https://github.com/H1gor1/orcabrains'
+const DOCS_URL = `${GITHUB_URL}#readme`
+const CHANGELOG_URL = `${GITHUB_URL}/releases`
 const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
 const X_URL = 'https://x.com/orca_build'
 const NO_UPDATE_CHECK_MODIFIERS = {
@@ -78,12 +78,7 @@ export function MilestonesMenuItemContent({
         useAppStore.getState().openModal('setup-guide', { telemetrySource: 'help_menu' })
       }
     >
-      <img
-        src={logo}
-        alt=""
-        aria-hidden="true"
-        className="size-3.5 object-contain invert opacity-55 dark:invert-0"
-      />
+      <img src={logo} alt="" aria-hidden="true" className="size-3.5 object-contain" />
       {t('auto.components.sidebar.SidebarSettingsHelpMenu.f8a2c91d4e', 'Milestones')}
       {progress === 'badge' ? (
         <span className="ml-auto rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground tabular-nums">
@@ -218,7 +213,7 @@ export function HelpMenuItems({
       {innerSeparator}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart OrcaBrains')}
       </DropdownMenuItem>
     </>
   )

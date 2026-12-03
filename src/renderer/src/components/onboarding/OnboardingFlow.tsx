@@ -18,7 +18,7 @@ import { useOnboardingFlow } from './use-onboarding-flow'
 import { OnboardingSkipConfirmationDialog } from './OnboardingSkipConfirmationDialog'
 import { OnboardingFooter } from './OnboardingFooter'
 import { shouldRequestOnboardingSkipConfirmation } from './onboarding-dismiss-target'
-import logo from '../../../../../resources/logo.svg'
+import logo from '../../../../../resources/icon.png?url'
 import { useTranslate } from '@/i18n/use-translate'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { useScrollEdgeFades } from '@/lib/list-interaction/use-scroll-edge-fades'
@@ -140,7 +140,10 @@ export default function OnboardingFlow({
         <section
           ref={flow.setLifecycleRootRef}
           role="dialog"
-          aria-label={t('auto.components.onboarding.OnboardingFlow.277ba45540', 'Orca onboarding')}
+          aria-label={t(
+            'auto.components.onboarding.OnboardingFlow.277ba45540',
+            'OrcaBrains onboarding'
+          )}
           aria-modal="true"
           data-onboarding-modal
           data-agent-surface-treatment={showTreatment || undefined}
@@ -161,9 +164,11 @@ export default function OnboardingFlow({
                   src={logo}
                   alt=""
                   aria-hidden="true"
-                  className="h-7 w-auto shrink-0 invert dark:invert-0"
+                  className="size-7 shrink-0 object-contain"
                 />
-                <span>{t('auto.components.onboarding.OnboardingFlow.a249f81538', 'Orca')}</span>
+                <span>
+                  {t('auto.components.onboarding.OnboardingFlow.a249f81538', 'OrcaBrains')}
+                </span>
               </div>
               <OnboardingLanguageSwitcher
                 offer={languageOffer}
@@ -232,7 +237,10 @@ export default function OnboardingFlow({
             >
               {stepIndex === 0 && !showTreatment && (
                 <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Orca')}
+                  {t(
+                    'auto.components.onboarding.OnboardingFlow.1b5e182e9f',
+                    'Welcome to OrcaBrains'
+                  )}
                 </div>
               )}
               <h1

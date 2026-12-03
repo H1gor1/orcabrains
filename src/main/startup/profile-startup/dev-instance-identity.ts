@@ -56,7 +56,7 @@ export function getDevInstanceIdentity(
 ): DevInstanceIdentity {
   if (!isDev) {
     return {
-      name: BASE_APP_NAME,
+      name: 'OrcaBrains',
       appName: BASE_APP_NAME,
       isDev: false,
       devLabel: null,

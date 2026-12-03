@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/build/icon.png" width="80" alt="Ícone do Orca" />
+  <img src="resources/build/icon.png" width="80" alt="Ícone do OrcaBrains" />
 </p>
 
 <h1 align="center">OrcaBrains</h1>
@@ -96,6 +96,8 @@ Em um projeto Gradle, os caminhos mais comuns são `build/classes/java/main` par
 - A execução de comandos em **Services** usa o terminal do workspace. A depuração Java e Node.js exige um workspace local.
 
 ## Desenvolvimento
+
+Para incorporar releases estáveis do projeto original, consulte o [guia de atualização a partir do Orca](docs/ATUALIZAR-DO-ORCA.md).
 
 Ao rodar o app pelo checkout, `pnpm build:java-analyzer` prepara o mesmo servidor que vai no instalador. Para testar outro binário, inicie o app com `ORCA_JAVA_ANALYZER` apontando para o caminho absoluto.
 

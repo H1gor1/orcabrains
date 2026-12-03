@@ -1477,8 +1477,8 @@
         "title": "Tabs"
       },
       "about": {
-        "title": "Orca-Updates",
-        "version": "Orca {{version}}"
+        "title": "OrcaBrains-Updates",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Inline-Git-Blame",
       "inlineBlameDescription": "Am Ende der Zeile anzeigen, wer die Zeile am Cursor zuletzt geändert hat und wann.",
@@ -2386,9 +2386,9 @@
     "selectAll": "Alles auswählen",
     "quitAndStopAllSessions": "Vollständig beenden…",
     "quitAndStopAllSessionsTooltip": "Beendet auch alle Terminal-Sitzungen einschließlich laufender Agenten. Beim einfachen Beenden laufen sie weiter, sodass Orca beim nächsten Start die Verbindung wiederherstellt.",
-    "about": "Über Orca",
+    "about": "Über OrcaBrains",
     "cut": "Ausschneiden",
-    "hide": "Orca ausblenden",
+    "hide": "OrcaBrains ausblenden",
     "hideOthers": "Andere ausblenden",
     "minimize": "Minimieren",
     "redo": "Wiederholen",
@@ -2487,7 +2487,7 @@
       "df1d56bf87": "In der Arbeitsbereichs-Shell ist ein Fehler aufgetreten.",
       "9e0b441a91": "Rechte Seitenleiste ein-/ausblenden",
       "e81217c1b7": "App-Namen ausblenden",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "Anwendungsmenü",
       "caea5b51b9": "Jetzt neu starten",
       "0a9e810705": "Änderungen werden erst nach einem Neustart gespeichert. Die bisherigen Tabs sind sicher auf dem Datenträger gespeichert.",
@@ -3988,8 +3988,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "Projekt hinzufügen",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "Orca-Logo",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "OrcaBrains-Logo",
         "c1cf168479": "Ausblenden",
         "00cee697c1": "\"gh auth login\" in einem Terminal ausführen, um das GitHub-Konto zu verbinden.",
         "9f96d018b7": "GitHub CLI ist nicht authentifiziert",
@@ -7893,7 +7893,7 @@
           "selectedProjects_other": "{{count}} Projekte"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Orca neu starten",
+          "ad3d3ed7f1": "OrcaBrains neu starten",
           "29c56f30ee": "Nach Updates suchen",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -9733,7 +9733,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "Der Update-Download konnte nicht gestartet werden.",
-          "ceb579abaf": "Nach App-Updates suchen und eine neuere Orca-Version installieren.",
+          "ceb579abaf": "Nach App-Updates suchen und eine neuere OrcaBrains-Version installieren.",
           "6d27bd46e3": "Nach Updates suchen",
           "externallyManagedVersionAvailable": "Version {{version}} ist verfügbar. Aktualisiere Orca über die Paketverwaltung deines Systems. Orca kann diese Version nicht selbst installieren."
         },
@@ -11889,7 +11889,7 @@
             "c9d8c1ce66": "Versionshinweise",
             "9e86ccd05c": "Version",
             "f89a94773c": "Aktualisieren",
-            "79ff46776e": "Nach App-Updates suchen und eine neuere Orca-Version installieren.",
+            "79ff46776e": "Nach App-Updates suchen und eine neuere OrcaBrains-Version installieren.",
             "baa263d6d8": "Agenten",
             "bda108e66c": "Skill",
             "244e3fb4c8": "Den Orca-Skill installieren, damit Agenten wissen, dass sie die Orca-CLI verwenden sollen.",
@@ -17005,10 +17005,10 @@
           "90b5d2e363": "macOS stellt keine Orca-Benachrichtigungen zu"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Willkommen bei Orca",
+          "1b5e182e9f": "Willkommen bei OrcaBrains",
           "adaa0aa627": "Zu Einrichtungsschritt {{value0}} wechseln: {{value1}}",
-          "a249f81538": "Orca",
-          "277ba45540": "Orca-Einrichtung",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "OrcaBrains-Einrichtung",
           "97c42cda00": "Die GitHub CLI für folgende Funktionen installieren:",
           "ae3b00ca82": "GitHub-Aufgaben einrichten",
           "ff92d15436": "Orca zeigt Benachrichtigungen an, wenn Agenten fertig sind oder Hilfe benötigen.",

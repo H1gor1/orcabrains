@@ -1754,8 +1754,8 @@
         "skillTitle": "Ajanlar için Orca becerisi"
       },
       "about": {
-        "title": "Orca Güncellemeleri",
-        "version": "Orca {{version}}"
+        "title": "OrcaBrains Güncellemeleri",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Satır içinde Git blame",
       "inlineBlameDescription": "İmlecin bulunduğu satırı en son kimin, ne zaman değiştirdiğini satır sonunda göster.",
@@ -2386,9 +2386,9 @@
     "selectAll": "Tümünü Seç",
     "quitAndStopAllSessions": "Tamamen çık…",
     "quitAndStopAllSessionsTooltip": "Çalışan ajanlar da dahil olmak üzere tüm terminal oturumlarını da durdurur. Çık komutu bunları çalışır durumda tutar; böylece Orca bir sonraki açılışta yeniden bağlanır.",
-    "about": "Orca hakkında",
+    "about": "OrcaBrains hakkında",
     "cut": "Kes",
-    "hide": "Orca’yı gizle",
+    "hide": "OrcaBrains’yı gizle",
     "hideOthers": "Diğerlerini gizle",
     "minimize": "Simge durumuna küçült",
     "redo": "Yinele",
@@ -2487,7 +2487,7 @@
       "df1d56bf87": "Çalışma alanı kabuğu bir hatayla karşılaştı.",
       "9e0b441a91": "Sağ kenar çubuğunu aç/kapat",
       "e81217c1b7": "Uygulama Adını Gizle",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "Uygulama menüsü",
       "caea5b51b9": "Şimdi yeniden başlat",
       "0a9e810705": "Değişiklikler yeniden başlatana kadar kaydedilmeyecek. Önceki sekmeleriniz diskte güvende.",
@@ -3988,8 +3988,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "Proje ekle",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "Orca logosu",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "OrcaBrains logosu",
         "c1cf168479": "Gizle",
         "00cee697c1": "GitHub hesabınızı bağlamak için bir terminalde \"gh auth login\" komutunu çalıştırın.",
         "9f96d018b7": "GitHub CLI kimlik doğrulaması yapılmamış",
@@ -7888,7 +7888,7 @@
           "selectedProjects_other": "{{count}} proje"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Orca'yı Yeniden Başlat",
+          "ad3d3ed7f1": "OrcaBrains'yı Yeniden Başlat",
           "29c56f30ee": "Güncellemeleri Kontrol Et",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -9736,7 +9736,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "Güncelleme indirmesi başlatılamadı.",
-          "ceb579abaf": "Uygulama güncellemelerini kontrol edin ve daha yeni bir Orca sürümü yükleyin.",
+          "ceb579abaf": "Uygulama güncellemelerini kontrol edin ve daha yeni bir OrcaBrains sürümü yükleyin.",
           "6d27bd46e3": "Güncellemeleri Kontrol Et",
           "externallyManagedVersionAvailable": "{{version}} sürümü kullanılabilir. Orca bu sürümü kendi başına yükleyemediği için sistem paket yöneticisini kullanarak güncelleyin."
         },
@@ -11896,7 +11896,7 @@
             "c9d8c1ce66": "sürüm notları",
             "9e86ccd05c": "sürüm",
             "f89a94773c": "güncelle",
-            "79ff46776e": "Uygulama güncellemelerini denetleyin ve daha yeni bir Orca sürümü yükleyin.",
+            "79ff46776e": "Uygulama güncellemelerini denetleyin ve daha yeni bir OrcaBrains sürümü yükleyin.",
             "baa263d6d8": "ajanlar",
             "bda108e66c": "beceri",
             "244e3fb4c8": "Ajanların Orca CLI'yi kullanmayı bilmesi için Orca becerisini yükleyin.",
@@ -17005,10 +17005,10 @@
           "90b5d2e363": "macOS, Orca bildirimlerini iletmiyor"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Orca'ya Hoş Geldiniz",
+          "1b5e182e9f": "OrcaBrains'ya Hoş Geldiniz",
           "adaa0aa627": "Onboarding adımı {{value0}}'a git: {{value1}}",
-          "a249f81538": "Orca",
-          "277ba45540": "Orca onboarding",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "OrcaBrains onboarding",
           "97c42cda00": "Şunlar için GitHub CLI'yi kurun:",
           "ae3b00ca82": "GitHub görevlerini ayarla",
           "ff92d15436": "Orca, ajanlar işlerini bitirdiğinde veya yardıma ihtiyaç duyduğunda size bildirim gönderecek.",

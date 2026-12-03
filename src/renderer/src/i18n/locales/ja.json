@@ -770,8 +770,8 @@
         "title": "タブ"
       },
       "about": {
-        "title": "Orca のアップデート",
-        "version": "Orca {{version}}"
+        "title": "OrcaBrains のアップデート",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "インライン Git blame",
       "inlineBlameDescription": "カーソル行を最後に変更した人と日時を、行の末尾に表示します。",
@@ -1621,9 +1621,9 @@
     "selectAll": "すべて選択",
     "quitAndStopAllSessions": "完全に終了…",
     "quitAndStopAllSessionsTooltip": "実行中の Agent を含む、すべてのターミナルセッションも停止します。通常の終了ではセッションは実行されたままになり、次回起動時に Orca が再接続します。",
-    "about": "Orca について",
+    "about": "OrcaBrains について",
     "cut": "切り取り",
-    "hide": "Orca を非表示",
+    "hide": "OrcaBrains を非表示",
     "hideOthers": "ほかを非表示",
     "minimize": "最小化",
     "redo": "やり直す",
@@ -1721,7 +1721,7 @@
       "df1d56bf87": "ワークスペースシェルでエラーが発生しました。",
       "9e0b441a91": "右サイドバーを切り替えます",
       "e81217c1b7": "アプリ名を非表示",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "アプリケーションメニュー",
       "caea5b51b9": "今すぐ再起動",
       "0a9e810705": "変更は再起動するまで保存されません。以前のタブはディスク上に安全に保存されています。",
@@ -3213,8 +3213,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "プロジェクトを追加",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "Orca のロゴ",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "OrcaBrains のロゴ",
         "c1cf168479": "非表示",
         "00cee697c1": "ターミナルで「gh auth login」を実行して、GitHub アカウントに接続します。",
         "9f96d018b7": "GitHub CLI が認証されていません",
@@ -6985,7 +6985,7 @@
           "selectedProjects_other": "{{count}} 件のプロジェクト"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Orca を再起動",
+          "ad3d3ed7f1": "OrcaBrains を再起動",
           "29c56f30ee": "アップデートをチェックする",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -8824,7 +8824,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "アップデートのダウンロードを開始できませんでした。",
-          "ceb579abaf": "アプリのアップデートを確認し、新規 Orca バージョンをインストールします。",
+          "ceb579abaf": "アプリのアップデートを確認し、新規 OrcaBrains バージョンをインストールします。",
           "6d27bd46e3": "アップデートをチェックする",
           "externallyManagedVersionAvailable": "バージョン {{version}} が利用できます。このバージョンは Orca からインストールできないため、システムのパッケージマネージャーで更新してください。"
         },
@@ -10970,7 +10970,7 @@
             "c9d8c1ce66": "リリースノート",
             "9e86ccd05c": "バージョン",
             "f89a94773c": "更新",
-            "79ff46776e": "アプリのアップデートを確認し、新規 Orca バージョンをインストールします。",
+            "79ff46776e": "アプリのアップデートを確認し、新規 OrcaBrains バージョンをインストールします。",
             "baa263d6d8": "Agent",
             "bda108e66c": "スキル",
             "244e3fb4c8": "Orca スキルをインストールして、Agent が Orca CLI を使用できるようにします。",
@@ -16071,10 +16071,10 @@
           "90b5d2e363": "macOS が Orca の通知を配信していません"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Orca へようこそ",
+          "1b5e182e9f": "OrcaBrains へようこそ",
           "adaa0aa627": "オンボーディングステップ {{value0}}: {{value1}} に進みます。",
-          "a249f81538": "Orca",
-          "277ba45540": "Orca のオンボーディング",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "OrcaBrains のオンボーディング",
           "97c42cda00": "GitHub CLI をインストールして以下を実行します。",
           "ae3b00ca82": "GitHub タスクをセットアップする",
           "ff92d15436": "Orca は、Agent の作業が完了したとき、またはサポートが必要になったときに通知します。",

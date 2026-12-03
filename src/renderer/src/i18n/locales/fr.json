@@ -1763,8 +1763,8 @@
         "title": "Onglets"
       },
       "about": {
-        "title": "Mises à jour d’Orca",
-        "version": "Orca {{version}}"
+        "title": "Mises à jour d’OrcaBrains",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Git blame en ligne",
       "inlineBlameDescription": "Afficher en fin de ligne qui a modifié en dernier la ligne du curseur, et quand.",
@@ -2047,9 +2047,9 @@
     "selectAll": "Tout sélectionner",
     "quitAndStopAllSessions": "Quitter complètement...",
     "quitAndStopAllSessionsTooltip": "Arrête aussi toutes les sessions de terminal, y compris les agents en cours. Quitter simplement les laisse tourner pour qu'Orca s'y reconnecte au prochain lancement.",
-    "about": "À propos d'Orca",
+    "about": "À propos d'OrcaBrains",
     "cut": "Couper",
-    "hide": "Masquer Orca",
+    "hide": "Masquer OrcaBrains",
     "hideOthers": "Masquer les autres",
     "minimize": "Réduire",
     "redo": "Rétablir",
@@ -2149,7 +2149,7 @@
       "df1d56bf87": "Le shell de l'espace de travail a rencontré une erreur.",
       "9e0b441a91": "Basculer la barre latérale droite",
       "e81217c1b7": "Masquer le nom de l'app",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "Menu de l'application",
       "caea5b51b9": "Redémarrer maintenant",
       "0a9e810705": "Les modifications ne seront enregistrées qu'après redémarrage. Vos onglets précédents sont en sécurité sur le disque.",
@@ -3673,8 +3673,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "Ajouter un projet",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "Logo Orca",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "Logo OrcaBrains",
         "c1cf168479": "Masquer",
         "00cee697c1": "Exécutez \"gh auth login\" dans un terminal pour connecter votre compte GitHub.",
         "9f96d018b7": "GitHub CLI n'est pas authentifiée",
@@ -7647,7 +7647,7 @@
           "selectedProjects_many": "{{count}} projets"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Redémarrer Orca",
+          "ad3d3ed7f1": "Redémarrer OrcaBrains",
           "29c56f30ee": "Rechercher des mises à jour",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -9514,7 +9514,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "Impossible de démarrer le téléchargement de la mise à jour.",
-          "ceb579abaf": "Recherche les mises à jour de l'application et installe une version plus récente d'Orca.",
+          "ceb579abaf": "Recherche les mises à jour de l'application et installe une version plus récente d'OrcaBrains.",
           "6d27bd46e3": "Rechercher des mises à jour",
           "externallyManagedVersionAvailable": "La version {{version}} est disponible. Mettez Orca à jour avec le gestionnaire de paquets de votre système. Orca ne peut pas installer cette version lui-même."
         },
@@ -11671,7 +11671,7 @@
             "c9d8c1ce66": "notes de version",
             "9e86ccd05c": "version",
             "f89a94773c": "mise à jour",
-            "79ff46776e": "Recherche les mises à jour de l'application et installe une version plus récente d'Orca.",
+            "79ff46776e": "Recherche les mises à jour de l'application et installe une version plus récente d'OrcaBrains.",
             "baa263d6d8": "agents",
             "bda108e66c": "skill",
             "244e3fb4c8": "Installer le skill Orca pour que les agents sachent utiliser la CLI Orca.",
@@ -16856,10 +16856,10 @@
           "90b5d2e363": "macOS ne délivre pas les notifications d'Orca"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Bienvenue dans Orca",
+          "1b5e182e9f": "Bienvenue dans OrcaBrains",
           "adaa0aa627": "Aller à l'étape {{value0}} de la prise en main : {{value1}}",
-          "a249f81538": "Orca",
-          "277ba45540": "Prise en main d'Orca",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "Prise en main d'OrcaBrains",
           "97c42cda00": "Installez le CLI GitHub pour :",
           "ae3b00ca82": "Configurer les tâches GitHub",
           "ff92d15436": "Orca vous préviendra quand les agents auront terminé ou auront besoin d'aide.",

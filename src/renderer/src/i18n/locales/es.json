@@ -1385,8 +1385,8 @@
         "title": "Pestañas"
       },
       "about": {
-        "title": "Actualizaciones de Orca",
-        "version": "Orca {{version}}"
+        "title": "Actualizaciones de OrcaBrains",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Git blame en línea",
       "inlineBlameDescription": "Muestra al final de la línea quién cambió por última vez la línea del cursor y cuándo.",
@@ -1669,9 +1669,9 @@
     "selectAll": "Seleccionar todo",
     "quitAndStopAllSessions": "Salir por completo...",
     "quitAndStopAllSessionsTooltip": "También detiene todas las sesiones de terminal, incluidos los agentes en ejecución. Salir sin más las mantiene activas para que Orca se vuelva a conectar en el próximo inicio.",
-    "about": "Acerca de Orca",
+    "about": "Acerca de OrcaBrains",
     "cut": "Cortar",
-    "hide": "Ocultar Orca",
+    "hide": "Ocultar OrcaBrains",
     "hideOthers": "Ocultar otros",
     "minimize": "Minimizar",
     "redo": "Rehacer",
@@ -1771,7 +1771,7 @@
       "df1d56bf87": "La vista del espacio de trabajo tuvo un error.",
       "9e0b441a91": "Alternar barra lateral derecha",
       "e81217c1b7": "Ocultar nombre de la aplicación",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "Menú de aplicaciones",
       "caea5b51b9": "Reiniciar ahora",
       "0a9e810705": "Hasta que reinicies, los cambios no se guardarán. Tus pestañas anteriores siguen guardadas en disco.",
@@ -3291,8 +3291,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "Agregar proyecto",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "logotipo de Orca",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "logotipo de OrcaBrains",
         "c1cf168479": "Ocultar",
         "00cee697c1": "Ejecuta \"gh auth login\" en una terminal para conectar tu cuenta de GitHub.",
         "9f96d018b7": "La CLI de GitHub no está autenticada",
@@ -7260,7 +7260,7 @@
           "selectedProjects_many": "{{count}} proyectos"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Reiniciar Orca",
+          "ad3d3ed7f1": "Reiniciar OrcaBrains",
           "29c56f30ee": "Buscar actualizaciones",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -9142,7 +9142,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "No se pudo iniciar la descarga de la actualización.",
-          "ceb579abaf": "Busca actualizaciones de la app e instala una versión más reciente de Orca.",
+          "ceb579abaf": "Busca actualizaciones de la app e instala una versión más reciente de OrcaBrains.",
           "6d27bd46e3": "Buscar actualizaciones",
           "externallyManagedVersionAvailable": "La versión {{version}} está disponible. Actualiza Orca con el gestor de paquetes del sistema. Orca no puede instalar esta versión por su cuenta."
         },
@@ -11251,7 +11251,7 @@
             "c9d8c1ce66": "notas de lanzamiento",
             "9e86ccd05c": "versión",
             "f89a94773c": "actualizar",
-            "79ff46776e": "Busque actualizaciones de la aplicación e instale una versión más reciente de Orca.",
+            "79ff46776e": "Busque actualizaciones de la aplicación e instale una versión más reciente de OrcaBrains.",
             "baa263d6d8": "agentes",
             "bda108e66c": "skill",
             "244e3fb4c8": "Instala el skill de Orca para que los agentes sepan usar la CLI de Orca.",
@@ -16484,10 +16484,10 @@
           "90b5d2e363": "macOS no está entregando las notificaciones de Orca"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Bienvenido a Orca",
+          "1b5e182e9f": "Bienvenido a OrcaBrains",
           "adaa0aa627": "Vaya al paso de incorporación {{value0}}: {{value1}}",
-          "a249f81538": "Orca",
-          "277ba45540": "Incorporación de Orca",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "Incorporación de OrcaBrains",
           "97c42cda00": "Instale la CLI de GitHub para:",
           "ae3b00ca82": "Configurar tareas de GitHub",
           "ff92d15436": "Orca te notificará cuando los agentes terminen o necesiten ayuda.",

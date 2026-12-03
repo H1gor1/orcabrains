@@ -841,8 +841,8 @@ module.exports = {
   },
   nsis: {
     artifactName: getWindowsInstallerArtifactName(),
-    shortcutName: '${productName}',
-    uninstallDisplayName: '${productName}',
+    shortcutName: 'OrcaBrains',
+    uninstallDisplayName: 'OrcaBrains',
     createDesktopShortcut: 'always',
     // One NSIS include hosts update-guarded daemon cleanup and additive markdown Open With registration.
     // Avoid fileAssociations: it would steal default .md ownership; see the include’s header.
@@ -885,7 +885,7 @@ module.exports = {
       ...macTerminalHostSignIgnore,
       ...macRustTerminalHostSignIgnore
     ],
-    extendInfo: macUsageDescriptions,
+    extendInfo: { ...macUsageDescriptions, CFBundleDisplayName: 'OrcaBrains' },
     // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
     hardenedRuntime: isMacRelease,
     // Dev notarization preserves TCC identifier/team identity across cdhash changes; unticketed hourly updates otherwise lose folder grants with EPERM and no prompt.
@@ -965,6 +965,7 @@ module.exports = {
     icon: 'resources/build/icon.icns',
     desktop: {
       entry: {
+        Name: 'OrcaBrains',
         // Why: Electron reports WM_CLASS=orca for the visible Linux window;
         // GNOME docks need an exact match to group it with orca-ide.desktop.
         StartupWMClass: 'orca',
@@ -1055,8 +1056,8 @@ module.exports = {
   npmRebuild: true,
   publish: {
     provider: 'github',
-    owner: 'stablyai',
-    repo: devChannelRepo ?? 'orca',
+    owner: 'H1gor1',
+    repo: 'orcabrains',
     // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
     releaseType: devChannelRepo ? 'prerelease' : 'draft',
     ...getWindowsUpdateChannelPublishOptions()

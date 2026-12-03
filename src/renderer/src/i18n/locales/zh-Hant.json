@@ -2208,8 +2208,8 @@
         "title": "分頁"
       },
       "about": {
-        "title": "Orca 更新",
-        "version": "Orca {{version}}"
+        "title": "OrcaBrains 更新",
+        "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "行內 git blame",
       "inlineBlameDescription": "在游標所在行的行尾顯示最後修改這一行的人與時間。",
@@ -2337,9 +2337,9 @@
     "selectAll": "全選",
     "quitAndStopAllSessions": "完全結束...",
     "quitAndStopAllSessionsTooltip": "同時停止所有終端機工作階段，包括執行中的代理程式。一般的「結束」會讓這些工作階段繼續執行，以便 Orca 下次啟動時重新連線。",
-    "about": "關於 Orca",
+    "about": "關於 OrcaBrains",
     "cut": "剪下",
-    "hide": "隱藏 Orca",
+    "hide": "隱藏 OrcaBrains",
     "hideOthers": "隱藏其他",
     "minimize": "最小化",
     "redo": "重做",
@@ -2437,7 +2437,7 @@
       "df1d56bf87": "工作區介面遇到錯誤。",
       "9e0b441a91": "切換右側邊欄",
       "e81217c1b7": "隱藏應用程式名稱",
-      "5096cbbc86": "Orca",
+      "5096cbbc86": "OrcaBrains",
       "8b0b8eb54f": "應用程式選單",
       "caea5b51b9": "立即重新啟動",
       "0a9e810705": "重新啟動前不會儲存變更。先前的分頁已安全儲存在磁碟上。",
@@ -3933,8 +3933,8 @@
       },
       "Landing": {
         "f9eaa9e12d": "新增專案",
-        "6ca6ff404e": "ORCA",
-        "520304a067": "Orca 標誌",
+        "6ca6ff404e": "OrcaBrains",
+        "520304a067": "OrcaBrains 標誌",
         "c1cf168479": "隱藏",
         "00cee697c1": "在終端機中執行「gh auth login」以連結你的 GitHub 帳戶。",
         "9f96d018b7": "GitHub CLI 未經過身分驗證",
@@ -7752,7 +7752,7 @@
           "selectedProjects_other": "{{count}} 個專案"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "重新啟動 Orca",
+          "ad3d3ed7f1": "重新啟動 OrcaBrains",
           "29c56f30ee": "檢查更新",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",
@@ -9572,7 +9572,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "無法開始更新下載。",
-          "ceb579abaf": "檢查應用程式更新並安裝較新的 Orca 版本。",
+          "ceb579abaf": "檢查應用程式更新並安裝較新的 OrcaBrains 版本。",
           "6d27bd46e3": "檢查更新",
           "externallyManagedVersionAvailable": "版本 {{version}} 已可使用。Orca 無法自行安裝此版本，請透過系統的套件管理程式更新。"
         },
@@ -11728,7 +11728,7 @@
             "c9d8c1ce66": "發行說明",
             "9e86ccd05c": "版本",
             "f89a94773c": "更新",
-            "79ff46776e": "檢查應用程式更新並安裝較新的 Orca 版本。",
+            "79ff46776e": "檢查應用程式更新並安裝較新的 OrcaBrains 版本。",
             "baa263d6d8": "代理程式",
             "bda108e66c": "技能",
             "244e3fb4c8": "安裝 Orca 技能，讓代理程式知道要使用 Orca CLI。",
@@ -16807,10 +16807,10 @@
           "90b5d2e363": "macOS 未送達 Orca 的通知"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "歡迎使用 Orca",
+          "1b5e182e9f": "歡迎使用 OrcaBrains",
           "adaa0aa627": "前往入門步驟 {{value0}}：{{value1}}",
-          "a249f81538": "Orca",
-          "277ba45540": "Orca 入門引導",
+          "a249f81538": "OrcaBrains",
+          "277ba45540": "OrcaBrains 入門引導",
           "97c42cda00": "安裝 GitHub CLI 以：",
           "ae3b00ca82": "設定 GitHub 任務",
           "ff92d15436": "Orca 會在代理程式完成工作或需要協助時發出通知。",
