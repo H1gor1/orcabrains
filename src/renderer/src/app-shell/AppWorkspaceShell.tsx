@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useRef } from 'react'
+import { memo, Suspense, useCallback, useRef, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
@@ -14,7 +14,7 @@ import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
-import { IdeBottomDock } from '../components/ide-bottom-dock/IdeBottomDock'
+import { WorkbenchToolWindowLayout } from '../components/ide-bottom-dock/WorkbenchToolWindowLayout'
 import { EditConfigurationsDialog } from '../components/ide-run-toolbar/EditConfigurationsDialog'
 import { ProjectRunConflictDialog } from '../components/ide-run-toolbar/ProjectRunConflictDialog'
 import type { VirtualizedScrollAnchor } from '../lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
@@ -182,7 +182,8 @@ export function AppWorkspaceShell(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
-  const { swapSidebarPositions } = layout
+  const { swapSidebarPositions, terminalWorkbenchVisible } = layout
+  const [activityHost, setActivityHost] = useState<HTMLDivElement | null>(null)
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -226,10 +227,11 @@ export function AppWorkspaceShell(props: {
           {hasCustomTitleBar ? <div className="window-controls-titlebar-spacer" /> : null}
         </div>
       ) : null}
-      <div
-        className="flex flex-row flex-1 min-h-0 overflow-hidden"
-        data-swapped-sidebars={swapSidebarPositions ? '' : undefined}
-        data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
+      <WorkbenchToolWindowLayout
+        visible={terminalWorkbenchVisible}
+        swappedSidebars={swapSidebarPositions}
+        railPageActive={layout.listHiddenByRailPage}
+        activityHostRef={setActivityHost}
       >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
@@ -317,7 +319,6 @@ export function AppWorkspaceShell(props: {
                       </Suspense>
                     </TerminalWorkbenchContainer>
                   ) : null}
-                  {layout.terminalWorkbenchVisible ? <IdeBottomDock /> : null}
                   <Suspense fallback={null}>
                     <RecoverableRenderErrorBoundary
                       boundaryId={`page.${layout.activeView}`}
@@ -359,10 +360,12 @@ export function AppWorkspaceShell(props: {
               'Retry the sidebar or switch tabs to reload this surface.'
             )}
           >
-            <RightSidebar />
+            <RightSidebar
+              workbenchActivityHost={terminalWorkbenchVisible ? activityHost : undefined}
+            />
           </RecoverableRenderErrorBoundary>
         ) : null}
-      </div>
+      </WorkbenchToolWindowLayout>
       <EditConfigurationsDialog />
       <ProjectRunConflictDialog />
     </RecoverableRenderErrorBoundary>

@@ -24,6 +24,7 @@ import type { ServiceWorkspace } from '@/components/right-sidebar/services/servi
 import type { DockerServicesSnapshot } from '../../../../../shared/docker-services/docker-services-contract'
 import { ContainerTreeRow, ExpandChevron, TreeRow } from './ServicesTreeRows'
 import type { DockerControl } from './docker-service-controls'
+import { composeTreeState, dockerTreeStateTextClass } from './docker-service-status'
 import {
   composeServiceContainers,
   composeServiceNames,
@@ -35,6 +36,7 @@ import {
 type ServicesTreePaneProps = {
   workspace: ServiceWorkspace
   snapshot: DockerServicesSnapshot | null
+  snapshotStale: boolean
   runConfigurations: RunConfiguration[]
   selection: ServicesTreeSelection
   expandedIds: Set<string>
@@ -51,6 +53,7 @@ type ServicesTreePaneProps = {
 export function ServicesTreePane({
   workspace,
   snapshot,
+  snapshotStale,
   runConfigurations,
   selection,
   expandedIds,
@@ -74,6 +77,14 @@ export function ServicesTreePane({
   const allContainers = snapshot?.allContainers ?? []
   const images = snapshot?.images ?? []
   const dockerMenu = { snapshot, busy, onSelect, onDockerControl }
+  const snapshotState = snapshot?.available
+    ? snapshotStale
+      ? 'stale'
+      : undefined
+    : snapshot
+      ? 'unavailable'
+      : undefined
+  const dockerLabel = t('ide.services.docker', 'Docker')
 
   return (
     <aside className="flex w-64 max-w-80 min-w-52 shrink-0 flex-col border-r border-border bg-card/30">
@@ -131,6 +142,8 @@ export function ServicesTreePane({
       <div className="scrollbar-sleek flex-1 overflow-y-auto px-1 py-1">
         <TreeRow
           selected={isSameSelection(selection, { kind: 'docker-root' })}
+          title={snapshotState ? dockerLabel : undefined}
+          status={snapshotState}
           onClick={() => onSelect({ kind: 'docker-root' })}
         >
           <ExpandChevron
@@ -138,16 +151,14 @@ export function ServicesTreePane({
             hasChildren
             onToggle={() => onToggleExpand('docker')}
           />
-          <span className="relative inline-flex shrink-0 items-center">
-            <Box className="size-3.5 text-muted-foreground" />
-            {snapshot && !snapshot.available && (
-              <span
-                className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-status-warning"
-                aria-hidden="true"
-              />
+          <Box
+            className={cn(
+              'size-3.5 shrink-0',
+              snapshotState ? dockerTreeStateTextClass(snapshotState) : 'text-muted-foreground'
             )}
-          </span>
-          <span className="min-w-0 flex-1 truncate">{t('ide.services.docker', 'Docker')}</span>
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 truncate">{dockerLabel}</span>
         </TreeRow>
 
         {dockerOpen && (
@@ -160,6 +171,7 @@ export function ServicesTreePane({
                 project: stack.project
               }
               const services = composeServiceNames(stack)
+              const stackState = snapshotState ?? composeTreeState(stack.containers)
               const stackLabel = t('ide.services.dockerComposeStack', 'Docker-compose: {{name}}', {
                 name: stack.name
               })
@@ -169,6 +181,7 @@ export function ServicesTreePane({
                     indent={1}
                     selected={isSameSelection(selection, stackTarget)}
                     title={stackLabel}
+                    status={stackState}
                     onClick={() => onSelect(stackTarget)}
                     docker={{ ...dockerMenu, target: stackTarget }}
                   >
@@ -177,16 +190,11 @@ export function ServicesTreePane({
                       hasChildren={services.length > 0 || stack.containers.length > 0}
                       onToggle={() => onToggleExpand(stackNodeId)}
                     />
-                    <span className="relative inline-flex shrink-0 items-center">
-                      <Layers className="size-3.5 text-muted-foreground" />
-                      {stack.runningCount > 0 && (
-                        <span
-                          className="bg-status-success absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{stackLabel}</span>
+                    <Layers
+                      className={cn('size-3.5 shrink-0', dockerTreeStateTextClass(stackState))}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{stack.name}</span>
                   </TreeRow>
 
                   {stackOpen &&
@@ -199,6 +207,7 @@ export function ServicesTreePane({
                       const nodeId = selectionToKey(target)
                       const open = expandedIds.has(nodeId)
                       const containers = composeServiceContainers(stack, service)
+                      const serviceState = snapshotState ?? composeTreeState(containers)
                       const running = containers.filter(
                         (container) => container.state === 'running'
                       ).length
@@ -208,6 +217,7 @@ export function ServicesTreePane({
                             indent={2}
                             selected={isSameSelection(selection, target)}
                             title={service}
+                            status={serviceState}
                             onClick={() => onSelect(target)}
                             docker={{ ...dockerMenu, target }}
                           >
@@ -216,10 +226,16 @@ export function ServicesTreePane({
                               hasChildren={containers.length > 0}
                               onToggle={() => onToggleExpand(nodeId)}
                             />
-                            <Boxes className="size-3.5 shrink-0 text-muted-foreground" />
+                            <Boxes
+                              className={cn(
+                                'size-3.5 shrink-0',
+                                dockerTreeStateTextClass(serviceState)
+                              )}
+                              aria-hidden="true"
+                            />
                             <span className="min-w-0 flex-1 truncate">{service}</span>
-                            {containers.length > 0 && (
-                              <span className="text-2xs text-muted-foreground">
+                            {!snapshotState && containers.length > 0 && (
+                              <span className="shrink-0 text-2xs text-muted-foreground">
                                 {running}/{containers.length}
                               </span>
                             )}
@@ -231,6 +247,7 @@ export function ServicesTreePane({
                                 indent={3}
                                 container={container}
                                 selection={selection}
+                                snapshotState={snapshotState}
                                 menu={dockerMenu}
                               />
                             ))}
@@ -246,6 +263,7 @@ export function ServicesTreePane({
                           indent={2}
                           container={container}
                           selection={selection}
+                          snapshotState={snapshotState}
                           menu={dockerMenu}
                         />
                       ))}
@@ -279,6 +297,7 @@ export function ServicesTreePane({
                   indent={2}
                   container={container}
                   selection={selection}
+                  snapshotState={snapshotState}
                   menu={dockerMenu}
                 />
               ))}

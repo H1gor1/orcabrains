@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type React from 'react'
 import { getExplorerDisplayDepth } from '../navigation/file-explorer-display-root'
 import { Button } from '@/components/ui/button'
@@ -85,7 +86,13 @@ export function FileExplorerFilesTreePane({
   const { inlineInput, inlineInputIndex, startNew, dismissInlineInput, handleInlineSubmit } =
     inlineInputState
   const { virtualizer, flashingPath } = rowScrolling
-  const { handleClick, handleDoubleClick, handleWheelCapture } = handlers
+  const { handleClick, handleDoubleClick, handleWheel } = handlers
+  useEffect(() => {
+    const viewport = scrollRef.current
+    // React's delegated wheel listener is passive, so it cannot cancel Chromium's default scroll.
+    viewport?.addEventListener('wheel', handleWheel, { passive: false })
+    return () => viewport?.removeEventListener('wheel', handleWheel)
+  }, [handleWheel, scrollRef])
   const {
     handleMoveDrop,
     handleDragExpandDir,
@@ -147,8 +154,8 @@ export function FileExplorerFilesTreePane({
       ref={fileDropOwnerRef}
       viewportRef={scrollRef}
       viewportTabIndex={-1}
-      viewportClassName="h-full min-h-0 py-2"
-      onWheelCapture={handleWheelCapture}
+      viewportClassName="h-full min-h-0"
+      horizontal
       onDragOverCapture={rootDragHandlers.onDragOverCapture}
       onDragOver={rootDragHandlers.onDragOver}
       onDragEnter={rootDragHandlers.onDragEnter}

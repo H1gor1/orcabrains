@@ -8,6 +8,7 @@ import {
 } from '@/components/ide-run-toolbar/run-configuration-toolchain'
 import { beginProjectRun } from '@/components/ide-run-toolbar/project-run-exclusivity'
 import { getProjectRunIdentity } from '@/components/ide-run-toolbar/project-run-identity'
+import { readIntelliJRunEnvironment } from '@/components/ide-run-toolbar/intellij-run-environment'
 import {
   prepareJavaLaunch,
   type JavaLaunchDraft
@@ -151,13 +152,18 @@ export async function launchDebugTarget(args: {
     configuration?: RunConfiguration
   ) =>
     invokeStart(async () => {
-      const runtime = await resolveNodeConfigurationToolchain(workspace, cwd, configuration, entry)
+      const [runtime, env] = await Promise.all([
+        resolveNodeConfigurationToolchain(workspace, cwd, configuration, entry),
+        configuration && readIntelliJRunEnvironment(workspace, configuration)
+      ])
       await window.api.nodeDebug!.start({
         worktreeId: workspace.worktreeId,
         worktreePath: workspace.path,
         entry,
         cwd,
         args: nodeArgs,
+        nodeOptions: configuration?.node?.nodeOptions,
+        env,
         breakpoints: allBreakpoints,
         ...(runtime ? { runtime } : {})
       })
@@ -186,11 +192,12 @@ export async function launchDebugTarget(args: {
 
   if (config) {
     if (targetRuntime === 'java') {
+      const maven = config.projectFile?.mavenDebug
       const hasJar = Boolean(config.java?.jar?.trim())
       const hasMainAndCp = Boolean(
         config.java?.mainClass.trim() && config.java.classpath.length > 0
       )
-      if (!config.java || (!hasJar && !hasMainAndCp)) {
+      if (!maven && !hasJar && !hasMainAndCp) {
         return {
           started: false,
           editConfigId: config.id,
@@ -201,16 +208,25 @@ export async function launchDebugTarget(args: {
           )
         }
       }
-      const javaTarget = config.java
       await invokeStart(async () => {
+        const env = await readIntelliJRunEnvironment(workspace, config)
         const javaHome = await resolveJavaConfigurationToolchain(
           workspace,
           config.directory,
-          config
+          config,
+          env
         )
         await window.api.javaDebug!.start({
-          ...javaTarget,
+          ...(config.java ?? {
+            mainClass: '',
+            classpath: [],
+            sourceRoots: [],
+            vmArgs: [],
+            args: []
+          }),
           javaHome,
+          env,
+          maven,
           cwd: config.directory || '.',
           worktreeId: workspace.worktreeId,
           worktreePath: workspace.path,

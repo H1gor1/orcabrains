@@ -2,7 +2,6 @@ import {
   COMPOSE_SERVICE_NAME_PATTERN,
   type DockerComposeStack,
   type DockerContainerInfo,
-  type DockerContainerState,
   type DockerLogsRequest,
   type DockerServicesFocusStackDetail,
   type DockerServicesSnapshot
@@ -60,44 +59,6 @@ export function selectionToKey(selection: ServicesTreeSelection): string {
 
 export function isSameSelection(a: ServicesTreeSelection, b: ServicesTreeSelection): boolean {
   return selectionToKey(a) === selectionToKey(b)
-}
-
-export function containerStateDotClass(state: DockerContainerState): string {
-  switch (state) {
-    case 'running':
-      return 'bg-status-success'
-    case 'paused':
-    case 'restarting':
-      return 'bg-status-warning'
-    case 'dead':
-      return 'bg-destructive'
-    case 'created':
-    case 'exited':
-    case 'unknown':
-      return 'bg-muted-foreground/45'
-  }
-}
-
-export function containerStateLabel(
-  state: DockerContainerState,
-  t: (key: string, defaultValue: string) => string
-): string {
-  switch (state) {
-    case 'running':
-      return t('ide.services.stateRunning', 'Running')
-    case 'exited':
-      return t('ide.services.stateExited', 'Exited')
-    case 'paused':
-      return t('ide.services.statePaused', 'Paused')
-    case 'restarting':
-      return t('ide.services.stateRestarting', 'Restarting')
-    case 'created':
-      return t('ide.services.stateCreated', 'Created')
-    case 'dead':
-      return t('ide.services.stateDead', 'Dead')
-    case 'unknown':
-      return t('ide.services.stateUnknown', 'Unknown')
-  }
 }
 
 export function buildAllExpandedNodeIds(

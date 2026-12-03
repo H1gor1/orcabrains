@@ -80,7 +80,6 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
   const refresh = useCallback(async (): Promise<DockerServicesSnapshot | null> => {
     const seq = ++inspectSeqRef.current
     setRefreshing(true)
-    setInspectError(null)
     setRunConfigurations(readRunConfigurations(workspace.key))
     try {
       const next = await api.inspect({
@@ -90,6 +89,7 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
       if (!mountedRef.current || seq !== inspectSeqRef.current) {
         return null
       }
+      setInspectError(null)
       setSnapshot(next)
       setSelectionState((prev) => resolveDefaultSelection(next, prev))
       setRefreshing(false)

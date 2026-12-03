@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
-/** How far past the seam a press starts the resize; the visible handle overlays the first 4 px. */
+/** How far past the seam a press starts the resize. */
 const RIGHT_SIDEBAR_SEAM_BAND_PX = 8
 
 /** Starts at the seam, not past the handle: a sticky header or a fractional zoom can sit over it. */
@@ -47,7 +47,8 @@ export function useRightSidebarSeamBand({
       // React portals (dialogs, menus) bubble here without being inside the panel.
       !event.currentTarget.contains(target) ||
       // The handle starts its own resize.
-      handleRef.current?.contains(target)
+      handleRef.current?.contains(target) ||
+      (target instanceof Element && target.closest('[data-slot="scroll-area-scrollbar"]'))
     ) {
       return false
     }

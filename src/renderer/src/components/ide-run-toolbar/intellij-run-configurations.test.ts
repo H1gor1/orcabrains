@@ -11,6 +11,7 @@ describe('IntelliJ run configuration import', () => {
         <configuration name="Web &amp; API" type="NodeJSConfigurationType"
           path-to-js-file="$PROJECT_DIR$/packages/web/dev server.js"
           working-dir="$PROJECT_DIR$/packages/web"
+          node-parameters="--conditions=dev"
           application-parameters="--label &quot;a; b&quot; &quot;$(touch marker)&quot;">
           <envs><env name="TOKEN" value="fixture-secret" /></envs>
           <option name="envFilePaths"><option value="$PROJECT_DIR$/.env" /></option>
@@ -35,10 +36,11 @@ describe('IntelliJ run configuration import', () => {
     expect(configuration).toMatchObject({
       name: 'Web & API',
       directory: 'packages/web',
-      command: "node '/workspace/packages/web/dev server.js' --label 'a; b' '$(touch marker)'",
-      node: { entry: 'packages/web/dev server.js' },
+      command:
+        "node '--conditions=dev' '/workspace/packages/web/dev server.js' --label 'a; b' '$(touch marker)'",
+      node: { entry: 'packages/web/dev server.js', nodeOptions: ['--conditions=dev'] },
       projectFile: { env: { TOKEN: 'fixture-secret' }, envFiles: ['.env'] }
     })
-    expect(isDebuggableRunConfiguration(configuration!)).toBe(false)
+    expect(isDebuggableRunConfiguration(configuration!)).toBe(true)
   })
 })

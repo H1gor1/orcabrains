@@ -17,9 +17,9 @@ import type {
   DockerServicesSnapshot
 } from '../../../../../shared/docker-services/docker-services-contract'
 import { ContainersTable } from './ContainersTable'
+import { dockerStateLabel } from './docker-service-status'
 import {
   composeServiceContainers,
-  containerStateLabel,
   findSelectedComposeStack,
   findSelectedContainer,
   type ServicesTreeSelection
@@ -105,7 +105,7 @@ export function ServicesDashboardView({
       [t('ide.services.containerId', 'Container ID'), container.id],
       [t('ide.services.name', 'Name'), container.name],
       [t('ide.services.image', 'Image'), container.image],
-      [t('ide.services.state', 'State'), containerStateLabel(container.state, t)],
+      [t('ide.services.state', 'State'), dockerStateLabel(container.state, t)],
       [t('ide.services.status', 'Status'), container.status || '—'],
       [t('ide.services.ports', 'Ports'), container.ports || '—'],
       [t('ide.services.composeProject', 'Compose Project'), container.composeProject || '—'],

@@ -2,6 +2,7 @@ import { spawnProcess } from '@orca/process-host'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { delimiter, dirname, relative } from 'node:path'
 import { withoutNodeOptions } from './node-debug-runtime'
+import { mergeCommandEnvironment } from '../../shared/shell/launch/command-environment'
 import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
 import type {
   NodeDebugCommand,
@@ -20,6 +21,8 @@ type DebugLaunch = {
   entry: string
   cwd: string
   args: string[]
+  nodeOptions?: string[]
+  env?: Record<string, string>
   breakpoints: { path: string; line: number }[]
 }
 
@@ -52,7 +55,11 @@ export class NodeDebugSession {
   }
 
   constructor(private readonly launch: DebugLaunch) {
-    const env = withoutNodeOptions(process.env)
+    const env = mergeCommandEnvironment(
+      withoutNodeOptions(process.env),
+      launch.env,
+      process.platform
+    )!
     const pathKey =
       process.platform === 'win32'
         ? (Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'Path')
@@ -60,7 +67,13 @@ export class NodeDebugSession {
     env[pathKey] = [dirname(launch.node), env[pathKey]].filter(Boolean).join(delimiter)
     this.child = spawnProcess({
       program: launch.node,
-      args: ['--inspect-brk=127.0.0.1:0', '--', launch.entry, ...launch.args],
+      args: [
+        ...(launch.nodeOptions ?? []),
+        '--inspect-brk=127.0.0.1:0',
+        '--',
+        launch.entry,
+        ...launch.args
+      ],
       cwd: launch.cwd,
       env,
       stdio: ['ignore', 'pipe', 'pipe']

@@ -24,9 +24,9 @@ import {
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
 import type { DockerServicesSnapshot } from '../../../../../shared/docker-services/docker-services-contract'
 import { dockerControls, type DockerControl } from './docker-service-controls'
+import { dockerStateLabel } from './docker-service-status'
 import {
   composeServiceContainers,
-  containerStateLabel,
   findSelectedComposeStack,
   findSelectedContainer,
   selectionToKey,
@@ -119,7 +119,7 @@ export function ServicesContextHeader({
             <span className="truncate font-medium">{selectedContainer.name}</span>
             <span className="text-border">|</span>
             <span className="truncate text-muted-foreground">
-              {containerStateLabel(selectedContainer.state, t)}
+              {dockerStateLabel(selectedContainer.state, t)}
               {selectedContainer.status ? ` — ${selectedContainer.status}` : ''}
             </span>
             {isBusy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}

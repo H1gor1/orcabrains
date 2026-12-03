@@ -143,7 +143,7 @@ export function FileExplorerRow({
           data-file-explorer-row=""
           data-selected={isSelected ? 'true' : undefined}
           className={cn(
-            'flex w-full items-center gap-1 rounded-sm px-2 py-1 text-left text-xs transition-colors',
+            'flex w-full items-center gap-1 rounded-sm py-1 pr-3 text-left text-xs transition-colors',
             !isSelected && 'hover:bg-accent hover:text-foreground',
             isSelected && 'text-accent-foreground',
             isFlashing && 'bg-amber-400/20 ring-1 ring-inset ring-amber-400/70'
@@ -227,9 +227,8 @@ export function FileExplorerRow({
           )}
           <span
             className={cn(
-              'truncate',
+              'whitespace-nowrap',
               isSelected && !nodeStatus && !isIgnored && 'text-accent-foreground',
-              // Reserve space for italic overhang so truncation does not clip the final letter.
               isIgnored && 'italic pr-0.5'
             )}
             style={

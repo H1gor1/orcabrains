@@ -117,7 +117,7 @@ export function getDefaultRightSidebarActivityItems({
     {
       id: 'services',
       icon: PanelsTopLeft,
-      title: t('ide.services.title', 'Services'),
+      title: t('ide.services.modules', 'Modules'),
       shortcut: ''
     },
     {

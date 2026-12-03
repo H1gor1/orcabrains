@@ -1,4 +1,8 @@
-import type { JavaDebugTarget } from '../../../../../shared/ide-debug/java-debug-contract'
+import type {
+  JavaDebugTarget,
+  MavenJavaDebugTarget
+} from '../../../../../shared/ide-debug/java-debug-contract'
+import type { NodeDebugTarget } from '../../../../../shared/ide-debug/node-debug-contract'
 
 export type RunConfigurationKind = 'java' | 'spring-boot' | 'docker-compose' | 'node' | 'shell'
 
@@ -15,7 +19,7 @@ export type RunConfiguration = {
   directory: string
   kind?: RunConfigurationKind
   runtimeVersion?: string
-  node?: { entry: string; args: string[] }
+  node?: Omit<NodeDebugTarget, 'cwd'>
   java?: Omit<JavaDebugTarget, 'cwd'>
   dockerCompose?: DockerComposeTarget
   projectFile?: {
@@ -27,6 +31,7 @@ export type RunConfiguration = {
     moduleName?: string
     moduleDirectory?: string
     homeRelativeRuntime?: boolean
+    mavenDebug?: MavenJavaDebugTarget
   }
 }
 
@@ -63,7 +68,10 @@ function isNodeTarget(value: unknown): boolean {
     'entry' in value &&
     typeof value.entry === 'string' &&
     'args' in value &&
-    isStringArray(value.args)
+    isStringArray(value.args) &&
+    (!('nodeOptions' in value) ||
+      value.nodeOptions === undefined ||
+      isStringArray(value.nodeOptions))
   )
 }
 
@@ -146,9 +154,7 @@ export function isDebuggableRunConfiguration(
   if (
     configuration.projectFile &&
     (configuration.projectFile.unavailable ||
-      configuration.projectFile.env ||
-      configuration.projectFile.envFiles?.length ||
-      (!configuration.java && !configuration.node))
+      (!configuration.java && !configuration.node && !configuration.projectFile.mavenDebug))
   ) {
     return false
   }

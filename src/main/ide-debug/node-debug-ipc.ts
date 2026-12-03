@@ -8,6 +8,7 @@ import { NodeDebugSession } from './node-debug-session'
 import {
   authorizeDebugBreakpoints,
   authorizeDebugPath,
+  debugArgumentsSchema,
   debugPathSchema,
   registerWorkspaceDebugHandlers,
   workspaceDebugStartFields
@@ -17,6 +18,7 @@ const startSchema = z.lazy(() =>
   z.object({
     ...workspaceDebugStartFields(),
     entry: debugPathSchema,
+    nodeOptions: debugArgumentsSchema.optional(),
     runtime: z
       .union([
         z.object({
@@ -50,6 +52,16 @@ export function registerNodeDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
     ) {
       throw new Error('Select a Node script and an existing working directory.')
     }
-    return () => new NodeDebugSession({ node, root, entry, cwd, args: args.args, breakpoints })
+    return () =>
+      new NodeDebugSession({
+        node,
+        root,
+        entry,
+        cwd,
+        args: args.args,
+        nodeOptions: args.nodeOptions,
+        env: args.env,
+        breakpoints
+      })
   })
 }

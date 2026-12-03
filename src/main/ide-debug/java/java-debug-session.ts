@@ -1,47 +1,25 @@
-import { spawnProcess } from '@orca/process-host'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { StringDecoder } from 'node:string_decoder'
 import type {
   NodeDebugCommand,
   NodeDebugSnapshot
 } from '../../../shared/ide-debug/node-debug-contract'
+import { encodeJavaDebugLaunch, spawnJavaDebugger, type JavaDebugLaunch } from './java-debug-launch'
 import source from './OrcaJavaDebugger.java?raw'
-
-type JavaDebugLaunch = {
-  java: string
-  debuggerJava: string
-  root: string
-  cwd: string
-  mainClass: string
-  jar?: string
-  classpath: string[]
-  sourceRoots: string[]
-  vmArgs: string[]
-  args: string[]
-  breakpoints: { path: string; line: number }[]
-}
+import { MavenDebugProcess, type MavenDebugLaunch } from './maven-debug-process'
 
 const outputLimit = 48_000
 const startupTimeout = 25_000
+const mavenStartupTimeout = 120_000
 const commandTimeout = 8_000
 
-function encodeLaunch(launch: JavaDebugLaunch): string {
-  const fields = [launch.root, launch.cwd, launch.java, launch.mainClass, launch.jar ?? '']
-  for (const list of [launch.classpath, launch.sourceRoots, launch.vmArgs, launch.args]) {
-    fields.push(String(list.length), ...list)
-  }
-  fields.push(String(launch.breakpoints.length))
-  for (const { path, line } of launch.breakpoints) {
-    fields.push(path, String(line))
-  }
-  return `${fields.map((field) => Buffer.from(field).toString('base64')).join('\n')}\n`
-}
-
 export class JavaDebugSession {
-  private child?: ReturnType<typeof spawnProcess>
+  private child?: ReturnType<typeof spawnJavaDebugger>
+  private maven?: MavenDebugProcess
+  private connected = false
   private readonly decoders = { stdout: new StringDecoder(), stderr: new StringDecoder() }
   private readonly startupTimer: NodeJS.Timeout
   private killTimer?: NodeJS.Timeout
@@ -61,7 +39,7 @@ export class JavaDebugSession {
   constructor(launch: JavaDebugLaunch) {
     this.startupTimer = setTimeout(
       () => this.fail(new Error('The Java debugger did not start.')),
-      startupTimeout
+      launch.maven ? mavenStartupTimeout : startupTimeout
     ).unref()
     void this.start(launch)
   }
@@ -91,24 +69,12 @@ export class JavaDebugSession {
   }
 
   private spawn(launch: JavaDebugLaunch, dir: string, file: string): void {
-    const {
-      JDK_JAVA_OPTIONS: _jdkOptions,
-      JAVA_TOOL_OPTIONS: _toolOptions,
-      _JAVA_OPTIONS,
-      ...env
-    } = process.env
-    const child = spawnProcess({
-      program: launch.debuggerJava,
-      args: ['--add-modules', 'jdk.jdi', '-cp', dir, file, basename(dir)],
-      env,
-      cwd: tmpdir(),
-      stdio: ['pipe', 'pipe', 'pipe']
-    })
+    const child = spawnJavaDebugger(launch.debuggerJava, dir, file)
     this.child = child
     if (child.stdout) {
       child.stdout.on('error', (error) => this.fail(error))
       createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', (line) =>
-        this.readMessage(line)
+        this.readMessage(line, launch)
       )
     }
     child.stderr?.on('error', (error) => this.fail(error))
@@ -120,13 +86,30 @@ export class JavaDebugSession {
     child.once('error', (error) => this.fail(error))
     child.once('close', (code) => {
       clearTimeout(this.killTimer)
-      void this.removeTempDir(dir).then(() => this.finish(code))
+      this.child = undefined
+      void this.removeTempDir(dir)
+      if (!this.maven) {
+        this.finish(code)
+      } else if (this.canRun) {
+        this.killTimer = setTimeout(
+          () => this.fail(new Error('The JVM disconnected while Maven was still running.')),
+          8000
+        ).unref()
+      }
     })
-    child.stdin?.write(encodeLaunch(launch))
+    child.stdin?.write(encodeJavaDebugLaunch(launch))
   }
 
   get active(): boolean {
-    return this.snapshot.status !== 'exited' && this.snapshot.status !== 'failed'
+    return Boolean(this.maven) || this.snapshot.status === 'stopping' || this.canRun
+  }
+
+  private get canRun(): boolean {
+    return (
+      this.snapshot.status === 'starting' ||
+      this.snapshot.status === 'running' ||
+      this.snapshot.status === 'paused'
+    )
   }
 
   async command(command: NodeDebugCommand): Promise<void> {
@@ -160,13 +143,13 @@ export class JavaDebugSession {
   }
 
   dispose(): void {
-    if (this.active && this.snapshot.status !== 'stopping') {
+    if (this.canRun) {
       this.snapshot.status = 'stopping'
       this.terminate()
     }
   }
 
-  private readMessage(line: string): void {
+  private readMessage(line: string, launch: JavaDebugLaunch): void {
     const [event, ...fields] = line.split('\t')
     if ((event === 'stdout' || event === 'stderr') && fields[0] !== undefined) {
       this.appendOutput(this.decoders[event].write(Buffer.from(fields[0], 'base64')))
@@ -181,12 +164,18 @@ export class JavaDebugSession {
       clearTimeout(this.startupTimer)
       return
     }
-    if (!this.active || this.snapshot.status === 'stopping') {
+    if (!this.canRun) {
       return
     }
     const decode = (index: number): string => Buffer.from(fields[index] ?? '', 'base64').toString()
     switch (event) {
+      case 'listen':
+        if (launch.maven && !this.maven && this.snapshot.status === 'starting') {
+          this.spawnMaven(launch.maven, launch.cwd, fields[0] ?? '')
+        }
+        break
       case 'running':
+        this.connected = true
         clearTimeout(this.startupTimer)
         this.clearPause()
         this.snapshot.status = 'running'
@@ -227,6 +216,41 @@ export class JavaDebugSession {
     }
   }
 
+  private spawnMaven(launch: MavenDebugLaunch, cwd: string, port: string): void {
+    try {
+      this.maven = new MavenDebugProcess(
+        launch,
+        cwd,
+        port,
+        (text) => this.appendOutput(text),
+        (error) => this.fail(error),
+        (code) => this.finishMaven(code)
+      )
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+
+  private finishMaven(code: number | null): void {
+    this.maven = undefined
+    this.snapshot.exitCode = code
+    clearTimeout(this.killTimer)
+    this.killTimer = undefined
+    if (this.snapshot.status !== 'failed' && this.snapshot.status !== 'stopping') {
+      if (this.connected) {
+        this.snapshot.status = 'exited'
+      } else {
+        this.fail(
+          new Error('Maven exited before the Java program could connect. Check the launch output.')
+        )
+      }
+    }
+    this.terminate()
+    if (!this.child) {
+      this.finish(code)
+    }
+  }
+
   private appendOutput(text: string): void {
     this.snapshot.output = (this.snapshot.output + text).slice(-outputLimit)
   }
@@ -239,7 +263,7 @@ export class JavaDebugSession {
   }
 
   private fail(error: Error): void {
-    if (this.active && this.snapshot.status !== 'stopping') {
+    if (this.canRun) {
       this.snapshot.status = 'failed'
       this.snapshot.error = error.message
       this.terminate()
@@ -250,6 +274,7 @@ export class JavaDebugSession {
     clearTimeout(this.startupTimer)
     this.clearPause()
     this.pending?.settle(new Error(this.snapshot.error ?? 'The Java debugger is stopping.'))
+    this.maven?.stop()
     // EOF lets the sidecar stop its debuggee before we force the launcher to exit.
     const child = this.child
     if (child) {

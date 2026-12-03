@@ -205,6 +205,7 @@ export function convertIntelliJRunConfiguration(
         ...(moduleName ? { moduleName } : {}),
         ...(module ? { moduleDirectory: module.directory } : {}),
         ...(launch.homeRelativeRuntime ? { homeRelativeRuntime: true } : {}),
+        ...(launch.mavenDebug ? { mavenDebug: launch.mavenDebug } : {}),
         ...(hasCustomEnvironment ? { env, envFiles } : {})
       }
     }

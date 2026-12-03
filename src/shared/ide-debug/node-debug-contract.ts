@@ -4,6 +4,7 @@ export type NodeDebugTarget = {
   entry: string
   cwd: string
   args: string[]
+  nodeOptions?: string[]
 }
 
 export type NodeDebugBreakpoint = { file: string; line: number }
@@ -13,6 +14,7 @@ export type NodeDebugStart = NodeDebugTarget & {
   worktreePath: string
   breakpoints: NodeDebugBreakpoint[]
   runtime?: NodeRunToolchain
+  env?: Record<string, string>
 }
 
 export type NodeDebugCommand = 'pause' | 'resume' | 'stepOver' | 'stepInto' | 'stepOut' | 'stop'

@@ -15,7 +15,7 @@ class OrcaJavaDebugger {
 
     private record Launch(Path root, Path cwd, String java, String mainClass, String jar, List<String> classpath,
                           List<Path> sourceRoots, List<String> vmArgs, List<String> args,
-                          List<Breakpoint> breakpoints) {
+                          boolean maven, Map<String, String> environment, List<Breakpoint> breakpoints) {
         static Launch read(BufferedReader input) throws IOException {
             Path root = Path.of(field(input));
             Path cwd = Path.of(field(input));
@@ -26,12 +26,19 @@ class OrcaJavaDebugger {
             List<Path> sourceRoots = fields(input).stream().map(Path::of).toList();
             List<String> vmArgs = fields(input);
             List<String> args = fields(input);
+            boolean maven = field(input).equals("maven");
+            int environmentSize = Integer.parseInt(field(input));
+            Map<String, String> environment = new HashMap<>();
+            for (int index = 0; index < environmentSize; index++) {
+                environment.put(field(input), field(input));
+            }
             List<Breakpoint> breakpoints = new ArrayList<>();
             int count = Integer.parseInt(field(input));
             for (int index = 0; index < count; index++) {
                 breakpoints.add(new Breakpoint(Path.of(field(input)), Integer.parseInt(field(input))));
             }
-            return new Launch(root, cwd, java, mainClass, jar, classpath, sourceRoots, vmArgs, args, breakpoints);
+            return new Launch(root, cwd, java, mainClass, jar, classpath, sourceRoots, vmArgs, args,
+                maven, environment, breakpoints);
         }
 
         private static List<String> fields(BufferedReader input) throws IOException {
@@ -65,7 +72,9 @@ class OrcaJavaDebugger {
                 command.add(jar);
             }
             command.addAll(args);
-            return new ProcessBuilder(command).directory(cwd.toFile());
+            ProcessBuilder builder = new ProcessBuilder(command).directory(cwd.toFile());
+            builder.environment().putAll(environment);
+            return builder;
         }
     }
 
@@ -123,46 +132,51 @@ class OrcaJavaDebugger {
         Map<String, Connector.Argument> options = listener.defaultArguments();
         options.get("localAddress").setValue("127.0.0.1");
         options.get("port").setValue("0");
-        options.get("timeout").setValue("8000");
+        options.get("timeout").setValue(launch.maven() ? "120000" : "8000");
 
         String address = listener.startListening(options);
-        boolean listening = true;
+        String port = address.substring(address.lastIndexOf(':') + 1);
+        if (launch.maven()) {
+            send("listen", port);
+            connect(listener, options);
+            watchEvents();
+            return;
+        }
+        Process child = startTarget(launch.process("127.0.0.1:" + port));
+        if (child == null) {
+            listener.stopListening(options);
+            return;
+        }
+        Thread stdout = forward(child.getInputStream(), "stdout");
+        Thread stderr = forward(child.getErrorStream(), "stderr");
         try {
-            Process child = startTarget(launch.process("127.0.0.1:" + address.substring(address.lastIndexOf(':') + 1)));
-            if (child == null) {
-                return;
+            child.getOutputStream().close();
+            connect(listener, options);
+            watchEvents();
+            if (!child.waitFor(3, TimeUnit.SECONDS)) {
+                throw new IOException("The Java debugger disconnected while the program was still running.");
             }
-            Thread stdout = forward(child.getInputStream(), "stdout");
-            Thread stderr = forward(child.getErrorStream(), "stderr");
-            try {
-                child.getOutputStream().close();
-                try {
-                    vm = listener.accept(options);
-                } catch (IOException error) {
-                    throw new IOException("The Java program could not connect to the debugger. Check the launch output.", error);
-                }
-                listening = false;
-                listener.stopListening(options);
-                watchEvents();
-                if (!child.waitFor(3, TimeUnit.SECONDS)) {
-                    throw new IOException("The Java debugger disconnected while the program was still running.");
-                }
-            } catch (Exception error) {
-                if (!isStopped()) {
-                    send("failed", encode(errorMessage(error)));
-                }
-                stop();
-            } finally {
-                if (child.waitFor(1, TimeUnit.SECONDS)) {
-                    stdout.join(500);
-                    stderr.join(500);
-                    send("exit", Integer.toString(child.exitValue()));
-                }
+        } catch (Exception error) {
+            if (!isStopped()) {
+                send("failed", encode(errorMessage(error)));
             }
+            stop();
         } finally {
-            if (listening) {
-                listener.stopListening(options);
+            if (child.waitFor(1, TimeUnit.SECONDS)) {
+                stdout.join(500);
+                stderr.join(500);
+                send("exit", Integer.toString(child.exitValue()));
             }
+        }
+    }
+
+    private void connect(ListeningConnector listener, Map<String, Connector.Argument> options) throws Exception {
+        try {
+            vm = listener.accept(options);
+        } catch (IOException error) {
+            throw new IOException("The Java program could not connect to the debugger. Check the launch output.", error);
+        } finally {
+            listener.stopListening(options);
         }
     }
 

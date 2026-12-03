@@ -18,6 +18,7 @@ export type IntelliJLaunch = {
   kind?: RunConfiguration['kind']
   java?: RunConfiguration['java']
   node?: RunConfiguration['node']
+  mavenDebug?: NonNullable<RunConfiguration['projectFile']>['mavenDebug']
 }
 
 export function xmlChildren(element: Element, tag: string): Element[] {

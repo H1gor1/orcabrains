@@ -86,12 +86,14 @@ export function TopActivityOverflowMenu({
   activityBarPosition,
   onChangeActivityBarPosition,
   isBotPage,
-  stripItemIds
+  stripItemIds,
+  showPositionOptions
 }: {
   arrangementItems: ActivityBarItem[]
   activityBarPosition: ActivityBarPosition
   onChangeActivityBarPosition: (position: ActivityBarPosition) => void
   isBotPage?: boolean
+  showPositionOptions?: boolean
   stripItemIds?: ReadonlySet<string>
   items: ActivityBarItem[]
   activeTab: ActiveRightSidebarTab
@@ -173,6 +175,7 @@ export function TopActivityOverflowMenu({
             onChangeActivityBarPosition={onChangeActivityBarPosition}
             isBotPage={isBotPage}
             stripItemIds={stripItemIds}
+            showPositionOptions={showPositionOptions}
             triggerRef={triggerRef}
             focusBeforeOpenRef={focusBeforeOpenRef}
           />
@@ -200,12 +203,14 @@ export function ActivityBarButton({
   layout,
   statusIndicator,
   compact = false,
+  tooltipSide = 'left',
   buttonProps
 }: {
   item: ActivityBarItem
   active: boolean
   onClick: (fromKeyboard: boolean) => void
   layout: 'top' | 'side'
+  tooltipSide?: 'left' | 'right'
   statusIndicator?: CheckStatus | null
   /** A labeled tab that isn't open shows its icon alone, for a bar too narrow for every title. */
   compact?: boolean
@@ -313,7 +318,7 @@ export function ActivityBarButton({
   return (
     <Tooltip open={tooltipOpen} onOpenChange={setTooltipOpen}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side={isTop ? 'bottom' : 'left'} sideOffset={6}>
+      <TooltipContent side={isTop ? 'bottom' : tooltipSide} sideOffset={6}>
         {activityItemTooltip(item)}
       </TooltipContent>
     </Tooltip>

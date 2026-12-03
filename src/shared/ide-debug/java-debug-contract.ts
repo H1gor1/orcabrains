@@ -15,10 +15,18 @@ export type JavaDebugTarget = {
   cwd: string
 }
 
+export type MavenJavaDebugTarget = {
+  wrapper?: string
+  args: string[]
+  vmArgumentsProperty: 'spring-boot.run.jvmArguments' | 'exec.args'
+}
+
 export type JavaDebugStart = JavaDebugTarget & {
   worktreeId: string
   worktreePath: string
   breakpoints: NodeDebugBreakpoint[]
+  env?: Record<string, string>
+  maven?: MavenJavaDebugTarget
 }
 
 export type JavaToolchainRequest = {

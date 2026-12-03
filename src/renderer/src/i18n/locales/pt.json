@@ -32258,6 +32258,17 @@
       "scaleService": "Redimensionar serviço Compose",
       "sourceOutsideWorkspace": "O arquivo Compose está fora dos espaços de trabalho cadastrados.",
       "start": "Iniciar",
+      "stateCreated": "Criado",
+      "stateDead": "Falhou",
+      "stateExited": "Parado",
+      "stateNotCreated": "Ainda não criado",
+      "statePartial": "Parcial",
+      "statePaused": "Pausado",
+      "stateRestarting": "Reiniciando",
+      "stateRunning": "Em execução",
+      "stateStale": "Desatualizado",
+      "stateUnknown": "Desconhecido",
+      "unavailable": "Indisponível",
       "stopAction": "Parar",
       "viewLogs": "Ver logs"
     }

@@ -8,10 +8,11 @@ import type {
 import { ServicesDockerContextMenu } from './ServicesDockerContextMenu'
 import type { DockerControl } from './docker-service-controls'
 import {
-  containerStateDotClass,
-  isSameSelection,
-  type ServicesTreeSelection
-} from './docker-services-tree'
+  dockerStateLabel,
+  dockerTreeStateTextClass,
+  type DockerTreeState
+} from './docker-service-status'
+import { isSameSelection, type ServicesTreeSelection } from './docker-services-tree'
 
 export type DockerTreeMenu = {
   snapshot: DockerServicesSnapshot | null
@@ -26,6 +27,7 @@ export function TreeRow({
   onClick,
   children,
   title,
+  status,
   docker
 }: {
   selected: boolean
@@ -33,12 +35,15 @@ export function TreeRow({
   onClick: () => void
   children: React.ReactNode
   title?: string
+  status?: DockerTreeState
   docker?: DockerTreeMenu & { target: ServicesTreeSelection }
 }): React.JSX.Element {
+  const t = useTranslate()
+  const statusLabel = status && dockerStateLabel(status, t)
   const row = (
     <button
       type="button"
-      title={title}
+      title={title && statusLabel ? `${title} · ${statusLabel}` : title}
       data-current={selected ? 'true' : undefined}
       onClick={onClick}
       style={{ paddingLeft: `${8 + indent * 14}px` }}
@@ -49,6 +54,11 @@ export function TreeRow({
       )}
     >
       {children}
+      {status && (
+        <span className={cn('max-w-[50%] truncate text-2xs', dockerTreeStateTextClass(status))}>
+          {statusLabel}
+        </span>
+      )}
     </button>
   )
   return docker ? (
@@ -70,27 +80,31 @@ export function ContainerTreeRow({
   container,
   indent,
   selection,
+  snapshotState,
   menu
 }: {
   container: DockerContainerInfo
   indent: number
   selection: ServicesTreeSelection
+  snapshotState: 'stale' | 'unavailable' | undefined
   menu: DockerTreeMenu
 }): React.JSX.Element {
   const target: ServicesTreeSelection = { kind: 'container', containerId: container.id }
+  const status = snapshotState ?? container.state
   return (
     <TreeRow
       indent={indent}
       selected={isSameSelection(selection, target)}
       title={container.name}
+      status={status}
       onClick={() => menu.onSelect(target)}
       docker={{ ...menu, target }}
     >
-      <span
-        className={cn('size-1.5 shrink-0 rounded-full', containerStateDotClass(container.state))}
+      <span className="inline-block size-3.5 shrink-0" aria-hidden="true" />
+      <Container
+        className={cn('size-3.5 shrink-0', dockerTreeStateTextClass(status))}
         aria-hidden="true"
       />
-      <Container className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{container.name}</span>
     </TreeRow>
   )

@@ -140,7 +140,7 @@ function LocalDockerServicesWorkspace({
     }
   }
 
-  if (controller.inspectError && !controller.snapshot) {
+  if (controller.inspectError && !controller.snapshot && !controller.refreshing) {
     return (
       <div className="flex h-full items-center justify-center gap-3 p-4 text-xs text-destructive">
         <span>{controller.inspectError}</span>
@@ -156,6 +156,7 @@ function LocalDockerServicesWorkspace({
       <ServicesTreePane
         workspace={workspace}
         snapshot={controller.snapshot}
+        snapshotStale={controller.inspectError !== null}
         runConfigurations={controller.runConfigurations}
         selection={controller.selection}
         expandedIds={controller.expandedIds}

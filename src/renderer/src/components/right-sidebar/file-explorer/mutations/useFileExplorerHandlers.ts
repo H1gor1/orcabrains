@@ -1,5 +1,4 @@
 import { useCallback } from 'react'
-import type React from 'react'
 import type { RefObject } from 'react'
 import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
 import { toast } from 'sonner'
@@ -13,6 +12,7 @@ import {
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { fileExplorerNodeTabRelativePath } from '../tree/file-explorer-directory-listing'
 import { useAppStore } from '@/store'
+import { getWheelScrollDeltaY } from '@/lib/wheel-scroll-delta'
 import { findLocalMacOpenEditFileAlias } from '@/store/slices/editor/file-ids/editor-file-ids'
 
 type UseFileExplorerHandlersParams = {
@@ -50,7 +50,7 @@ type UseFileExplorerHandlersParams = {
 type UseFileExplorerHandlersReturn = {
   handleClick: (node: TreeNode) => void
   handleDoubleClick: (node: TreeNode) => void
-  handleWheelCapture: (e: React.WheelEvent<HTMLDivElement>) => void
+  handleWheel: (event: WheelEvent) => void
 }
 
 type OpenFileParams = Parameters<UseFileExplorerHandlersParams['openFile']>[0]
@@ -207,24 +207,37 @@ export function useFileExplorerHandlers({
     [activeWorktreeId, makePreviewFilePermanent]
   )
 
-  const handleWheelCapture = useCallback(
-    (e: React.WheelEvent<HTMLDivElement>) => {
+  const handleWheel = useCallback(
+    (event: WheelEvent) => {
       const container = scrollRef.current
-      if (!container || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) {
+      if (!container || !event.cancelable || event.defaultPrevented || event.ctrlKey) {
         return
       }
-      const target = e.target
-      if (!(target instanceof Element) || !target.closest(FILE_EXPLORER_DRAGGABLE_SELECTOR)) {
+      const { deltaX, deltaY, shiftKey, target } = event
+      if (Math.abs(deltaY) <= Math.abs(deltaX)) {
         return
       }
-      if (container.scrollHeight <= container.clientHeight) {
+      if (
+        !shiftKey &&
+        (!(target instanceof Element) || !target.closest(FILE_EXPLORER_DRAGGABLE_SELECTOR))
+      ) {
         return
       }
-      e.preventDefault()
-      container.scrollTop += e.deltaY
+      const pageSize = shiftKey ? container.clientWidth : container.clientHeight
+      const scrollSize = shiftKey ? container.scrollWidth : container.scrollHeight
+      if (scrollSize <= pageSize) {
+        return
+      }
+      event.preventDefault()
+      const pixels = getWheelScrollDeltaY(event, pageSize)
+      if (shiftKey) {
+        container.scrollLeft += pixels
+      } else {
+        container.scrollTop += pixels
+      }
     },
     [scrollRef]
   )
 
-  return { handleClick, handleDoubleClick, handleWheelCapture }
+  return { handleClick, handleDoubleClick, handleWheel }
 }

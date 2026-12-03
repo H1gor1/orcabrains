@@ -32,6 +32,7 @@ export type TopActivityOverflowMenuContentProps = {
   onChangeActivityBarPosition: (position: ActivityBarPosition) => void
   isBotPage?: boolean
   stripItemIds?: ReadonlySet<string>
+  showPositionOptions?: boolean
   triggerRef: React.RefObject<HTMLButtonElement | null>
   focusBeforeOpenRef: React.RefObject<Element | null>
 }
@@ -46,6 +47,7 @@ export function TopActivityOverflowMenuContent({
   onChangeActivityBarPosition,
   isBotPage,
   stripItemIds,
+  showPositionOptions,
   triggerRef,
   focusBeforeOpenRef
 }: TopActivityOverflowMenuContentProps): React.JSX.Element {
@@ -114,6 +116,7 @@ export function TopActivityOverflowMenuContent({
               items={arrangementItems}
               isBotPage={isBotPage}
               stripItemIds={stripItemIds}
+              showPositionOptions={showPositionOptions}
             />
           </ContextMenu>
         )

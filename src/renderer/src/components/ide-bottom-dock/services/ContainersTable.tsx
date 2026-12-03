@@ -8,7 +8,7 @@ import type {
   DockerContainerAction,
   DockerContainerInfo
 } from '../../../../../shared/docker-services/docker-services-contract'
-import { containerStateDotClass, containerStateLabel } from './docker-services-tree'
+import { containerStateDotClass, dockerStateLabel } from './docker-service-status'
 
 export function ContainerStateBadge({
   container
@@ -22,7 +22,7 @@ export function ContainerStateBadge({
         className={cn('size-1.5 rounded-full', containerStateDotClass(container.state))}
         aria-hidden="true"
       />
-      {containerStateLabel(container.state, t)}
+      {dockerStateLabel(container.state, t)}
     </Badge>
   )
 }

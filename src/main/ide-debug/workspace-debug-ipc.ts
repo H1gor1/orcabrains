@@ -32,6 +32,7 @@ export function workspaceDebugStartFields() {
     worktreePath: debugPathSchema,
     cwd: debugPathSchema.or(z.literal('')),
     args: debugArgumentsSchema,
+    env: z.record(z.string().regex(/^[^=\0]+$/), z.string().regex(/^[^\0]*$/)).optional(),
     breakpoints: z
       .array(z.object({ file: debugPathSchema, line: z.int().min(1).max(10_000_000) }))
       .max(64)

@@ -156,6 +156,10 @@ export function resolveNode(element: Element, paths: IntelliJRunPaths): IntelliJ
     args: [...options, entry, ...args],
     directory: paths.workspacePath(value('working-dir')),
     kind: 'node',
-    ...(!options.length ? { node: { entry: paths.workspacePath(entryValue), args } } : {})
+    node: {
+      entry: paths.workspacePath(entryValue),
+      args,
+      ...(options.length ? { nodeOptions: options } : {})
+    }
   }
 }

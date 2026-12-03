@@ -9,6 +9,7 @@ function ScrollArea({
   viewportRef,
   viewportTabIndex,
   viewportProps,
+  horizontal = false,
   children,
   ...props
 }: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
@@ -17,6 +18,7 @@ function ScrollArea({
   /** Set e.g. -1 so the viewport can receive programmatic focus (explorer keyboard shortcuts after inline rename). */
   viewportTabIndex?: number
   viewportProps?: React.ComponentProps<typeof ScrollAreaPrimitive.Viewport>
+  horizontal?: boolean
 }) {
   return (
     <ScrollAreaPrimitive.Root
@@ -37,6 +39,7 @@ function ScrollArea({
         {children}
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
+      {horizontal && <ScrollBar orientation="horizontal" />}
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   )

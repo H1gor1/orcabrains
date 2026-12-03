@@ -1,6 +1,9 @@
-import { stat } from 'node:fs/promises'
-import { extname, resolve } from 'node:path'
+import { access, constants, stat } from 'node:fs/promises'
+import { delimiter, dirname, extname, resolve } from 'node:path'
 import { z } from 'zod'
+import type { MavenJavaDebugTarget } from '../../shared/ide-debug/java-debug-contract'
+import { mergeCommandEnvironment } from '../../shared/shell/launch/command-environment'
+import { resolveCommandOnLocalPath } from '../ipc/command-path/command-path-resolver'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { resolveJavaExecutable } from '../java/java-executable'
 import { resolveJavaDebuggerExecutable, resolveJavaRunHome } from '../java/java-run-toolchain'
@@ -26,7 +29,14 @@ const javaDebugStartSchema = z.lazy(() =>
     javaHome: debugPathSchema.optional(),
     classpath: z.array(debugPathSchema).max(256),
     sourceRoots: z.array(debugPathSchema).max(64),
-    vmArgs: debugArgumentsSchema
+    vmArgs: debugArgumentsSchema,
+    maven: z
+      .object({
+        wrapper: debugPathSchema.optional(),
+        args: debugArgumentsSchema,
+        vmArgumentsProperty: z.enum(['spring-boot.run.jvmArguments', 'exec.args'])
+      })
+      .optional()
   })
 )
 
@@ -64,6 +74,44 @@ async function findJavaSourceRoots(
   return [...new Set([...roots.filter((path) => path !== null), cwd, root])]
 }
 
+async function prepareMavenDebug(
+  root: string,
+  cwd: string,
+  java: string,
+  target: MavenJavaDebugTarget,
+  javaHome?: string,
+  importedEnvironment?: Record<string, string>
+) {
+  const env = { ...mergeCommandEnvironment(process.env, importedEnvironment, process.platform) }
+  const pathKey =
+    process.platform === 'win32'
+      ? (Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'Path')
+      : 'PATH'
+  const javaBin = dirname(java)
+  env[pathKey] = [javaBin, env[pathKey]].filter(Boolean).join(delimiter)
+  if (javaHome) {
+    env.JAVA_HOME = javaHome
+  }
+  let program: string | null
+  if (target.wrapper) {
+    program = await authorizeDebugPath(root, target.wrapper)
+    if (!(await stat(program).catch(() => null))?.isFile()) {
+      throw new Error('The Maven wrapper could not be found in the workspace.')
+    }
+    if (process.platform !== 'win32') {
+      await access(program, constants.X_OK).catch(() => {
+        throw new Error('Make the Maven wrapper executable before debugging.')
+      })
+    }
+  } else {
+    program = await resolveCommandOnLocalPath('mvn', { cwd, env })
+    if (!program) {
+      throw new Error('Install Maven or add a Maven wrapper to debug this configuration.')
+    }
+  }
+  return { ...target, program, env }
+}
+
 export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar): void {
   ipc.handle('javaDebug:resolveJavaHome', async (event, input: unknown) => {
     assertDebugMainFrame(event)
@@ -79,7 +127,7 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
     javaDebugStartSchema,
     async (input, root) => {
       const mainClass = input.mainClass.trim()
-      if (input.jar ? mainClass !== '' : !javaMainClassPattern.test(mainClass)) {
+      if (!input.maven && (input.jar ? mainClass !== '' : !javaMainClassPattern.test(mainClass))) {
         throw new Error('Choose an executable JAR or enter a fully qualified Java main class.')
       }
       const [java, cwd, breakpoints] = await Promise.all([
@@ -97,10 +145,11 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
       if (!(await stat(cwd)).isDirectory()) {
         throw new Error('Select an existing Java working directory.')
       }
-      const [jar, sourceRoots, debuggerJava] = await Promise.all([
+      const [jar, sourceRoots, debuggerJava, maven] = await Promise.all([
         input.jar ? authorizeDebugPath(root, resolve(cwd, input.jar)) : undefined,
         findJavaSourceRoots(root, cwd, input.sourceRoots),
-        resolveJavaDebuggerExecutable(java)
+        resolveJavaDebuggerExecutable(java),
+        input.maven && prepareMavenDebug(root, cwd, java, input.maven, input.javaHome, input.env)
       ])
       if (jar && (extname(jar).toLowerCase() !== '.jar' || !(await stat(jar)).isFile())) {
         throw new Error('Select an executable .jar file in the workspace.')
@@ -119,6 +168,8 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
           sourceRoots,
           vmArgs: input.vmArgs,
           args: input.args,
+          env: input.env,
+          maven,
           breakpoints
         })
     }

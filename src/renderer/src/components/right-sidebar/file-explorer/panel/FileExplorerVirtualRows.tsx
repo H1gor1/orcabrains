@@ -158,7 +158,11 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
     resolveDragSourceOwner(rowProjection, dirCache, paths)
 
   return (
-    <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+    // Stack rows in one grid cell so translated virtual rows still size the scrollbar.
+    <div
+      className="grid w-max min-w-full grid-rows-[max-content] items-start"
+      style={{ height: `${virtualizer.getTotalSize()}px` }}
+    >
       {virtualizer.getVirtualItems().map((vItem) => {
         const isInlineRow = inlineInputIndex >= 0 && vItem.index === inlineInputIndex
         const rowIndex =
@@ -181,7 +185,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
               key={vItem.key}
               data-index={vItem.index}
               ref={virtualizer.measureElement}
-              className="absolute left-0 right-0"
+              className="col-start-1 row-start-1"
               style={{ transform: `translateY(${vItem.start}px)` }}
             >
               <InlineInputRow
@@ -218,7 +222,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
             key={vItem.key}
             data-index={vItem.index}
             ref={virtualizer.measureElement}
-            className={cn('absolute left-0 right-0', isInDropTarget && 'bg-border')}
+            className={cn('col-start-1 row-start-1', isInDropTarget && 'bg-border')}
             style={{ transform: `translateY(${vItem.start}px)` }}
           >
             <FileExplorerRow

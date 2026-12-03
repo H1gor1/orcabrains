@@ -113,6 +113,22 @@ export function resolveIntelliJJvmLaunch(
     directory: cwd,
     ...(runtimeVersion ? { runtimeVersion } : {})
   })
+  const mavenLaunch = (
+    args: string[],
+    kind: 'java' | 'spring-boot',
+    vmArgumentsProperty: NonNullable<IntelliJLaunch['mavenDebug']>['vmArgumentsProperty']
+  ): IntelliJLaunch => {
+    const executable = wrapper('mvnw', 'mvn')
+    return {
+      ...launch(executable, args, buildDirectory),
+      kind,
+      mavenDebug: {
+        args,
+        vmArgumentsProperty,
+        ...(executable !== 'mvn' ? { wrapper: paths.workspacePath(executable) } : {})
+      }
+    }
+  }
 
   if (type === 'JarApplication' && option('JAR_PATH')) {
     return {
@@ -174,7 +190,7 @@ export function resolveIntelliJJvmLaunch(
       args.push(`-Dspring-boot.run.arguments=${jvmOptions(program)}`)
     }
     args.push(`-Dspring-boot.run.workingDirectory=${paths.fullPath(directory)}`)
-    return { ...launch(wrapper('mvnw', 'mvn'), args, buildDirectory), kind: 'spring-boot' }
+    return mavenLaunch(args, 'spring-boot', 'spring-boot.run.jvmArguments')
   }
   if (type === 'Application' && maven && option('MAIN_CLASS_NAME')) {
     const args = [
@@ -184,20 +200,17 @@ export function resolveIntelliJJvmLaunch(
       paths.expanded(option('MAIN_CLASS_NAME')),
       ...program
     ]
-    return {
-      ...launch(
-        wrapper('mvnw', 'mvn'),
-        [
-          'compile',
-          'exec:exec',
-          '-Dexec.executable=java',
-          `-Dexec.workingdir=${paths.fullPath(directory)}`,
-          `-Dexec.args=${jvmOptions(args)}`
-        ],
-        buildDirectory
-      ),
-      kind: 'java'
-    }
+    return mavenLaunch(
+      [
+        'compile',
+        'exec:exec',
+        '-Dexec.executable=java',
+        `-Dexec.workingdir=${paths.fullPath(directory)}`,
+        `-Dexec.args=${jvmOptions(args)}`
+      ],
+      'java',
+      'exec.args'
+    )
   }
   throw new Error(
     `This ${type} configuration requires an IntelliJ build or plugin that is unavailable.`

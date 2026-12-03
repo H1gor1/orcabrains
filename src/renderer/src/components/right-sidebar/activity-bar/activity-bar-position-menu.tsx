@@ -42,6 +42,7 @@ export type ActivityBarPositionMenuProps = {
   itemId?: string | null
   items: ActivityBarItem[]
   isBotPage?: boolean
+  showPositionOptions?: boolean
   /** Top layout: moves run only among the tabs in the strip, not those under More. */
   stripItemIds?: ReadonlySet<string>
 }
@@ -53,6 +54,7 @@ export function ActivityBarPositionMenu({
   itemId,
   items,
   isBotPage = false,
+  showPositionOptions = true,
   stripItemIds
 }: ActivityBarPositionMenuProps): React.JSX.Element {
   const t = useTranslate()
@@ -155,9 +157,9 @@ export function ActivityBarPositionMenu({
       >
         {t('activityBar.reset', 'Reset tab order')}
       </ContextMenuItem>
-      <ContextMenuSeparator />
       {pluginKey && typeof window.api?.plugins?.setEnabled === 'function' && (
         <>
+          <ContextMenuSeparator />
           <ContextMenuItem
             disabled={disabling}
             onSelect={() => void disableActivityBarPlugin(pluginKey, t, setDisabling)}
@@ -165,23 +167,27 @@ export function ActivityBarPositionMenu({
             <Power className="size-4" />
             {t('auto.components.right.sidebar.activityBar.disablePlugin', 'Disable Plugin')}
           </ContextMenuItem>
-          <ContextMenuSeparator />
         </>
       )}
-      <ContextMenuLabel>
-        {t('auto.components.right.sidebar.index.864111caa2', 'Activity Bar Position')}
-      </ContextMenuLabel>
-      <ContextMenuRadioGroup
-        value={currentPosition}
-        onValueChange={(v) => onChangePosition(v as ActivityBarPosition)}
-      >
-        <ContextMenuRadioItem value="top">
-          {t('auto.components.right.sidebar.index.7b415c39e9', 'Top')}
-        </ContextMenuRadioItem>
-        <ContextMenuRadioItem value="side">
-          {t('auto.components.right.sidebar.index.70893f017b', 'Side')}
-        </ContextMenuRadioItem>
-      </ContextMenuRadioGroup>
+      {showPositionOptions ? (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuLabel>
+            {t('auto.components.right.sidebar.index.864111caa2', 'Activity Bar Position')}
+          </ContextMenuLabel>
+          <ContextMenuRadioGroup
+            value={currentPosition}
+            onValueChange={(v) => onChangePosition(v as ActivityBarPosition)}
+          >
+            <ContextMenuRadioItem value="top">
+              {t('auto.components.right.sidebar.index.7b415c39e9', 'Top')}
+            </ContextMenuRadioItem>
+            <ContextMenuRadioItem value="side">
+              {t('auto.components.right.sidebar.index.70893f017b', 'Side')}
+            </ContextMenuRadioItem>
+          </ContextMenuRadioGroup>
+        </>
+      ) : null}
     </ContextMenuContent>
   )
 }

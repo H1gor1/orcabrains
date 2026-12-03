@@ -29,9 +29,10 @@ function javaConfigurationRuntime(
 export function resolveJavaConfigurationToolchain(
   workspace: ServiceWorkspace,
   directory: string,
-  configuration?: Pick<RunConfiguration, 'runtimeVersion' | 'java' | 'projectFile'>
+  configuration?: Pick<RunConfiguration, 'runtimeVersion' | 'java' | 'projectFile'>,
+  env?: Record<string, string>
 ) {
-  return readJavaRunToolchain(workspace, javaConfigurationRuntime(directory, configuration))
+  return readJavaRunToolchain(workspace, javaConfigurationRuntime(directory, configuration, env))
 }
 
 export function resolveNodeConfigurationToolchain(

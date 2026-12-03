@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
 import { selectSwapSidebarPositions } from '@/app-shell/chrome/sidebar-placement'
@@ -6,13 +7,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DndContext, PointerSensor, useSensor, useSensors, closestCenter } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { getTopActivityBarLayout } from './activity-bar/activity-bar-overflow'
 import { measureTabTitle } from './right-sidebar-tab-title-width'
-import { TopActivityOverflowMenu } from './activity-bar/activity-bar-buttons'
-import { SortableActivityButton } from './activity-bar/sortable-activity-button'
 import {
   activityOrderForPage,
   arrangeActivityItems,
@@ -38,8 +35,7 @@ import {
   shouldRenderDesktopWindowChrome
 } from '@/app-shell/chrome/desktop-window-chrome'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
-import { ActivityBarPositionMenuHost } from './activity-bar/lazy-activity-bar-position-menu'
-import { useActivityBarContextPlugin } from './activity-bar/use-activity-bar-context-plugin'
+import { RightSidebarSideActivityBar } from './activity-bar/right-sidebar-side-activity-bar'
 import { RightSidebarTopActivityBar } from './activity-bar/right-sidebar-top-activity-bar'
 import { cancelActivityBarFocusHandoff } from './activity-bar/activity-bar-focus-handoff'
 import { activityBarDragAnnouncements } from './activity-bar/activity-bar-drag-announcements'
@@ -54,10 +50,13 @@ import { useBotPanelMemory } from '../bots/use-bot-panel-memory'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 
-function RightSidebarInner(): React.JSX.Element {
+function RightSidebarInner({
+  workbenchActivityHost
+}: {
+  workbenchActivityHost?: HTMLElement | null
+}): React.JSX.Element {
+  const inWorkbenchRail = workbenchActivityHost !== undefined
   const t = useTranslate()
-  const contextPlugin = useActivityBarContextPlugin()
-  const [sideContextMenuOpen, setSideContextMenuOpen] = useState(false)
   useUiLanguageRevision()
   useBotPanelMemory()
   const swapSidebarPositions = useAppStore(selectSwapSidebarPositions)
@@ -85,7 +84,8 @@ function RightSidebarInner(): React.JSX.Element {
   const checksStatus = useAppStore((s) =>
     s.rightSidebarOpen && !creatingWorktree ? getActiveChecksStatus(s) : null
   )
-  const activityBarPosition = useAppStore((s) => s.activityBarPosition)
+  const savedActivityBarPosition = useAppStore((s) => s.activityBarPosition)
+  const activityBarPosition = inWorkbenchRail ? 'side' : savedActivityBarPosition
   const setActivityBarPosition = useAppStore((s) => s.setActivityBarPosition)
   const [topActivityStripWidth, setTopActivityStripWidth] = useState<number | null>(null)
   const {
@@ -168,7 +168,8 @@ function RightSidebarInner(): React.JSX.Element {
     }
   }, [focusVaultSearch])
 
-  const activityBarSideWidth = activityBarPosition === 'side' ? ACTIVITY_BAR_SIDE_WIDTH : 0
+  const activityBarSideWidth =
+    activityBarPosition === 'side' && !inWorkbenchRail ? ACTIVITY_BAR_SIDE_WIDTH : 0
   const windowWidth = useWindowWidth()
   const maxWidth = computeMaxRightSidebarPanelWidth(windowWidth, activityBarSideWidth)
   const renderedRightSidebarWidth = clampRightSidebarPanelWidth(
@@ -250,20 +251,26 @@ function RightSidebarInner(): React.JSX.Element {
     [visibleItems, topActivityStripWidth, effectiveTab, hasDesktopWindowChrome, hiddenActiveItem]
   )
 
-  const sideActivityBarIcons = visibleItems.map((item) => (
-    <SortableActivityButton
-      key={item.id}
-      item={item}
-      layout="side"
-      active={effectiveTab === item.id}
-      onClick={(fromKeyboard) => selectActivityTab(item.id, fromKeyboard)}
-      statusIndicator={item.id === 'checks' ? checksStatus : null}
-    />
-  ))
-
   const closeButton = rightSidebarOpen ? (
     <RightSidebarToggle side={swapSidebarPositions ? 'left' : 'right'} compact />
   ) : null
+
+  const sideActivityBar =
+    activityBarPosition === 'side' ? (
+      <RightSidebarSideActivityBar
+        visibleItems={visibleItems}
+        orderedItems={orderedItems}
+        hiddenActiveItem={hiddenActiveItem}
+        effectiveTab={effectiveTab}
+        selectActivityTab={selectActivityTab}
+        checksStatus={checksStatus}
+        rightSidebarOpen={rightSidebarOpen}
+        inWorkbenchRail={inWorkbenchRail}
+        swapSidebarPositions={swapSidebarPositions}
+        setActivityBarPosition={setActivityBarPosition}
+        isBotPage={isBotPage}
+      />
+    ) : null
 
   return (
     <DndContext
@@ -330,8 +337,12 @@ function RightSidebarInner(): React.JSX.Element {
               isBotPage={isBotPage}
             />
           ) : (
-            /* The 40px activity bar absorbs part of the 138px window-control overlay; inset the header by the remaining 98px. */
-            <div className="flex h-(--app-header-height) min-h-(--app-header-height) items-center justify-between border-b border-border px-3 right-sidebar-header-side-inset right-sidebar-header-drag">
+            <div
+              className={cn(
+                'flex h-(--app-header-height) min-h-(--app-header-height) items-center justify-between border-b border-border px-3 right-sidebar-header-drag',
+                inWorkbenchRail ? 'right-sidebar-header-inset' : 'right-sidebar-header-side-inset'
+              )}
+            >
               <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-foreground">
                 {orderedItems.find((item) => item.id === effectiveTab)?.title ?? ''}
               </span>
@@ -348,8 +359,8 @@ function RightSidebarInner(): React.JSX.Element {
           <div
             ref={resizeHandleRef}
             className={cn(
-              'panel-drag-handle is-vertical absolute top-0 z-20 h-full w-1 cursor-col-resize',
-              swapSidebarPositions ? 'is-edge-right right-0' : 'is-edge-left left-0',
+              'panel-drag-handle is-vertical absolute top-0 z-20 h-full cursor-col-resize',
+              swapSidebarPositions ? 'is-edge-right right-0 w-px' : 'is-edge-left left-0 w-1',
               isResizing && 'is-dragging'
             )}
             onMouseDown={onResizeStart}
@@ -358,52 +369,10 @@ function RightSidebarInner(): React.JSX.Element {
           </div>
         ) : null}
 
-        {activityBarPosition === 'side' && (
-          <ContextMenu onOpenChange={setSideContextMenuOpen}>
-            <ContextMenuTrigger
-              asChild
-              onContextMenu={contextPlugin.onContextMenu}
-              onPointerDown={contextPlugin.onPointerDown}
-            >
-              <div
-                className={cn(
-                  'flex flex-col items-center w-10 min-w-[40px] bg-sidebar border-border',
-                  swapSidebarPositions ? 'border-r' : 'border-l side-activity-bar-windows-inset'
-                )}
-              >
-                <TooltipProvider>
-                  <SortableContext
-                    items={visibleItems.map((item) => item.id)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    {sideActivityBarIcons}
-                  </SortableContext>
-                  {hiddenActiveItem && (
-                    <TopActivityOverflowMenu
-                      items={[hiddenActiveItem]}
-                      activeTab={effectiveTab}
-                      onSelect={selectActivityTab}
-                      checksStatus={checksStatus}
-                      arrangementItems={orderedItems}
-                      activityBarPosition={activityBarPosition}
-                      onChangeActivityBarPosition={setActivityBarPosition}
-                      isBotPage={isBotPage}
-                    />
-                  )}
-                </TooltipProvider>
-              </div>
-            </ContextMenuTrigger>
-            <ActivityBarPositionMenuHost
-              open={sideContextMenuOpen}
-              currentPosition={activityBarPosition}
-              onChangePosition={setActivityBarPosition}
-              pluginKey={contextPlugin.pluginKey}
-              itemId={contextPlugin.itemId}
-              items={orderedItems}
-              isBotPage={isBotPage}
-            />
-          </ContextMenu>
-        )}
+        {activityBarPosition === 'side' &&
+          (inWorkbenchRail
+            ? workbenchActivityHost && createPortal(sideActivityBar, workbenchActivityHost)
+            : sideActivityBar)}
       </div>
     </DndContext>
   )
