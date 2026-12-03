@@ -129,7 +129,7 @@ export class SqlJournalQueuedMessages {
     return (await this.read({ kind: 'returned', now: this.now() }, 'returned')).cards
   }
 
-  async list(): Promise<QueuedMessageRow[]> {
+  async list() {
     return (await this.read({ kind: 'list' }, 'list')).cards
   }
 
