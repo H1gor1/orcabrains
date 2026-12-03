@@ -58,7 +58,7 @@ export function registerLazyRareIpcHandlers(store: Store): void {
     }
   )
   registerLazyIpcHandleGroup(
-    ['javaDebug:start', 'javaDebug:read', 'javaDebug:command'],
+    ['javaDebug:start', 'javaDebug:read', 'javaDebug:command', 'javaDebug:resolveJavaHome'],
     async (ipc) => {
       const { registerJavaDebugHandlers } = await import('../../ide-debug/java-debug-ipc')
       registerJavaDebugHandlers(store, ipc)

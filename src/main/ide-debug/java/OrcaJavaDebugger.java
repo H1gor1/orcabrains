@@ -13,12 +13,13 @@ import java.util.concurrent.TimeUnit;
 class OrcaJavaDebugger {
     private record Breakpoint(Path file, int line) {}
 
-    private record Launch(Path root, Path cwd, String mainClass, String jar, List<String> classpath,
+    private record Launch(Path root, Path cwd, String java, String mainClass, String jar, List<String> classpath,
                           List<Path> sourceRoots, List<String> vmArgs, List<String> args,
                           List<Breakpoint> breakpoints) {
         static Launch read(BufferedReader input) throws IOException {
             Path root = Path.of(field(input));
             Path cwd = Path.of(field(input));
+            String java = field(input);
             String mainClass = field(input);
             String jar = field(input);
             List<String> classpath = fields(input);
@@ -30,7 +31,7 @@ class OrcaJavaDebugger {
             for (int index = 0; index < count; index++) {
                 breakpoints.add(new Breakpoint(Path.of(field(input)), Integer.parseInt(field(input))));
             }
-            return new Launch(root, cwd, mainClass, jar, classpath, sourceRoots, vmArgs, args, breakpoints);
+            return new Launch(root, cwd, java, mainClass, jar, classpath, sourceRoots, vmArgs, args, breakpoints);
         }
 
         private static List<String> fields(BufferedReader input) throws IOException {
@@ -51,9 +52,8 @@ class OrcaJavaDebugger {
         }
 
         ProcessBuilder process(String address) {
-            String java = System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java";
             List<String> command = new ArrayList<>();
-            command.add(Path.of(System.getProperty("java.home"), "bin", java).toString());
+            command.add(java);
             command.add("-agentlib:jdwp=transport=dt_socket,server=n,suspend=y,address=" + address);
             command.addAll(vmArgs);
             if (jar.isEmpty()) {

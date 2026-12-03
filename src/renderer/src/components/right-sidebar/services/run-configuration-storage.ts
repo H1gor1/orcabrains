@@ -14,6 +14,7 @@ export type RunConfiguration = {
   command: string
   directory: string
   kind?: RunConfigurationKind
+  runtimeVersion?: string
   node?: { entry: string; args: string[] }
   java?: Omit<JavaDebugTarget, 'cwd'>
   dockerCompose?: DockerComposeTarget
@@ -23,6 +24,9 @@ export type RunConfiguration = {
     unavailable?: string
     env?: Record<string, string>
     envFiles?: string[]
+    moduleName?: string
+    moduleDirectory?: string
+    homeRelativeRuntime?: boolean
   }
 }
 
@@ -106,6 +110,9 @@ function isRunConfiguration(value: unknown): value is RunConfiguration {
     typeof value.command === 'string' &&
     'directory' in value &&
     typeof value.directory === 'string' &&
+    (!('runtimeVersion' in value) ||
+      value.runtimeVersion === undefined ||
+      typeof value.runtimeVersion === 'string') &&
     (!('kind' in value) || value.kind === undefined || isRunConfigurationKind(value.kind)) &&
     (!('node' in value) || value.node === undefined || isNodeTarget(value.node)) &&
     (!('java' in value) || value.java === undefined || isJavaTarget(value.java)) &&

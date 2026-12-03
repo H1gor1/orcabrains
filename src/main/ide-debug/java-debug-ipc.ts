@@ -3,10 +3,13 @@ import { extname, resolve } from 'node:path'
 import { z } from 'zod'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { resolveJavaExecutable } from '../java/java-executable'
+import { resolveJavaDebuggerExecutable, resolveJavaRunHome } from '../java/java-run-toolchain'
 import type { Store } from '../persistence/loading-store/store'
 import {
+  assertDebugMainFrame,
   authorizeDebugBreakpoints,
   authorizeDebugPath,
+  authorizeLocalDebugWorkspace,
   debugArgumentsSchema,
   debugPathSchema,
   registerWorkspaceDebugHandlers,
@@ -24,6 +27,18 @@ const javaDebugStartSchema = z.lazy(() =>
     classpath: z.array(debugPathSchema).max(256),
     sourceRoots: z.array(debugPathSchema).max(64),
     vmArgs: debugArgumentsSchema
+  })
+)
+
+const javaToolchainSchema = z.lazy(() =>
+  z.object({
+    worktreeId: z.string().min(1).max(8192),
+    worktreePath: debugPathSchema,
+    javaHome: debugPathSchema.optional(),
+    sdkName: z.string().min(1).max(1024).optional(),
+    explicitSdk: z.boolean().optional(),
+    requireCompiler: z.boolean().optional(),
+    version: z.int().min(5).max(99).optional()
   })
 )
 
@@ -50,6 +65,13 @@ async function findJavaSourceRoots(
 }
 
 export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar): void {
+  ipc.handle('javaDebug:resolveJavaHome', async (event, input: unknown) => {
+    assertDebugMainFrame(event)
+    const request = javaToolchainSchema.parse(input)
+    await authorizeLocalDebugWorkspace(store, request.worktreePath)
+    assertDebugMainFrame(event)
+    return resolveJavaRunHome(request)
+  })
   registerWorkspaceDebugHandlers(
     store,
     ipc,
@@ -75,9 +97,10 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
       if (!(await stat(cwd)).isDirectory()) {
         throw new Error('Select an existing Java working directory.')
       }
-      const [jar, sourceRoots] = await Promise.all([
+      const [jar, sourceRoots, debuggerJava] = await Promise.all([
         input.jar ? authorizeDebugPath(root, resolve(cwd, input.jar)) : undefined,
-        findJavaSourceRoots(root, cwd, input.sourceRoots)
+        findJavaSourceRoots(root, cwd, input.sourceRoots),
+        resolveJavaDebuggerExecutable(java)
       ])
       if (jar && (extname(jar).toLowerCase() !== '.jar' || !(await stat(jar)).isFile())) {
         throw new Error('Select an executable .jar file in the workspace.')
@@ -87,6 +110,7 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
       return () =>
         new JavaDebugSession({
           java,
+          debuggerJava,
           root,
           cwd,
           mainClass,

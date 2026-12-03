@@ -1,6 +1,7 @@
 import { spawnProcess } from '@orca/process-host'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { relative } from 'node:path'
+import { delimiter, dirname, relative } from 'node:path'
+import { withoutNodeOptions } from './node-debug-runtime'
 import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
 import type {
   NodeDebugCommand,
@@ -51,7 +52,12 @@ export class NodeDebugSession {
   }
 
   constructor(private readonly launch: DebugLaunch) {
-    const { NODE_OPTIONS: _nodeOptions, ...env } = process.env
+    const env = withoutNodeOptions(process.env)
+    const pathKey =
+      process.platform === 'win32'
+        ? (Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'Path')
+        : 'PATH'
+    env[pathKey] = [dirname(launch.node), env[pathKey]].filter(Boolean).join(delimiter)
     this.child = spawnProcess({
       program: launch.node,
       args: ['--inspect-brk=127.0.0.1:0', '--', launch.entry, ...launch.args],

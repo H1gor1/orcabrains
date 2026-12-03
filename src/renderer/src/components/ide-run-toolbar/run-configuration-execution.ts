@@ -6,6 +6,7 @@ import {
 import { workspaceRelativeDirectory } from '@/components/right-sidebar/services/project-manifests'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
 import {
+  failServiceRun,
   forgetServiceRun,
   launchTerminalCommand,
   runServiceConfiguration,
@@ -22,6 +23,8 @@ import {
   isWindowsWorkspaceTarget,
   type ActiveEditorFile
 } from './run-configuration-launch-command'
+import { projectParentPath } from '@/components/right-sidebar/services/project-discovery-files'
+import { applyRunToolchain } from './run-configuration-toolchain'
 import { CURRENT_FILE_CONFIGURATION_ID } from './run-configuration-store'
 
 function usesLocalComposeBridge(
@@ -112,17 +115,21 @@ export async function runCurrentFile(
         )
       )
     }
+    const command = await applyRunToolchain({
+      workspace,
+      directory: projectParentPath(activeFile.relativePath.replace(/\\/g, '/')),
+      command: spec.command,
+      kind: spec.kind,
+      entryFile: activeFile.relativePath
+    })
     await launchTerminalCommand({
       key,
       workspace,
       label: activeFile.name,
-      command: spec.command,
+      command,
       directory: ''
     })
   } catch (error) {
-    updateServiceRun(key, {
-      status: 'failed',
-      message: error instanceof Error ? error.message : String(error)
-    })
+    failServiceRun(key, error)
   }
 }

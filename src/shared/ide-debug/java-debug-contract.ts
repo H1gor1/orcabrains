@@ -21,7 +21,18 @@ export type JavaDebugStart = JavaDebugTarget & {
   breakpoints: NodeDebugBreakpoint[]
 }
 
+export type JavaToolchainRequest = {
+  worktreeId: string
+  worktreePath: string
+  javaHome?: string
+  sdkName?: string
+  explicitSdk?: boolean
+  requireCompiler?: boolean
+  version?: number
+}
+
 export type JavaDebugApi = {
+  resolveJavaHome(args: JavaToolchainRequest): Promise<string | undefined>
   start(args: JavaDebugStart): Promise<void>
   read(worktreeId: string): Promise<NodeDebugSnapshot | null>
   command(worktreeId: string, command: NodeDebugCommand): Promise<void>

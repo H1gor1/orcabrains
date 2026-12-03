@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { create } from 'zustand'
 import { useAppStore } from '@/store'
 import { joinPath } from '@/lib/path'
@@ -23,6 +24,7 @@ import { inferRunConfigurationKind, type RunConfiguration } from './run-configur
 import { workspaceRelativeDirectory } from './project-manifests'
 import { beginProjectRun } from '@/components/ide-run-toolbar/project-run-exclusivity'
 import { getProjectRunIdentity } from '@/components/ide-run-toolbar/project-run-identity'
+import { applyRunToolchain } from '@/components/ide-run-toolbar/run-configuration-toolchain'
 import { readIntelliJRunEnvironment } from '@/components/ide-run-toolbar/intellij-run-environment'
 import { watchServiceRunTerminal } from './service-run-terminal-watch'
 
@@ -38,6 +40,15 @@ export const useServiceRuns = create<Record<string, ServiceRun>>(() => ({}))
 
 export function updateServiceRun(key: string, run: ServiceRun): void {
   useServiceRuns.setState({ [key]: run })
+}
+
+export function failServiceRun(key: string, failure: unknown): void {
+  const message = (failure instanceof Error ? failure.message : String(failure)).replace(
+    /^Error invoking remote method '[^']+': (?:Error: )?/,
+    ''
+  )
+  updateServiceRun(key, { status: 'failed', message })
+  toast.error(message)
 }
 
 export function serviceRunKey(workspace: ServiceWorkspace, configurationId: string): string {
@@ -226,11 +237,11 @@ export async function runServiceConfiguration(
       return
     }
 
-    const command = resolveConfigurationLaunchCommand(
+    const baseCommand = resolveConfigurationLaunchCommand(
       configuration,
       isWindowsWorkspaceTarget(workspace)
     )
-    if (!command) {
+    if (!baseCommand) {
       throw new Error(
         translate(
           'ide.services.invalidConfiguration',
@@ -239,6 +250,14 @@ export async function runServiceConfiguration(
       )
     }
     const env = await readIntelliJRunEnvironment(workspace, configuration)
+    const command = await applyRunToolchain({
+      workspace,
+      configuration,
+      directory,
+      command: baseCommand,
+      kind,
+      env
+    })
     await launchTerminalCommand({
       key,
       workspace,
@@ -248,9 +267,6 @@ export async function runServiceConfiguration(
       env
     })
   } catch (error) {
-    updateServiceRun(key, {
-      status: 'failed',
-      message: error instanceof Error ? error.message : String(error)
-    })
+    failServiceRun(key, error)
   }
 }

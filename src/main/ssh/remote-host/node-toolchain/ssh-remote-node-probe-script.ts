@@ -1,3 +1,5 @@
+import { POSIX_NODE_EXECUTABLES } from '../../../../shared/node-runtime/installed-node-executables'
+
 // Probe all plausible Node paths directly, independent of shell startup-file behavior.
 
 // sshd exec lacks profile-only MISE_DATA_DIR/NVM_DIR; read relocated data-dir assignments from dotfiles.
@@ -47,18 +49,7 @@ do
   done
 done
 for candidate in \\
-  /usr/local/bin/node \\
-  /opt/homebrew/bin/node \\
-  "$HOME/.local/bin/node" \\
-  "$HOME/.fnm/aliases/default/bin/node" \\
-  "$HOME/.fnm/node-versions"/*/installation/bin/node \\
-  "$HOME/.local/share/fnm/node-versions"/*/installation/bin/node \\
-  "$HOME/.local/share/mise/shims/node" \\
-  "$HOME/.local/share/mise/installs/node"/*/bin/node \\
-  "$HOME/.asdf/shims/node" \\
-  "$HOME/.asdf/installs/nodejs"/*/bin/node \\
-  "$HOME/.volta/bin/node" \\
-  /usr/local/n/versions/node/*/bin/node
+  ${POSIX_NODE_EXECUTABLES.join(' \\\\n  ')}
 do
   [ -x "$candidate" ] && printf '%s\\n' "$candidate"
 done

@@ -2,6 +2,10 @@ import type { Translate } from '@/i18n/use-translate'
 import type { DebugRuntime } from '@/components/ide-debug/DebugSession'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
 import { resolveActiveEditorFile } from '@/components/ide-run-toolbar/run-configuration-launch-command'
+import {
+  resolveJavaConfigurationToolchain,
+  resolveNodeConfigurationToolchain
+} from '@/components/ide-run-toolbar/run-configuration-toolchain'
 import { beginProjectRun } from '@/components/ide-run-toolbar/project-run-exclusivity'
 import { getProjectRunIdentity } from '@/components/ide-run-toolbar/project-run-identity'
 import {
@@ -140,6 +144,25 @@ export async function launchDebugTarget(args: {
       }
     })
 
+  const startNode = (
+    cwd: string,
+    entry: string,
+    nodeArgs: string[],
+    configuration?: RunConfiguration
+  ) =>
+    invokeStart(async () => {
+      const runtime = await resolveNodeConfigurationToolchain(workspace, cwd, configuration, entry)
+      await window.api.nodeDebug!.start({
+        worktreeId: workspace.worktreeId,
+        worktreePath: workspace.path,
+        entry,
+        cwd,
+        args: nodeArgs,
+        breakpoints: allBreakpoints,
+        ...(runtime ? { runtime } : {})
+      })
+    })
+
   if (isCurrentFile) {
     const activeFile = resolveActiveEditorFile(workspace.worktreeId)
     if (!activeFile) {
@@ -149,16 +172,7 @@ export async function launchDebugTarget(args: {
       }
     }
     if (targetRuntime === 'node') {
-      await invokeStart(() =>
-        window.api.nodeDebug!.start({
-          worktreeId: workspace.worktreeId,
-          worktreePath: workspace.path,
-          entry: activeFile.relativePath,
-          cwd: '.',
-          args: [],
-          breakpoints: allBreakpoints
-        })
-      )
+      await startNode('.', activeFile.relativePath, [])
       return { started: true }
     }
     return {
@@ -188,15 +202,21 @@ export async function launchDebugTarget(args: {
         }
       }
       const javaTarget = config.java
-      await invokeStart(() =>
-        window.api.javaDebug!.start({
+      await invokeStart(async () => {
+        const javaHome = await resolveJavaConfigurationToolchain(
+          workspace,
+          config.directory,
+          config
+        )
+        await window.api.javaDebug!.start({
           ...javaTarget,
+          javaHome,
           cwd: config.directory || '.',
           worktreeId: workspace.worktreeId,
           worktreePath: workspace.path,
           breakpoints: allBreakpoints
         })
-      )
+      })
       return { started: true }
     }
 
@@ -211,31 +231,25 @@ export async function launchDebugTarget(args: {
         )
       }
     }
-    const nodeTarget = config.node
-    await invokeStart(() =>
-      window.api.nodeDebug!.start({
-        worktreeId: workspace.worktreeId,
-        worktreePath: workspace.path,
-        entry: nodeTarget.entry,
-        cwd: config.directory || '.',
-        args: nodeTarget.args,
-        breakpoints: allBreakpoints
-      })
-    )
+    await startNode(config.directory || '.', config.node.entry, config.node.args, config)
     return { started: true }
   }
 
   if (targetRuntime === 'java') {
     try {
       const prepared = prepareJavaLaunch(manualJavaDraft, manualJavaDir, t)
-      await invokeStart(() =>
-        window.api.javaDebug!.start({
+      await invokeStart(async () => {
+        const javaHome = await resolveJavaConfigurationToolchain(workspace, prepared.cwd, {
+          java: prepared
+        })
+        await window.api.javaDebug!.start({
           ...prepared,
+          javaHome,
           worktreeId: workspace.worktreeId,
           worktreePath: workspace.path,
           breakpoints: allBreakpoints
         })
-      )
+      })
       return { started: true }
     } catch (err) {
       return { started: false, error: err instanceof Error ? err.message : String(err) }
@@ -249,15 +263,6 @@ export async function launchDebugTarget(args: {
       error: t('ide.debug.enterNodeScript', 'Enter a Node script path to start debugging.')
     }
   }
-  await invokeStart(() =>
-    window.api.nodeDebug!.start({
-      worktreeId: workspace.worktreeId,
-      worktreePath: workspace.path,
-      entry,
-      cwd: '.',
-      args: [],
-      breakpoints: allBreakpoints
-    })
-  )
+  await startNode('.', entry, [])
   return { started: true }
 }

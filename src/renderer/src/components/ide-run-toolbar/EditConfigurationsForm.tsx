@@ -113,10 +113,42 @@ export function EditConfigurationsForm({
         />
       </div>
 
+      {(draft.kind === 'java' || draft.kind === 'spring-boot' || draft.kind === 'node') && (
+        <div className="space-y-1">
+          <Label htmlFor={`${formId}-runtime`} variant="settings">
+            {draft.kind === 'node'
+              ? t('ide.toolbar.nodeRuntimeOverride', 'Node.js runtime (optional)')
+              : t('ide.toolbar.javaRuntimeOverride', 'JDK (optional)')}
+          </Label>
+          <Input
+            id={`${formId}-runtime`}
+            density="compact"
+            variant="code"
+            placeholder={
+              draft.kind === 'node'
+                ? t('ide.toolbar.nodeRuntimePlaceholder', 'Version or absolute executable path')
+                : t(
+                    'ide.toolbar.javaRuntimePlaceholder',
+                    'Version, SDK name, or absolute JDK directory'
+                  )
+            }
+            value={draft.runtimeVersion}
+            aria-describedby={`${formId}-runtime-help`}
+            onChange={(event) =>
+              onChange((prev) => ({ ...prev, runtimeVersion: event.target.value }))
+            }
+          />
+          <p id={`${formId}-runtime-help`} className="text-xs text-muted-foreground">
+            {t('ide.toolbar.runtimeInheritsModule', 'Leave empty to use the module runtime.')}
+          </p>
+        </div>
+      )}
+
       {(draft.kind === 'java' || draft.kind === 'spring-boot') && (
         <>
           <JavaLaunchFields
             draft={draft.javaDraft}
+            showJavaHome={false}
             onChange={(javaDraft) => onChange((prev) => ({ ...prev, javaDraft }))}
           />
           <div className="space-y-1">

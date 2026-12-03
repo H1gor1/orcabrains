@@ -57,6 +57,8 @@ export function readPackageManifest(text: string): {
   packageManager: string
   scripts: string[]
   incomplete: boolean
+  voltaNode?: string
+  engineNode?: string
 } | null {
   try {
     const data = JSON.parse(text)
@@ -72,7 +74,9 @@ export function readPackageManifest(text: string): {
         typeof data.packageManager === 'string' ? data.packageManager.split('@')[0] : '',
       scripts: Object.keys(data.scripts ?? {}).filter(
         (name) => typeof data.scripts[name] === 'string'
-      )
+      ),
+      ...(typeof data.volta?.node === 'string' ? { voltaNode: data.volta.node } : {}),
+      ...(typeof data.engines?.node === 'string' ? { engineNode: data.engines.node } : {})
     }
   } catch {
     return null

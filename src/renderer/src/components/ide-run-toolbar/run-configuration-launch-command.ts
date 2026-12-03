@@ -4,6 +4,7 @@ import { joinPath } from '@/lib/path'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { quotePosixShellUnlessPlain } from '../../../../shared/shell/launch/shell-argument-quoting'
 import { quotePowerShellLiteral } from '../../../../shared/shell/launch/powershell-native-argument'
+import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-platform-path'
 import { isWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
 import type { ServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
@@ -65,7 +66,11 @@ export type CurrentFileExecutionSpec = {
 }
 
 export function isWindowsWorkspaceTarget(workspace: ServiceWorkspace): boolean {
-  return !workspace.environmentId && !workspace.connectionId && getRendererAppPlatform() === 'win32'
+  return (
+    !isWslUncPath(workspace.path) &&
+    (isWindowsAbsolutePathLike(workspace.path) ||
+      (isLocalDesktopWorkspace(workspace) && getRendererAppPlatform() === 'win32'))
+  )
 }
 
 function quoteShellArg(value: string, isWindows: boolean): string {
@@ -85,15 +90,12 @@ function quoteShellExecutable(executable: string, isWindows: boolean): string {
 export function buildRunShellCommand(
   executable: string,
   args: string[],
-  isWindows: boolean,
-  homeRelativeExecutable = false
+  isWindows: boolean
 ): string {
-  const program = homeRelativeExecutable
-    ? isWindows
-      ? `& (Join-Path $HOME ${quotePowerShellLiteral(executable)})`
-      : `"$HOME"/${quotePosixShellUnlessPlain(executable)}`
-    : quoteShellExecutable(executable, isWindows)
-  return [program, ...args.map((arg) => quoteShellArg(arg, isWindows))].join(' ')
+  return [
+    quoteShellExecutable(executable, isWindows),
+    ...args.map((arg) => quoteShellArg(arg, isWindows))
+  ].join(' ')
 }
 
 export function resolveConfigurationLaunchCommand(
@@ -120,9 +122,7 @@ export function resolveConfigurationLaunchCommand(
 
   if (configuration.java) {
     const { java } = configuration
-    const javaHome = java.javaHome?.trim()
-    const exe = javaHome ? joinPath(javaHome, isWindows ? 'bin\\java.exe' : 'bin/java') : 'java'
-    const parts = [quoteShellExecutable(exe, isWindows)]
+    const parts = ['java']
     for (const vmArg of java.vmArgs) {
       if (vmArg.trim()) {
         parts.push(quoteShellArg(vmArg.trim(), isWindows))

@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { z } from 'zod'
-import { resolveExecutableCommandAsync } from '../../shared/shell/command-resolution/node-cli-command-async-resolution'
+import { resolveNodeDebugRuntime } from './node-debug-runtime'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import type { Store } from '../persistence/loading-store/store'
 import { NodeDebugSession } from './node-debug-session'
@@ -14,17 +14,31 @@ import {
 } from './workspace-debug-ipc'
 
 const startSchema = z.lazy(() =>
-  z.object({ ...workspaceDebugStartFields(), entry: debugPathSchema })
+  z.object({
+    ...workspaceDebugStartFields(),
+    entry: debugPathSchema,
+    runtime: z
+      .union([
+        z.object({
+          interpreter: z.object({
+            executable: debugPathSchema,
+            homeRelative: z.boolean().optional()
+          })
+        }),
+        z.object({ version: z.string().min(1).max(128), source: debugPathSchema })
+      ])
+      .optional()
+  })
 )
 
 export function registerNodeDebugHandlers(store: Store, ipc: IpcHandleRegistrar): void {
   registerWorkspaceDebugHandlers(store, ipc, 'nodeDebug', startSchema, async (args, root) => {
-    const [entry, cwd, node, breakpoints] = await Promise.all([
+    const [entry, cwd, breakpoints] = await Promise.all([
       authorizeDebugPath(root, args.entry),
       authorizeDebugPath(root, args.cwd),
-      resolveExecutableCommandAsync('node'),
       authorizeDebugBreakpoints(root, args.breakpoints)
     ])
+    const node = await resolveNodeDebugRuntime(cwd, args.runtime)
     if (!node) {
       throw new Error('Install Node.js on this desktop host to debug a Node program.')
     }

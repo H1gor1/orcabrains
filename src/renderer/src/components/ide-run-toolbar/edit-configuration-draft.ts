@@ -26,6 +26,7 @@ export type EditorFormDraft = {
   composeService: string
   nodeEntry: string
   nodeArgs: string
+  runtimeVersion: string
 }
 
 export function createDraftFromKind(kind: RunConfigurationKind, name = ''): EditorFormDraft {
@@ -53,7 +54,8 @@ export function createDraftFromKind(kind: RunConfigurationKind, name = ''): Edit
     composeProject: '',
     composeService: '',
     nodeEntry: '',
-    nodeArgs: ''
+    nodeArgs: '',
+    runtimeVersion: ''
   }
 }
 
@@ -74,7 +76,8 @@ export function createDraftFromConfiguration(
     composeProject: config.dockerCompose?.project ?? '',
     composeService: config.dockerCompose?.service ?? '',
     nodeEntry: config.node?.entry ?? '',
-    nodeArgs: config.node?.args.join('\n') ?? ''
+    nodeArgs: config.node?.args.join('\n') ?? '',
+    runtimeVersion: config.runtimeVersion ?? config.java?.javaHome ?? ''
   }
 }
 
@@ -95,7 +98,9 @@ export function validateAndBuildConfiguration(
     name,
     command: current.command.trim(),
     directory,
-    kind: current.kind
+    kind: current.kind,
+    ...((current.kind === 'java' || current.kind === 'spring-boot' || current.kind === 'node') &&
+      current.runtimeVersion.trim() && { runtimeVersion: current.runtimeVersion.trim() })
   }
 
   if (current.kind === 'java' || current.kind === 'spring-boot') {
@@ -106,7 +111,11 @@ export function validateAndBuildConfiguration(
       return { configuration: base }
     }
     try {
-      const { cwd: _cwd, ...target } = prepareJavaLaunch(current.javaDraft, directory, t)
+      const { cwd: _cwd, ...target } = prepareJavaLaunch(
+        { ...current.javaDraft, javaHome: '' },
+        directory,
+        t
+      )
       base.java = target
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) }

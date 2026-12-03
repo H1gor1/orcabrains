@@ -47,10 +47,24 @@ type WorkspaceDebugSession = {
 
 type DebugWorkspace = { worktreeId: string; worktreePath: string }
 
-function assertMainFrame(event: IpcMainInvokeEvent): void {
+export function assertDebugMainFrame(event: IpcMainInvokeEvent): void {
   if (!isTrustedUIRenderer(event.sender) || event.senderFrame !== event.sender.mainFrame) {
     throw new Error('Debugging is available from the main Orca window.')
   }
+}
+
+export async function authorizeLocalDebugWorkspace(
+  store: Store,
+  worktreePath: string
+): Promise<string> {
+  if (!isAbsolute(worktreePath) || isWslUncPath(worktreePath)) {
+    throw new Error('Debugging requires a local desktop workspace.')
+  }
+  const root = await authorizeWorkspaceRoot(store, worktreePath)
+  if (isWslUncPath(root)) {
+    throw new Error('Debugging requires a local desktop workspace.')
+  }
+  return root
 }
 
 async function resolveCanonicalPath(targetPath: string): Promise<string> {
@@ -150,17 +164,11 @@ export function registerWorkspaceDebugHandlers<Input extends DebugWorkspace>(
   const hookedOwners = new Set<number>()
 
   ipc.handle(`${prefix}:start`, async (event, input: unknown) => {
-    assertMainFrame(event)
+    assertDebugMainFrame(event)
     const args = schema.parse(input)
-    if (!isAbsolute(args.worktreePath) || isWslUncPath(args.worktreePath)) {
-      throw new Error('Debugging requires a local desktop workspace.')
-    }
-    const root = await authorizeWorkspaceRoot(store, args.worktreePath)
-    if (isWslUncPath(root)) {
-      throw new Error('Debugging requires a local desktop workspace.')
-    }
+    const root = await authorizeLocalDebugWorkspace(store, args.worktreePath)
     const launch = await prepare(args, root)
-    assertMainFrame(event)
+    assertDebugMainFrame(event)
     const owner = event.sender.id
     const key = `${owner}:${args.worktreeId}`
     if (sessions.get(key)?.session.active) {
@@ -188,13 +196,13 @@ export function registerWorkspaceDebugHandlers<Input extends DebugWorkspace>(
     sessions.set(key, { owner, session: launch() })
   })
   ipc.handle(`${prefix}:read`, (event, input: unknown) => {
-    assertMainFrame(event)
+    assertDebugMainFrame(event)
     const key = `${event.sender.id}:${worktreeIdSchema.parse(input)}`
     const snapshot = sessions.get(key)?.session.snapshot
     return snapshot ? { ...snapshot, output: stripVTControlCharacters(snapshot.output) } : null
   })
   ipc.handle(`${prefix}:command`, async (event, input: unknown, commandInput: unknown) => {
-    assertMainFrame(event)
+    assertDebugMainFrame(event)
     const key = `${event.sender.id}:${worktreeIdSchema.parse(input)}`
     await sessions.get(key)?.session.command(commandSchema.parse(commandInput))
   })

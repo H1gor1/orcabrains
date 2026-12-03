@@ -1,3 +1,5 @@
+import type { NodeRunToolchain } from '../node-runtime/node-run-toolchain-command'
+
 export type NodeDebugTarget = {
   entry: string
   cwd: string
@@ -10,6 +12,7 @@ export type NodeDebugStart = NodeDebugTarget & {
   worktreeId: string
   worktreePath: string
   breakpoints: NodeDebugBreakpoint[]
+  runtime?: NodeRunToolchain
 }
 
 export type NodeDebugCommand = 'pause' | 'resume' | 'stepOver' | 'stepInto' | 'stepOut' | 'stop'

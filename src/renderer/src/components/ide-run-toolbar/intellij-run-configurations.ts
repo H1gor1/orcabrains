@@ -193,19 +193,18 @@ export function convertIntelliJRunConfiguration(
       ...configuration,
       directory: launch.directory,
       command: launch.executable
-        ? buildRunShellCommand(
-            launch.executable,
-            launch.args,
-            context.isWindows,
-            launch.homeRelativeExecutable
-          )
+        ? buildRunShellCommand(launch.executable, launch.args, context.isWindows)
         : '',
       kind: launch.kind ?? kind,
       java: launch.java,
       node: launch.node,
+      ...(launch.runtimeVersion ? { runtimeVersion: launch.runtimeVersion } : {}),
       projectFile: {
         path: sourcePath,
         type,
+        ...(moduleName ? { moduleName } : {}),
+        ...(module ? { moduleDirectory: module.directory } : {}),
+        ...(launch.homeRelativeRuntime ? { homeRelativeRuntime: true } : {}),
         ...(hasCustomEnvironment ? { env, envFiles } : {})
       }
     }

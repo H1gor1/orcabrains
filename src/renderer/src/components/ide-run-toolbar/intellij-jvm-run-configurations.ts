@@ -1,4 +1,3 @@
-import { joinPath } from '@/lib/path'
 import type { WorkspaceProjectModule } from '@/components/right-sidebar/services/service-workspace'
 import {
   ideaOption,
@@ -104,20 +103,15 @@ export function resolveIntelliJJvmLaunch(
         : null
     return wrapperPath ? paths.fullPath(wrapperPath) : fallback
   }
-  const javaHome =
+  const runtimeVersion =
     option('ALTERNATIVE_JRE_PATH_ENABLED') === 'true'
-      ? paths.expanded(option('ALTERNATIVE_JRE_PATH'))
+      ? paths.expand(option('ALTERNATIVE_JRE_PATH').trim())
       : ''
-  if (javaHome && !/[\\/]/.test(javaHome)) {
-    throw new Error('The configured IntelliJ JRE is an SDK name. Use a JRE path instead.')
-  }
-  if (javaHome && !['JarApplication', 'Application'].includes(type)) {
-    throw new Error('The configured Java build cannot use the custom IntelliJ JRE.')
-  }
   const launch = (executable: string, args: string[], cwd = directory): IntelliJLaunch => ({
     executable,
     args,
-    directory: cwd
+    directory: cwd,
+    ...(runtimeVersion ? { runtimeVersion } : {})
   })
 
   if (type === 'JarApplication' && option('JAR_PATH')) {
@@ -127,7 +121,6 @@ export function resolveIntelliJJvmLaunch(
       java: {
         mainClass: '',
         jar: paths.fullPath(option('JAR_PATH')),
-        ...(javaHome && /[\\/]/.test(javaHome) ? { javaHome } : {}),
         classpath: [],
         sourceRoots: [],
         vmArgs: vm,
@@ -184,10 +177,6 @@ export function resolveIntelliJJvmLaunch(
     return { ...launch(wrapper('mvnw', 'mvn'), args, buildDirectory), kind: 'spring-boot' }
   }
   if (type === 'Application' && maven && option('MAIN_CLASS_NAME')) {
-    const executable =
-      javaHome && /[\\/]/.test(javaHome)
-        ? joinPath(javaHome, isWindows ? 'bin/java.exe' : 'bin/java')
-        : 'java'
     const args = [
       ...vm,
       '-classpath',
@@ -201,7 +190,7 @@ export function resolveIntelliJJvmLaunch(
         [
           'compile',
           'exec:exec',
-          `-Dexec.executable=${executable}`,
+          '-Dexec.executable=java',
           `-Dexec.workingdir=${paths.fullPath(directory)}`,
           `-Dexec.args=${jvmOptions(args)}`
         ],

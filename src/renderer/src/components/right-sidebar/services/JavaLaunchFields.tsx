@@ -15,11 +15,13 @@ import type { JavaLaunchDraft } from './java-launch-configuration'
 export function JavaLaunchFields({
   draft,
   onChange,
-  disabled = false
+  disabled = false,
+  showJavaHome = true
 }: {
   draft: JavaLaunchDraft
   onChange: (draft: JavaLaunchDraft) => void
   disabled?: boolean
+  showJavaHome?: boolean
 }): React.JSX.Element {
   const id = useId()
   const t = useTranslate()
@@ -135,26 +137,28 @@ export function JavaLaunchFields({
           </p>
         </div>
       ))}
-      <div className="space-y-1">
-        <Label htmlFor={`${id}-javaHome`} variant="settings">
-          {t('ide.debug.java.jdkHome', 'JDK home (optional)')}
-        </Label>
-        <Input
-          id={`${id}-javaHome`}
-          density="compact"
-          variant="code"
-          disabled={disabled}
-          value={draft.javaHome}
-          aria-describedby={`${id}-javaHome-hint`}
-          onChange={(event) => onChange({ ...draft, javaHome: event.target.value })}
-        />
-        <p id={`${id}-javaHome-hint`} className="text-xs text-muted-foreground">
-          {t(
-            'ide.debug.java.jdkHomeHint',
-            'Enter an absolute JDK path or leave blank to use JAVA_HOME or PATH.'
-          )}
-        </p>
-      </div>
+      {showJavaHome && (
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-javaHome`} variant="settings">
+            {t('ide.debug.java.jdkHome', 'JDK home (optional)')}
+          </Label>
+          <Input
+            id={`${id}-javaHome`}
+            density="compact"
+            variant="code"
+            disabled={disabled}
+            value={draft.javaHome}
+            aria-describedby={`${id}-javaHome-hint`}
+            onChange={(event) => onChange({ ...draft, javaHome: event.target.value })}
+          />
+          <p id={`${id}-javaHome-hint`} className="text-xs text-muted-foreground">
+            {t(
+              'ide.debug.java.jdkHomeHint',
+              'Enter an absolute JDK path or leave blank to use JAVA_HOME or PATH.'
+            )}
+          </p>
+        </div>
+      )}
     </>
   )
 }

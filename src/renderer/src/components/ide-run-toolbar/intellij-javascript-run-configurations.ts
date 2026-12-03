@@ -13,10 +13,10 @@ import {
 function resolveNodeInterpreter(
   raw: string,
   paths: IntelliJRunPaths
-): Pick<IntelliJLaunch, 'executable' | 'homeRelativeExecutable'> {
+): Pick<IntelliJLaunch, 'runtimeVersion' | 'homeRelativeRuntime'> {
   const interpreter = raw.trim()
-  if (!interpreter || interpreter === 'project') {
-    return { executable: 'node' }
+  if (!interpreter || /^(?:project|node)$/i.test(interpreter)) {
+    return {}
   }
   const home = /^\$USER_HOME\$[\\/](.+)$/.exec(interpreter)
   if (home) {
@@ -24,9 +24,9 @@ function resolveNodeInterpreter(
     if (!relative) {
       throw new Error('The configuration uses an invalid home-relative Node.js runtime.')
     }
-    return { executable: relative, homeRelativeExecutable: true }
+    return { runtimeVersion: relative, homeRelativeRuntime: true }
   }
-  return { executable: paths.expanded(interpreter) }
+  return { runtimeVersion: paths.expanded(interpreter) }
 }
 
 export function resolveJavaScriptTests(
@@ -75,6 +75,7 @@ export function resolveJavaScriptTests(
     }
   }
   return {
+    executable: 'node',
     ...resolveNodeInterpreter(value('node-interpreter'), paths),
     args,
     directory,
@@ -97,6 +98,7 @@ export function resolveKarma(element: Element, paths: IntelliJRunPaths): Intelli
     throw new Error('The Karma configuration file is missing.')
   }
   return {
+    executable: 'node',
     ...resolveNodeInterpreter(value('node-interpreter'), paths),
     directory,
     kind: 'node',
@@ -112,10 +114,6 @@ export function resolveKarma(element: Element, paths: IntelliJRunPaths): Intelli
 
 export function resolveNpm(element: Element, paths: IntelliJRunPaths): IntelliJLaunch {
   const value = (name: string): string => ideaValue(element, name)
-  const interpreter = value('node-interpreter')
-  if (interpreter && !['project', 'node'].includes(interpreter)) {
-    throw new Error('npm with a custom Node.js runtime is unavailable.')
-  }
   const packageJson = value('package-json')
   const directory = packageJson ? projectParentPath(paths.workspacePath(packageJson)) : ''
   const managerValue = value('package-manager')
@@ -135,6 +133,7 @@ export function resolveNpm(element: Element, paths: IntelliJRunPaths): IntelliJL
   }
   return {
     executable: manager === 'project' ? 'npm' : manager || 'npm',
+    ...resolveNodeInterpreter(value('node-interpreter'), paths),
     args: [command, ...scripts, ...paths.words(value('arguments'))],
     directory,
     kind: 'node'
@@ -151,14 +150,12 @@ export function resolveNode(element: Element, paths: IntelliJRunPaths): IntelliJ
   const entry = paths.fullPath(entryValue)
   const args = paths.words(value('application-parameters'))
   const options = paths.words(value('node-parameters'))
-  const customInterpreter = interpreter && !['project', 'node'].includes(interpreter)
   return {
+    executable: 'node',
     ...resolveNodeInterpreter(interpreter, paths),
     args: [...options, entry, ...args],
     directory: paths.workspacePath(value('working-dir')),
     kind: 'node',
-    ...(!options.length && !customInterpreter
-      ? { node: { entry: paths.workspacePath(entryValue), args } }
-      : {})
+    ...(!options.length ? { node: { entry: paths.workspacePath(entryValue), args } } : {})
   }
 }

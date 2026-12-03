@@ -32130,6 +32130,13 @@
     }
   },
   "ide": {
+    "toolbar": {
+      "nodeRuntimeOverride": "Runtime do Node.js (opcional)",
+      "javaRuntimeOverride": "JDK (opcional)",
+      "nodeRuntimePlaceholder": "Versão ou caminho absoluto do executável",
+      "javaRuntimePlaceholder": "Versão, nome do SDK ou diretório absoluto do JDK",
+      "runtimeInheritsModule": "Deixe em branco para usar o runtime do módulo."
+    },
     "runEditor": {
       "pendingEdits": "Aplique as alterações no XML antes de trocar de configuração.",
       "copyName": "Cópia de {{name}}",
@@ -32226,6 +32233,7 @@
     },
     "services": {
       "title": "Serviços",
+      "invalidNodeVersion": "A versão do Node.js “{{version}}” em {{source}} é inválida.",
       "moduleActions": "Ações do módulo",
       "refreshModules": "Atualizar módulos",
       "modules": "Módulos",

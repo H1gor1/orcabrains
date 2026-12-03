@@ -11,7 +11,8 @@ export type IntelliJRunPaths = ReturnType<typeof createIntelliJRunPaths>
 
 export type IntelliJLaunch = {
   executable: string
-  homeRelativeExecutable?: boolean
+  runtimeVersion?: string
+  homeRelativeRuntime?: boolean
   args: string[]
   directory: string
   kind?: RunConfiguration['kind']

@@ -12,6 +12,7 @@ import source from './OrcaJavaDebugger.java?raw'
 
 type JavaDebugLaunch = {
   java: string
+  debuggerJava: string
   root: string
   cwd: string
   mainClass: string
@@ -28,7 +29,7 @@ const startupTimeout = 25_000
 const commandTimeout = 8_000
 
 function encodeLaunch(launch: JavaDebugLaunch): string {
-  const fields = [launch.root, launch.cwd, launch.mainClass, launch.jar ?? '']
+  const fields = [launch.root, launch.cwd, launch.java, launch.mainClass, launch.jar ?? '']
   for (const list of [launch.classpath, launch.sourceRoots, launch.vmArgs, launch.args]) {
     fields.push(String(list.length), ...list)
   }
@@ -97,7 +98,7 @@ export class JavaDebugSession {
       ...env
     } = process.env
     const child = spawnProcess({
-      program: launch.java,
+      program: launch.debuggerJava,
       args: ['--add-modules', 'jdk.jdi', '-cp', dir, file, basename(dir)],
       env,
       cwd: tmpdir(),
