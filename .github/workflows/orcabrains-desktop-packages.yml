@@ -1,0 +1,100 @@
+name: OrcaBrains Desktop Packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+            arguments: --linux AppImage --x64
+            artifact: orcabrains-linux.AppImage
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            arguments: --linux AppImage --arm64
+            artifact: orcabrains-linux-arm64.AppImage
+          - target: windows-x64
+            runner: windows-2022
+            arguments: --win nsis --x64
+            artifact: orcabrains-windows-x64-setup.exe
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_LINUX_ARM64_RELEASE: ${{ matrix.target == 'linux-arm64' && '1' || '0' }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        id: node
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Prepare Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool
+          npm install -g node-gyp@11.5.0
+          echo "npm_config_node_gyp=$(npm root -g)/node-gyp/bin/node-gyp.js" >> "$GITHUB_ENV"
+      - name: Prepare Windows Rust
+        if: runner.os == 'Windows'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          command: pnpm install --frozen-lockfile
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_wait_seconds: 15
+      - uses: ./.github/actions/install-mobile-dependencies
+      - uses: ./.github/actions/prepare-native-runtime
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.node.outputs.node-version }}
+      - uses: ./.github/actions/prepare-wayland-clipboard
+        if: runner.os == 'Linux'
+        with:
+          save-cache: 'true'
+      - name: Build desktop assets
+        run: pnpm build:desktop:assets
+      - name: Build Windows launchers
+        if: runner.os == 'Windows'
+        run: pnpm build:native
+      - name: Package desktop
+        shell: bash
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs ${{ matrix.arguments }} --publish never
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            mv dist/orca-windows-setup.exe "dist/${{ matrix.artifact }}"
+          fi
+          test -s "dist/${{ matrix.artifact }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orcabrains-${{ matrix.target }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
