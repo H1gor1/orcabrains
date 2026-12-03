@@ -32112,6 +32112,22 @@
       "none": "O Orca não encontrou nenhum servidor que possa adicionar. Servidores SSE, servidores com cliente OAuth próprio ou filtros de ferramentas e valores lidos do ambiente (${VAR}) não são suportados."
     }
   },
+  "ide": {
+    "services": {
+      "title": "Serviços",
+      "moduleActions": "Ações do módulo",
+      "refreshModules": "Atualizar módulos",
+      "modules": "Módulos",
+      "scanning": "Buscando arquivos de projeto…",
+      "noModules": "Nenhum módulo de projeto encontrado.",
+      "partialModules": "Alguns arquivos de projeto ou declarações de módulos não puderam ser lidos.",
+      "ideaExport": "Gerar .idea",
+      "ideaExporting": "Gerando .idea…",
+      "ideaCreated": "Arquivos de módulo do IntelliJ gerados.",
+      "ideaExists": "Este espaço de trabalho já tem um arquivo .idea/modules.xml.",
+      "ideaExportFailed": "Não foi possível gerar os arquivos de módulo do IntelliJ."
+    }
+  },
   "activityInbox": {
     "accessRequest": "{{name}} pediu acesso",
     "accessContext": "Solicitação de acesso · {{source}}",

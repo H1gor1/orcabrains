@@ -12,11 +12,11 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import type { ProjectModule } from '@/components/right-sidebar/services/discover-project-modules'
 import {
   discoverWorkspaceModules,
   resolveServiceWorkspace,
-  type ServiceWorkspace
+  type ServiceWorkspace,
+  type WorkspaceProjectModule
 } from '@/components/right-sidebar/services/service-workspace'
 import {
   updateRunConfiguration,
@@ -103,7 +103,7 @@ function EditConfigurationsDialogBody({
     return existing ? createDraftFromConfiguration(existing, false) : null
   })
   const [error, setError] = useState('')
-  const [detectedModules, setDetectedModules] = useState<ProjectModule[]>([])
+  const [detectedModules, setDetectedModules] = useState<WorkspaceProjectModule[]>([])
   const [detectedCompose, setDetectedCompose] = useState<DetectedComposeFile[]>([])
 
   useEffect(() => {

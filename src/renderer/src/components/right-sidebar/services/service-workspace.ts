@@ -5,8 +5,16 @@ import { readRuntimeDirectory } from '@/runtime/files/reads/runtime-directory-re
 import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { statRuntimePath } from '@/runtime/files/metadata/runtime-file-metadata-client'
+import type { DirEntry } from '../../../../../shared/file-listing/directory-entry'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { discoverProjectModules } from './discover-project-modules'
+import { discoverProjectModules, type ProjectModule } from './discover-project-modules'
+import {
+  discoverIntelliJModules,
+  generateIntelliJMetadata,
+  type IntelliJProjectModule
+} from './workspace-intellij-metadata'
+
+export type WorkspaceProjectModule = ProjectModule | IntelliJProjectModule
 
 export type ServiceWorkspace = {
   key: string
@@ -50,28 +58,65 @@ function fileContext(workspace: ServiceWorkspace): RuntimeFileOperationArgs {
   }
 }
 
-export function discoverWorkspaceModules(workspace: ServiceWorkspace, signal: AbortSignal) {
+export async function discoverWorkspaceModules(workspace: ServiceWorkspace, signal: AbortSignal) {
   const context = fileContext(workspace)
-  return discoverProjectModules(
-    {
-      directory: (path) => readRuntimeDirectory(context, joinPath(workspace.path, path)),
-      manifest: async (relativePath) => {
-        const filePath = joinPath(workspace.path, relativePath)
-        const info = await statRuntimePath(context, filePath)
-        if (info.isDirectory || info.size > 256 * 1024) {
-          throw new Error('Project manifest is too large')
-        }
-        const content = await readRuntimeFileContent({
-          target: context.target,
-          connectionId: context.connectionId,
-          worktreeId: workspace.worktreeId,
-          filePath,
-          relativePath
+  const listings = new Map<string, Promise<DirEntry[]>>()
+  const files = {
+    directory: (path: string) => {
+      signal.throwIfAborted()
+      let listing = listings.get(path)
+      if (!listing) {
+        listing = readRuntimeDirectory(context, joinPath(workspace.path, path), {
+          followSymlinks: false
         })
-        return content.isBinary ? '' : content.content
+        listings.set(path, listing)
       }
+      return listing
     },
-    signal
+    manifest: async (relativePath: string) => {
+      signal.throwIfAborted()
+      const filePath = joinPath(workspace.path, relativePath)
+      const info = await statRuntimePath(context, filePath)
+      if (info.isDirectory || info.size > 256 * 1024) {
+        throw new Error('Project manifest is too large')
+      }
+      signal.throwIfAborted()
+      const content = await readRuntimeFileContent({
+        target: context.target,
+        connectionId: context.connectionId,
+        worktreeId: workspace.worktreeId,
+        filePath,
+        relativePath
+      })
+      return content.isBinary ? '' : content.content
+    }
+  }
+  const [detected, intellij] = await Promise.all([
+    discoverProjectModules(files, signal),
+    discoverIntelliJModules(files, signal)
+  ])
+  const modules: WorkspaceProjectModule[] = [...detected.modules]
+  const directories = new Set(modules.map((module) => module.directory))
+  for (const module of intellij.modules) {
+    if (!directories.has(module.directory)) {
+      directories.add(module.directory)
+      modules.push(module)
+    }
+  }
+  return {
+    modules,
+    incomplete: detected.incomplete || intellij.incomplete,
+    hasIntelliJMetadata: intellij.hasIntelliJMetadata
+  }
+}
+
+export function exportWorkspaceIntelliJMetadata(
+  workspace: ServiceWorkspace,
+  modules: readonly WorkspaceProjectModule[]
+) {
+  return generateIntelliJMetadata(
+    fileContext(workspace),
+    modules.filter((module) => module.kind !== 'IntelliJ')
   )
 }
 

@@ -14,7 +14,7 @@ import {
   createJavaLaunchDraft,
   javaModuleTarget
 } from '@/components/right-sidebar/services/java-launch-configuration'
-import type { ProjectModule } from '@/components/right-sidebar/services/discover-project-modules'
+import type { WorkspaceProjectModule } from '@/components/right-sidebar/services/service-workspace'
 import {
   inferRunConfigurationKind,
   RUN_CONFIGURATION_KINDS,
@@ -36,7 +36,7 @@ export function EditConfigurationsSidebar({
 }: {
   configurations: RunConfiguration[]
   draft: EditorFormDraft | null
-  detectedModules: ProjectModule[]
+  detectedModules: WorkspaceProjectModule[]
   detectedCompose: DetectedComposeFile[]
   onSelectExisting: (config: RunConfiguration) => void
   onCreateNew: (kind: RunConfigurationKind, customDraft?: Partial<EditorFormDraft>) => void
@@ -203,14 +203,15 @@ export function EditConfigurationsSidebar({
                 </li>
               ))}
               {detectedModules.map((mod) => {
-                if (mod.kind === 'JavaScript') {
+                if (mod.kind === 'JavaScript' || mod.kind === 'IntelliJ') {
                   const defaultScript = mod.commands[0]
+                  const kind = mod.kind === 'JavaScript' ? 'node' : 'shell'
                   return (
-                    <li key={`js:${mod.directory}:${mod.name}`}>
+                    <li key={`${mod.kind}:${mod.directory}:${mod.name}`}>
                       <button
                         type="button"
                         onClick={() =>
-                          onCreateNew(defaultScript ? 'shell' : 'node', {
+                          onCreateNew(defaultScript ? 'shell' : kind, {
                             name: defaultScript ? `${mod.name}: ${defaultScript.name}` : mod.name,
                             directory: mod.directory,
                             command: defaultScript?.command ?? ''
@@ -218,7 +219,7 @@ export function EditConfigurationsSidebar({
                         }
                         className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
                       >
-                        <RunConfigurationIcon kind="node" />
+                        <RunConfigurationIcon kind={kind} />
                         <span className="truncate">
                           {mod.name} ({mod.directory || '.'})
                         </span>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Box, ChevronRight, Ellipsis, RefreshCw } from 'lucide-react'
+import { Box, ChevronRight, Ellipsis, FileCode, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -10,8 +11,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ProjectModule } from './discover-project-modules'
-import { discoverWorkspaceModules, type ServiceWorkspace } from './service-workspace'
+import {
+  discoverWorkspaceModules,
+  exportWorkspaceIntelliJMetadata,
+  type ServiceWorkspace,
+  type WorkspaceProjectModule
+} from './service-workspace'
 
 export function ProjectModulesSection({
   workspace,
@@ -25,9 +30,11 @@ export function ProjectModulesSection({
   const t = useTranslate()
   const [open, setOpen] = useState(true)
   const [revision, setRevision] = useState(0)
+  const [exporting, setExporting] = useState(false)
   const [scan, setScan] = useState<{
     revision: number
-    modules: ProjectModule[]
+    modules: WorkspaceProjectModule[]
+    hasIntelliJMetadata?: boolean
     incomplete?: boolean
     error?: string
   }>()
@@ -55,6 +62,31 @@ export function ProjectModulesSection({
   const moduleAction = t('ide.services.moduleActions', 'Module actions')
   const refresh = t('ide.services.refreshModules', 'Refresh modules')
 
+  function exportIntelliJMetadata(): void {
+    if (exporting || scanning || scan.hasIntelliJMetadata || !scan.modules.length) {
+      return
+    }
+    setExporting(true)
+    void exportWorkspaceIntelliJMetadata(workspace, scan.modules)
+      .then((result) => {
+        if (result === 'generated') {
+          toast.success(t('ide.services.ideaCreated', 'IntelliJ module files generated.'))
+        } else {
+          toast.info(t('ide.services.ideaExists', 'This workspace already has .idea/modules.xml.'))
+        }
+        setRevision((value) => value + 1)
+      })
+      .catch((error: unknown) => {
+        toast.error(
+          t('ide.services.ideaExportFailed', 'Could not generate IntelliJ module files.'),
+          {
+            description: error instanceof Error ? error.message : String(error)
+          }
+        )
+      })
+      .finally(() => setExporting(false))
+  }
+
   return (
     <section className="border-b py-2">
       <Collapsible open={open} onOpenChange={setOpen}>
@@ -71,7 +103,7 @@ export function ProjectModulesSection({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={refresh}
-                disabled={scanning}
+                disabled={scanning || exporting}
                 onClick={() => {
                   setOpen(true)
                   setRevision((value) => value + 1)
@@ -87,7 +119,7 @@ export function ProjectModulesSection({
           <div className="px-2">
             {scanning && (
               <p className="px-2 py-1.5 text-xs text-muted-foreground" role="status">
-                {t('ide.services.scanning', 'Scanning manifests…')}
+                {t('ide.services.scanning', 'Scanning project files…')}
               </p>
             )}
             {!scanning && scan.error && (
@@ -97,13 +129,31 @@ export function ProjectModulesSection({
             )}
             {!scanning && !scan.error && !scan.modules.length && (
               <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                {t('ide.services.noModules', 'No Maven, Gradle, or JavaScript modules found.')}
+                {t('ide.services.noModules', 'No project modules found.')}
               </p>
             )}
             {!scanning && scan.incomplete && (
               <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                {t('ide.services.partialModules', 'Some module declarations could not be scanned.')}
+                {t(
+                  'ide.services.partialModules',
+                  'Some project files or module declarations could not be scanned.'
+                )}
               </p>
+            )}
+            {!scanning && !scan.hasIntelliJMetadata && scan.modules.length > 0 && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="my-1"
+                disabled={exporting}
+                onClick={exportIntelliJMetadata}
+              >
+                <FileCode />
+                {exporting
+                  ? t('ide.services.ideaExporting', 'Generating .idea…')
+                  : t('ide.services.ideaExport', 'Generate .idea')}
+              </Button>
             )}
             <ul>
               {scan?.modules.map((module) => {
@@ -132,7 +182,7 @@ export function ProjectModulesSection({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        {onConfigureJava && kind !== 'JavaScript' && (
+                        {onConfigureJava && (kind === 'Maven' || kind === 'Gradle') && (
                           <DropdownMenuItem
                             onSelect={() => onConfigureJava(module.name, module.directory, kind)}
                           >

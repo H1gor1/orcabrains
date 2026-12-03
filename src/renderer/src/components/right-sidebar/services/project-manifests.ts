@@ -21,63 +21,34 @@ function xmlChild(element: Element, name: string): Element | undefined {
   return Array.from(element.children).find((child) => child.localName === name)
 }
 
-export function readMavenManifest(text: string): { name: string; modules: string[] } | null {
-  const root = new DOMParser().parseFromString(text, 'application/xml').documentElement
-  if (root.localName !== 'project' || root.getElementsByTagName('parsererror').length) {
+export function readMavenManifest(
+  text: string
+): { name: string; modules: string[]; incomplete: boolean } | null {
+  const xml = new DOMParser().parseFromString(text, 'application/xml')
+  const root = xml.documentElement
+  if (root?.localName !== 'project' || xml.getElementsByTagName('parsererror').length) {
     return null
   }
-  const modules = xmlChild(root, 'modules')
+  const modules = Array.from(xmlChild(root, 'modules')?.children ?? [])
+    .filter((child) => child.localName === 'module')
+    .map((child) => child.textContent?.trim() ?? '')
+  const profiles = Array.from(xmlChild(root, 'profiles')?.children ?? [])
   return {
     name: xmlChild(root, 'artifactId')?.textContent?.trim() ?? '',
-    modules: Array.from(modules?.children ?? [])
-      .filter((child) => child.localName === 'module')
-      .map((child) => child.textContent?.trim() ?? '')
-      .filter(Boolean)
+    modules: modules.filter(Boolean),
+    incomplete: modules.includes('') || profiles.some((profile) => xmlChild(profile, 'modules'))
   }
 }
 
-export function readGradleSettings(text: string): {
-  name: string
-  projects: { name: string; directory: string; includedBuild: boolean }[]
-} {
-  const code = text.replace(
-    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
-    (token) => (token.startsWith('/') ? token.replace(/[^\r\n]/g, ' ') : token)
-  )
-  const name = code.match(/^\s*rootProject\.name\s*=\s*["']([^"'$]+)["']/m)?.[1] ?? ''
-  const projectDirs = new Map<string, string>()
-  for (const match of code.matchAll(
-    /^\s*project\(\s*["']([^"'$]+)["']\s*\)\.projectDir\s*=\s*file\(\s*["']([^"'$]+)["']\s*\)/gm
-  )) {
-    projectDirs.set(match[1].replace(/^:/, ''), match[2])
+function workspaceStrings(value: unknown): { values: string[]; incomplete: boolean } {
+  if (value === undefined) {
+    return { values: [], incomplete: false }
   }
-  const projects: ReturnType<typeof readGradleSettings>['projects'] = []
-  for (const match of code.matchAll(
-    /^\s*(include|includeBuild)\b[\t ]*(?:\(([\s\S]*?)\)|([^\r\n]+))/gm
-  )) {
-    const includedBuild = match[1] === 'includeBuild'
-    const args = match[2] ?? match[3]
-    if (!/^\s*["'][^"'$]+["'](?:\s*,\s*["'][^"'$]+["'])*\s*,?\s*$/.test(args)) {
-      continue
-    }
-    for (const [, rawPath] of args.matchAll(/["']([^"']+)["']/g)) {
-      const project = rawPath.replace(/^:/, '')
-      projects.push({
-        name: includedBuild ? '' : (project.split(':').at(-1) ?? ''),
-        directory: includedBuild
-          ? rawPath
-          : (projectDirs.get(project) ?? project.replace(/:/g, '/')),
-        includedBuild
-      })
-    }
+  if (!Array.isArray(value)) {
+    return { values: [], incomplete: true }
   }
-  return { name, projects }
-}
-
-function strings(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : []
+  const values = value.filter((entry): entry is string => typeof entry === 'string')
+  return { values, incomplete: values.length !== value.length }
 }
 
 export function readPackageManifest(text: string): {
@@ -85,15 +56,18 @@ export function readPackageManifest(text: string): {
   workspaces: string[]
   packageManager: string
   scripts: string[]
+  incomplete: boolean
 } | null {
   try {
     const data = JSON.parse(text)
     if (data === null || typeof data !== 'object' || Array.isArray(data)) {
       return null
     }
+    const workspaces = workspaceStrings(data.workspaces?.packages ?? data.workspaces)
     return {
       name: typeof data.name === 'string' ? data.name : '',
-      workspaces: strings(data.workspaces?.packages ?? data.workspaces),
+      workspaces: workspaces.values,
+      incomplete: workspaces.incomplete,
       packageManager:
         typeof data.packageManager === 'string' ? data.packageManager.split('@')[0] : '',
       scripts: Object.keys(data.scripts ?? {}).filter(
@@ -105,10 +79,17 @@ export function readPackageManifest(text: string): {
   }
 }
 
-export function readPnpmWorkspaces(text: string): string[] {
+export function readPnpmWorkspaces(text: string): ReturnType<typeof workspaceStrings> {
   try {
-    return strings(parseYaml(text, { maxAliasCount: 0 })?.packages)
+    const data: unknown = parseYaml(text, { maxAliasCount: 0 })
+    if (data === null) {
+      return { values: [], incomplete: false }
+    }
+    if (typeof data !== 'object' || Array.isArray(data)) {
+      return { values: [], incomplete: true }
+    }
+    return workspaceStrings('packages' in data ? data.packages : undefined)
   } catch {
-    return []
+    return { values: [], incomplete: true }
   }
 }
