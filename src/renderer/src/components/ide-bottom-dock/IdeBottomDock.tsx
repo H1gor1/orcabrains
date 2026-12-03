@@ -148,11 +148,55 @@ export function IdeBottomDock(): React.JSX.Element {
   return (
     <section
       aria-label={t('ide.bottomDock.ariaLabel', 'Tool Windows')}
-      className="flex shrink-0 flex-col bg-background"
+      className="flex shrink-0 bg-background"
       data-ide-bottom-dock=""
     >
       <div
-        className={open ? 'flex flex-col border-t border-border' : 'hidden'}
+        className={cn(
+          'flex shrink-0 items-center gap-0.5 border-border bg-tab-bar',
+          open
+            ? 'w-8 flex-col justify-end border-t border-r py-1'
+            : 'h-7 w-fit max-w-full rounded-tr-md border-t border-r px-1'
+        )}
+      >
+        {tabs.map((tab) => {
+          const isOpen = open && activeTab === tab.id
+          return (
+            <Tooltip key={tab.id}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={tab.label}
+                  aria-pressed={isOpen}
+                  onClick={() => toggleTab(tab.id)}
+                  className={cn(
+                    'relative inline-flex size-6 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    isOpen
+                      ? 'bg-accent font-medium text-foreground'
+                      : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
+                  )}
+                >
+                  {tab.icon}
+                  {tab.running && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0.5 bottom-0.5 size-1.5 rounded-full bg-status-success"
+                    />
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side={open ? 'right' : 'top'} sideOffset={4}>
+                <span className="inline-flex items-center gap-2">
+                  <span>{tab.label}</span>
+                  <ShortcutKeyCombo keys={tab.shortcutKeys} size="compact" />
+                </span>
+              </TooltipContent>
+            </Tooltip>
+          )
+        })}
+      </div>
+      <div
+        className={open ? 'flex min-w-0 flex-1 flex-col border-t border-border' : 'hidden'}
         style={open ? { height: displayHeight } : undefined}
         aria-hidden={!open}
       >
@@ -238,41 +282,6 @@ export function IdeBottomDock(): React.JSX.Element {
             <IdeDebugToolWindow />
           </div>
         </div>
-      </div>
-
-      <div className="flex h-7 shrink-0 items-center gap-1 border-t border-border bg-tab-bar px-2">
-        {tabs.map((tab) => {
-          const isOpen = open && activeTab === tab.id
-          return (
-            <Tooltip key={tab.id}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-pressed={isOpen}
-                  onClick={() => toggleTab(tab.id)}
-                  className={cn(
-                    'inline-flex h-5 items-center gap-1.5 rounded-sm px-2 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    isOpen
-                      ? 'bg-accent font-medium text-foreground'
-                      : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
-                  )}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {tab.running && (
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-status-success" />
-                  )}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={4}>
-                <span className="inline-flex items-center gap-2">
-                  <span>{tab.label}</span>
-                  <ShortcutKeyCombo keys={tab.shortcutKeys} size="compact" />
-                </span>
-              </TooltipContent>
-            </Tooltip>
-          )
-        })}
       </div>
     </section>
   )
