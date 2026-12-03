@@ -40,6 +40,7 @@ import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-mode
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
 import { useMonacoDefinitionNavigation } from './definition/use-monaco-definition-navigation'
 import { useMonacoDebugBreakpoints } from './use-monaco-debug-breakpoints'
+import { useMonacoProjectESLint } from './use-monaco-project-eslint'
 
 type MonacoEditorProps = {
   fileId: string
@@ -145,6 +146,16 @@ export default function MonacoEditor({
     () => toEditorModelUri(filePath, modelOwnerKey),
     [filePath, modelOwnerKey]
   )
+  useMonacoProjectESLint({
+    codeEditor: mountedEditor,
+    fileId,
+    filePath,
+    relativePath,
+    worktreeId,
+    modelUri,
+    source: noteSource,
+    editable: !readOnly && !passiveMirror && viewStateId !== undefined
+  })
   useEditorModelRekeyCarry(fileId, modelUri)
   useNewModelLineEnding(mountedEditor, modelUri, fileId, language)
   const estimatedAutoHeight = useMemo(() => {

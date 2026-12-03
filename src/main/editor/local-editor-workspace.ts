@@ -3,22 +3,19 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import {
   isRepoOnCatalogHost,
   LOCAL_EXECUTION_HOST_ID
-} from '../../../shared/execution-host/execution-host'
-import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
-import { resolveQualifiedFolderWorkspaceResult } from '../../../shared/folder-workspaces/folder-workspace-execution-host'
-import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import {
-  isFolderWorkspaceInstanceId,
-  splitWorktreeIdForFilesystem
-} from '../../../shared/worktree/id'
-import { isDescendantOrEqualExact } from '../../filesystem/local-file-io/filesystem-path-containment'
+} from '../../shared/execution-host/execution-host'
+import { isWslUncPath } from '../../shared/file-access/wsl-paths'
+import { resolveQualifiedFolderWorkspaceResult } from '../../shared/folder-workspaces/folder-workspace-execution-host'
+import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { isFolderWorkspaceInstanceId, splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
+import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
 import {
   isDeviceNamespacePath,
   isNetworkSharePath
-} from '../../ipc/filesystem/access/automatic-load-path-text'
-import { getAllowedRoots } from '../../ipc/filesystem/access/filesystem-allowed-roots'
-import { resolveRegisteredWorktreePath } from '../../ipc/worktrees/removal/registered-worktree-roots-cache'
-import type { Store } from '../../persistence/loading-store/store'
+} from '../ipc/filesystem/access/automatic-load-path-text'
+import { getAllowedRoots } from '../ipc/filesystem/access/filesystem-allowed-roots'
+import { resolveRegisteredWorktreePath } from '../ipc/worktrees/removal/registered-worktree-roots-cache'
+import type { Store } from '../persistence/loading-store/store'
 
 function isLocalDirectoryPath(path: string): boolean {
   return (
@@ -76,7 +73,7 @@ async function resolveCanonicalAllowedDirectory(
   }
 }
 
-export async function resolveJavaDefinitionWorkspace(
+export async function resolveLocalEditorWorkspace(
   store: Store,
   id: string
 ): Promise<string | null> {

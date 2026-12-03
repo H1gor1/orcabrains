@@ -768,6 +768,29 @@
         "refreshFile": "refresh file",
         "revertFile": "revert file"
       }
+    },
+    "eslint": {
+      "runAction": "Run Project ESLint",
+      "fileTooLarge": "This file is too large to lint in the editor.",
+      "running": "Checking with project ESLint…",
+      "noIssues": "ESLint found no issues.",
+      "tooManyIssues": "Showing the first {{limit}} ESLint diagnostics.",
+      "runError": "Could not run project ESLint.",
+      "alreadyRunning": "ESLint is already running.",
+      "localOnly": "Project ESLint is available in local desktop workspaces.",
+      "workspaceFile": "ESLint requires an existing file inside the workspace.",
+      "confirmTitle": "Run project ESLint?",
+      "confirmDetail": "ESLint and its configuration and plugins can run code on this computer. Run them only if you trust this workspace.\n\n{{path}}",
+      "confirmRun": "Run ESLint",
+      "confirmCancel": "Cancel",
+      "timeout": "ESLint timed out.",
+      "outputLimit": "ESLint returned too much output.",
+      "failed": "ESLint could not run.",
+      "noConfig": "No ESLint configuration was found in this workspace.",
+      "noInstallation": "No local ESLint installation was found in this workspace.",
+      "legacyConfig": "This project uses legacy configuration, which requires ESLint 9 or earlier.",
+      "htmlNotConfigured": "The project has no ESLint template configuration for this file.",
+      "fileIgnored": "ESLint ignored this file or has no matching configuration."
     }
   },
   "githubChecks": {

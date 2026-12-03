@@ -89,6 +89,7 @@ import type {
 } from './api/workspaces/workspace-port-api'
 import type { LinkPreviewApi } from './api/link-preview/link-preview-api'
 import type { JavaDefinitionApi } from '../shared/editor-language/java-definition-contract'
+import type { EditorESLintApi } from '../shared/editor-language/editor-eslint-contract'
 import type { NodeDebugApi } from '../shared/ide-debug/node-debug-contract'
 import type { JavaDebugApi } from '../shared/ide-debug/java-debug-contract'
 import type { DockerServicesApi } from '../shared/docker-services/docker-services-contract'
@@ -117,6 +118,7 @@ export type PreloadApi = {
   workspaceSpace: WorkspaceSpaceApi
   workspacePorts: WorkspacePortsApi
   javaDefinition?: JavaDefinitionApi
+  editorESLint?: EditorESLintApi
   nodeDebug?: NodeDebugApi
   javaDebug?: JavaDebugApi
   dockerServices?: DockerServicesApi

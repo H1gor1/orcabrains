@@ -40,4 +40,8 @@ By default the editor and diff views use the same font as the terminal. Leave **
 
 ## Language support
 
-Syntax highlighting ships for the languages Monaco supports out of the box. Orca is intentionally editor-first, not IDE-first — run type-checkers and linters in a terminal pane.
+Syntax highlighting ships for the languages Monaco supports out of the box.
+
+In a local desktop workspace, right-click in a JavaScript, TypeScript, Vue, or HTML source file and choose **Run Project ESLint**. Orca asks before running the project's installed ESLint because its configuration and plugins can execute code. Results appear as editor diagnostics for the current buffer, including unsaved edits, and clear when the buffer changes. Run the action again after editing.
+
+Orca looks for ESLint in an ancestor `node_modules` within the workspace and supports flat and legacy project configuration where the installed ESLint version supports it. Vue 2, Vue 3, AngularJS, and Angular rules come from the project's own configuration. HTML templates require a matching template configuration. Yarn Plug'n'Play, remote workspaces, and WSL paths are outside this integration.

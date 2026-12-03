@@ -393,6 +393,29 @@
     }
   },
   "editor": {
+    "eslint": {
+      "runAction": "Executar ESLint do projeto",
+      "fileTooLarge": "Este arquivo é grande demais para rodar o ESLint no editor.",
+      "running": "Verificando com o ESLint do projeto…",
+      "noIssues": "O ESLint não encontrou problemas.",
+      "tooManyIssues": "Exibindo os primeiros {{limit}} diagnósticos do ESLint.",
+      "runError": "Não foi possível executar o ESLint do projeto.",
+      "timeout": "O ESLint excedeu o tempo limite.",
+      "outputLimit": "O ESLint retornou dados demais.",
+      "failed": "Não foi possível executar o ESLint.",
+      "noConfig": "Nenhuma configuração do ESLint foi encontrada neste espaço de trabalho.",
+      "noInstallation": "Nenhuma instalação local do ESLint foi encontrada neste espaço de trabalho.",
+      "legacyConfig": "Este projeto usa configuração legada, que requer ESLint 9 ou anterior.",
+      "htmlNotConfigured": "O projeto não tem configuração de ESLint para o template deste arquivo.",
+      "fileIgnored": "O ESLint ignorou este arquivo ou não encontrou uma configuração aplicável.",
+      "alreadyRunning": "O ESLint já está em execução.",
+      "localOnly": "O ESLint do projeto está disponível em espaços de trabalho locais no app para desktop.",
+      "workspaceFile": "O ESLint exige um arquivo existente dentro do espaço de trabalho.",
+      "confirmTitle": "Executar ESLint do projeto?",
+      "confirmDetail": "O ESLint, sua configuração e seus plugins podem executar código neste computador. Execute-os apenas se você confiar neste espaço de trabalho.\n\n{{path}}",
+      "confirmRun": "Executar ESLint",
+      "confirmCancel": "Cancelar"
+    },
     "richMarkdown": {
       "tooLarge": "O arquivo é maior que o limite de {{limit}} para edição avançada. Exibindo o modo de código-fonte.",
       "openAnyway": "Abrir assim mesmo"

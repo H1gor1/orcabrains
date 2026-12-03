@@ -23,6 +23,7 @@ import { workspaceCleanupApi } from './api/workspaces/workspace-cleanup-bridge'
 import { workspaceSpaceApi } from './api/workspaces/workspace-space-bridge'
 import { workspacePortsApi } from './api/workspaces/workspace-ports-bridge'
 import { javaDefinitionApi } from './api/workspaces/java-definition-bridge'
+import { editorESLintApi } from './api/workspaces/editor-eslint-bridge'
 import { nodeDebugApi } from './api/workspaces/node-debug-bridge'
 import { javaDebugApi } from './api/workspaces/java-debug-bridge'
 import { dockerServicesApi } from './api/docker-services/docker-services-bridge'
@@ -139,6 +140,7 @@ const api = {
   workspaceSpace: workspaceSpaceApi,
   workspacePorts: workspacePortsApi,
   javaDefinition: javaDefinitionApi,
+  editorESLint: editorESLintApi,
   nodeDebug: nodeDebugApi,
   javaDebug: javaDebugApi,
   dockerServices: dockerServicesApi,

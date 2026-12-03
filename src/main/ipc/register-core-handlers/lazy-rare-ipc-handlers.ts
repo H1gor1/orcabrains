@@ -41,6 +41,10 @@ export const DOCKER_SERVICES_IPC_CHANNELS = [
 ] as const
 
 export function registerLazyRareIpcHandlers(store: Store): void {
+  registerLazyIpcHandleGroup(['editorESLint:run'], async (ipc) => {
+    const { registerEditorESLintHandlers } = await import('../../editor/eslint/editor-eslint-ipc')
+    registerEditorESLintHandlers(store, ipc)
+  })
   registerLazyIpcHandleGroup(['javaDefinition:resolve', 'javaDefinition:warmup'], async (ipc) => {
     const { registerJavaDefinitionHandlers } =
       await import('../../editor/java-definition/java-definition-ipc')

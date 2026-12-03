@@ -11,7 +11,7 @@ import { isTrustedUIRenderer } from '../../ipc/ui'
 import type { Store } from '../../persistence/loading-store/store'
 import { JavaAnalyzerPool } from './java-analyzer-pool'
 import { findJavaDefinition } from './java-definition-engine'
-import { resolveJavaDefinitionWorkspace } from './java-definition-workspace'
+import { resolveLocalEditorWorkspace } from '../local-editor-workspace'
 
 const requestSchema = z.lazy(() =>
   z.object({
@@ -42,7 +42,7 @@ export function registerJavaDefinitionHandlers(store: Store, ipc: IpcHandleRegis
     }
     warming.add(id)
     try {
-      const root = await resolveJavaDefinitionWorkspace(store, id)
+      const root = await resolveLocalEditorWorkspace(store, id)
       if (root) {
         await analyzer.warm(root)
       }
@@ -78,7 +78,7 @@ export function registerJavaDefinitionHandlers(store: Store, ipc: IpcHandleRegis
     if (pending.size >= 2) {
       return null
     }
-    const result = resolveJavaDefinitionWorkspace(store, request.worktreeId)
+    const result = resolveLocalEditorWorkspace(store, request.worktreeId)
       .then(async (root) => {
         if (!root) {
           return null

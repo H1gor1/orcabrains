@@ -1,8 +1,10 @@
-import { dialog, type BrowserWindow } from 'electron'
+import type { BrowserWindow } from 'electron'
 import { translateMain } from '../../i18n/main-i18n'
+import { confirmWindowAction } from '../../window/confirm-window-action'
 import type { PluginActionConfirmation } from './plugin-confirmation-subject'
 
 export type { PluginActionConfirmation }
+export { canConfirmInWindow } from '../../window/confirm-window-action'
 
 export type PluginActionConfirmationRequest = {
   /** One line that names the plugin and what it wants to do. */
@@ -15,11 +17,6 @@ export type PluginActionConfirmationRequest = {
   checkboxLabel?: string
 }
 
-/** A sheet on a hidden or minimized window would wait, unseen, forever. */
-export function canConfirmInWindow(window: BrowserWindow | null): window is BrowserWindow {
-  return !!window && !window.isDestroyed() && window.isVisible() && !window.isMinimized()
-}
-
 /**
  * Orca asks the person before a plugin acts on their behalf; where nobody can see the question,
  * nobody is asked and the answer is `unavailable`.
@@ -30,28 +27,13 @@ export async function confirmPluginAction(
   /** Closes the question, unanswered, once whoever asked it is gone. */
   signal?: AbortSignal
 ): Promise<{ answer: PluginActionConfirmation; remember: boolean }> {
-  if (!canConfirmInWindow(window) || signal?.aborted) {
-    return { answer: 'unavailable', remember: false }
-  }
-  const { response, checkboxChecked } = await dialog.showMessageBox(window, {
-    type: 'question',
-    buttons: [
-      request.confirmLabel,
-      request.cancelLabel ?? translateMain('plugins.actionConfirmation.cancel', 'Cancel')
-    ],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
-    message: request.message,
-    ...(request.detail ? { detail: request.detail } : {}),
-    ...(request.checkboxLabel ? { checkboxLabel: request.checkboxLabel } : {}),
-    ...(signal ? { signal } : {})
-  })
-  if (signal?.aborted) {
-    // Closed because the caller went away: nobody answered, so this is no refusal.
-    return { answer: 'unavailable', remember: false }
-  }
-  return response === 0
-    ? { answer: 'allowed', remember: checkboxChecked }
-    : { answer: 'cancelled', remember: false }
+  return confirmWindowAction(
+    window,
+    {
+      ...request,
+      cancelLabel:
+        request.cancelLabel ?? translateMain('plugins.actionConfirmation.cancel', 'Cancel')
+    },
+    signal
+  )
 }
