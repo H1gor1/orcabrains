@@ -16,6 +16,7 @@ export type ActiveDebugSessionInfo = {
   runtime: DebugRuntime
   configurationId: string | null
   status: 'starting' | 'running' | 'paused' | 'stopping'
+  executionLocation?: { file: string; line: number }
 }
 
 type PersistedBottomDockState = {
@@ -161,7 +162,9 @@ export const useIdeBottomDockStore = create<IdeBottomDockStore>((set, get) => ({
       if (
         current?.runtime === info?.runtime &&
         current?.configurationId === info?.configurationId &&
-        current?.status === info?.status
+        current?.status === info?.status &&
+        current?.executionLocation?.file === info?.executionLocation?.file &&
+        current?.executionLocation?.line === info?.executionLocation?.line
       ) {
         return state
       }

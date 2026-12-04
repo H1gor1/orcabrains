@@ -104,10 +104,8 @@ export async function launchDebugTarget(args: {
     }
   }
   const ext = BREAKPOINT_EXTENSIONS[targetRuntime]
-  const allBreakpoints = [
-    ...storedBreakpoints.filter(({ file }) => ext.test(file)),
-    ...manualBreakpoints
-  ]
+  const editorBreakpoints = storedBreakpoints.filter(({ file }) => ext.test(file))
+  const allBreakpoints = [...editorBreakpoints, ...manualBreakpoints]
   const invokeStart = (action: () => Promise<void>): Promise<void> =>
     invokeAction(targetApi, async () => {
       const key = JSON.stringify([workspace.key, targetRuntime])
@@ -230,7 +228,8 @@ export async function launchDebugTarget(args: {
           cwd: config.directory || '.',
           worktreeId: workspace.worktreeId,
           worktreePath: workspace.path,
-          breakpoints: allBreakpoints
+          breakpoints: manualBreakpoints,
+          editorBreakpoints
         })
       })
       return { started: true }
@@ -263,7 +262,8 @@ export async function launchDebugTarget(args: {
           javaHome,
           worktreeId: workspace.worktreeId,
           worktreePath: workspace.path,
-          breakpoints: allBreakpoints
+          breakpoints: manualBreakpoints,
+          editorBreakpoints
         })
       })
       return { started: true }

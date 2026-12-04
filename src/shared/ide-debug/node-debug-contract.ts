@@ -31,6 +31,7 @@ export type NodeDebugVariable = { id: string; scope: string; name: string; value
 
 export type NodeDebugSnapshot = {
   status: 'starting' | 'running' | 'paused' | 'stopping' | 'exited' | 'failed'
+  pauseId?: number
   output: string
   frames: NodeDebugFrame[]
   variables: NodeDebugVariable[]

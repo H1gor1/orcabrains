@@ -26,6 +26,10 @@ const commandSchema = z.lazy(() =>
   z.enum(['pause', 'resume', 'stepOver', 'stepInto', 'stepOut', 'stop'])
 )
 
+export const debugBreakpointsSchema = z.lazy(() =>
+  z.array(z.object({ file: debugPathSchema, line: z.int().min(1).max(10_000_000) })).max(64)
+)
+
 export function workspaceDebugStartFields() {
   return {
     worktreeId: worktreeIdSchema,
@@ -33,9 +37,7 @@ export function workspaceDebugStartFields() {
     cwd: debugPathSchema.or(z.literal('')),
     args: debugArgumentsSchema,
     env: z.record(z.string().regex(/^[^=\0]+$/), z.string().regex(/^[^\0]*$/)).optional(),
-    breakpoints: z
-      .array(z.object({ file: debugPathSchema, line: z.int().min(1).max(10_000_000) }))
-      .max(64)
+    breakpoints: debugBreakpointsSchema
   }
 }
 
@@ -43,6 +45,7 @@ type WorkspaceDebugSession = {
   readonly active: boolean
   readonly snapshot: NodeDebugSnapshot
   command(command: NodeDebugCommand): Promise<void>
+  setBreakpoints?(points: { path: string; line: number }[]): void
   dispose(): void
 }
 
@@ -161,7 +164,10 @@ export function registerWorkspaceDebugHandlers<Input extends DebugWorkspace>(
   schema: z.ZodType<Input>,
   prepare: (args: Input, root: string) => Promise<() => WorkspaceDebugSession>
 ): void {
-  const sessions = new Map<string, { owner: number; session: WorkspaceDebugSession }>()
+  const sessions = new Map<
+    string,
+    { owner: number; root: string; session: WorkspaceDebugSession; breakpointRevision: number }
+  >()
   const hookedOwners = new Set<number>()
 
   ipc.handle(`${prefix}:start`, async (event, input: unknown) => {
@@ -194,7 +200,7 @@ export function registerWorkspaceDebugHandlers<Input extends DebugWorkspace>(
         }
       })
     }
-    sessions.set(key, { owner, session: launch() })
+    sessions.set(key, { owner, root, session: launch(), breakpointRevision: 0 })
   })
   ipc.handle(`${prefix}:read`, (event, input: unknown) => {
     assertDebugMainFrame(event)
@@ -207,6 +213,25 @@ export function registerWorkspaceDebugHandlers<Input extends DebugWorkspace>(
     const key = `${event.sender.id}:${worktreeIdSchema.parse(input)}`
     await sessions.get(key)?.session.command(commandSchema.parse(commandInput))
   })
+  if (prefix === 'javaDebug') {
+    ipc.handle('javaDebug:setBreakpoints', async (event, input: unknown, points: unknown) => {
+      assertDebugMainFrame(event)
+      const key = `${event.sender.id}:${worktreeIdSchema.parse(input)}`
+      const entry = sessions.get(key)
+      if (!entry?.session.active) {
+        return
+      }
+      const revision = ++entry.breakpointRevision
+      const breakpoints = await authorizeDebugBreakpoints(
+        entry.root,
+        debugBreakpointsSchema.parse(points)
+      )
+      assertDebugMainFrame(event)
+      if (sessions.get(key) === entry && entry.breakpointRevision === revision) {
+        entry.session.setBreakpoints?.(breakpoints)
+      }
+    })
+  }
   app.once('will-quit', () => {
     for (const { session } of sessions.values()) {
       session.dispose()

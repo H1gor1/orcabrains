@@ -28,7 +28,7 @@ import type {
   NodeDebugCommand,
   NodeDebugSnapshot
 } from '../../../../../shared/ide-debug/node-debug-contract'
-import { useIdeBottomDockStore, type ActiveDebugSessionInfo } from '../ide-bottom-dock-state'
+import { useIdeBottomDockStore } from '../ide-bottom-dock-state'
 import {
   BREAKPOINT_EXTENSIONS,
   formatDebugError,
@@ -38,21 +38,7 @@ import {
 } from './debug-session-launch'
 import { IdeDebugPanels } from './IdeDebugPanels'
 import { IdeDebugToolbar } from './IdeDebugToolbar'
-
-function toActiveDebugStatus(
-  status: NodeDebugSnapshot['status']
-): ActiveDebugSessionInfo['status'] | null {
-  switch (status) {
-    case 'starting':
-    case 'running':
-    case 'paused':
-    case 'stopping':
-      return status
-    case 'exited':
-    case 'failed':
-      return null
-  }
-}
+import { useJavaEditorBreakpointSync } from './use-java-editor-breakpoint-sync'
 
 export function IdeDebugToolWindow(): React.JSX.Element {
   const t = useTranslate()
@@ -147,6 +133,13 @@ function WorkspaceDebugToolWindow({
   const api = runtime === 'java' ? window.api.javaDebug : window.api.nodeDebug
   const active = isDebugSessionActive(snapshot)
   const paused = snapshot?.status === 'paused'
+  const status = snapshot?.status
+  useJavaEditorBreakpointSync(
+    workspace.worktreeId,
+    runtime === 'java' && active && status !== 'stopping',
+    setError
+  )
+  const executionFrame = runtime === 'java' && paused ? snapshot.frames[0] : undefined
 
   const parsedManualBreakpoints = useMemo(
     () => parseDebugBreakpoints(breakpointText),
@@ -162,18 +155,20 @@ function WorkspaceDebugToolWindow({
   )
 
   useEffect(() => {
-    const activeStatus = active && snapshot ? toActiveDebugStatus(snapshot.status) : null
     setActiveDebugSession(
       workspace.worktreeId,
-      activeStatus
+      status && status !== 'failed' && status !== 'exited'
         ? {
             runtime,
             configurationId: pinnedConfigId,
-            status: activeStatus
+            status,
+            executionLocation: executionFrame?.file
+              ? { file: executionFrame.file, line: executionFrame.line }
+              : undefined
           }
         : null
     )
-  }, [active, pinnedConfigId, runtime, setActiveDebugSession, snapshot, workspace.worktreeId])
+  }, [executionFrame, pinnedConfigId, runtime, setActiveDebugSession, status, workspace.worktreeId])
 
   useEffect(() => {
     return () => {

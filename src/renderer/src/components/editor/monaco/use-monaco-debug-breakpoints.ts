@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { editor, KeyCode, KeyMod } from 'monaco-editor'
 import { useAppStore } from '@/store'
+import { useIdeBottomDockStore } from '../../ide-bottom-dock/ide-bottom-dock-state'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   resolveSourceCopy,
@@ -34,6 +35,31 @@ export function useMonacoDebugBreakpoints(
     )
   })
   const toggleLabel = t('ide.debug.toggleBreakpoint', 'Toggle Breakpoint')
+  const executionLine = useIdeBottomDockStore((state) => {
+    const location = worktreeId ? state.activeDebugByWorktree[worktreeId]?.executionLocation : null
+    return isLocal && location?.file === relativePath ? location.line : null
+  })
+
+  useEffect(() => {
+    if (!mountedEditor || executionLine === null) {
+      return
+    }
+    const decorations = mountedEditor.createDecorationsCollection([
+      {
+        range: {
+          startLineNumber: executionLine,
+          startColumn: 1,
+          endLineNumber: executionLine,
+          endColumn: 1
+        },
+        options: {
+          isWholeLine: true,
+          className: 'orca-debug-execution-line'
+        }
+      }
+    ])
+    return () => decorations.clear()
+  }, [mountedEditor, executionLine, relativePath])
 
   useEffect(() => {
     if (!isLocal || !mountedEditor || !worktreeId) {

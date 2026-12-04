@@ -1,5 +1,6 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useAppStore } from '@/store'
+import { useIdeBottomDockStore } from '../ide-bottom-dock-state'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,6 +85,22 @@ export function IdeDebugPanels({
 }): React.JSX.Element {
   const t = useTranslate()
   const fieldId = useId()
+  const revealedPause = useRef<number | undefined>(undefined)
+  const pauseId = runtime === 'java' && paused ? snapshot?.pauseId : undefined
+  const topFrame = snapshot?.frames[0]
+  useEffect(() => {
+    if (pauseId === undefined || pauseId === revealedPause.current) {
+      return
+    }
+    revealedPause.current = pauseId
+    const dock = useIdeBottomDockStore.getState()
+    if (!dock.open || dock.activeTab !== 'debug') {
+      dock.openTab('debug')
+    }
+    if (topFrame?.file) {
+      openFrameInEditor(topFrame, worktreeId, worktreePath)
+    }
+  }, [pauseId, topFrame, worktreeId, worktreePath])
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">

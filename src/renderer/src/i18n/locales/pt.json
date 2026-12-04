@@ -394,6 +394,10 @@
   },
   "editor": {
     "gitGutter": {
+      "showChange": "Mostrar alteração",
+      "revertChange": "Reverter alteração",
+      "before": "Antes",
+      "after": "Depois",
       "added": "Linhas adicionadas",
       "modified": "Linhas alteradas",
       "deleted": "Linhas removidas"

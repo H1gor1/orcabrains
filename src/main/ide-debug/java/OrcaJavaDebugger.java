@@ -83,6 +83,9 @@ class OrcaJavaDebugger {
     private final Launch launch;
     private final Map<String, List<Breakpoint>> breakpointsBySourceName = new HashMap<>();
     private final Set<ReferenceType> registeredTypes = new HashSet<>();
+    private final List<EventRequest> breakpointRequests = new ArrayList<>();
+    private List<Breakpoint> breakpoints;
+    private boolean breakpointsInitialized;
     private final LinkedBlockingQueue<String> commands = new LinkedBlockingQueue<>();
     private Process target;
     private boolean stopped;
@@ -92,7 +95,13 @@ class OrcaJavaDebugger {
 
     private OrcaJavaDebugger(Launch launch) {
         this.launch = launch;
-        for (Breakpoint breakpoint : launch.breakpoints()) {
+        setBreakpointSources(launch.breakpoints());
+    }
+
+    private void setBreakpointSources(List<Breakpoint> breakpoints) {
+        this.breakpoints = breakpoints;
+        breakpointsBySourceName.clear();
+        for (Breakpoint breakpoint : breakpoints) {
             breakpointsBySourceName.computeIfAbsent(breakpoint.file().getFileName().toString(),
                 name -> new ArrayList<>()).add(breakpoint);
         }
@@ -240,7 +249,9 @@ class OrcaJavaDebugger {
             } else if (event instanceof ClassPrepareEvent prepared) {
                 installBreakpoints(prepared.referenceType());
             } else if (event instanceof BreakpointEvent point) {
-                thread = point.thread();
+                if (point.request().isEnabled()) {
+                    thread = point.thread();
+                }
             } else if (event instanceof StepEvent stepped) {
                 thread = stepped.thread();
             } else if (event instanceof VMDisconnectEvent) {
@@ -255,6 +266,7 @@ class OrcaJavaDebugger {
     }
 
     private void initializeBreakpoints() {
+        breakpointsInitialized = true;
         if (breakpointsBySourceName.isEmpty()) {
             return;
         }
@@ -264,9 +276,12 @@ class OrcaJavaDebugger {
                 ClassPrepareRequest prepare = requests.createClassPrepareRequest();
                 prepare.addSourceNameFilter(name);
                 prepare.enable();
+                breakpointRequests.add(prepare);
             }
         } else {
-            requests.createClassPrepareRequest().enable();
+            ClassPrepareRequest prepare = requests.createClassPrepareRequest();
+            prepare.enable();
+            breakpointRequests.add(prepare);
         }
         for (ReferenceType type : vm.allClasses()) {
             if (type.isPrepared()) {
@@ -285,7 +300,10 @@ class OrcaJavaDebugger {
             for (Breakpoint point : points) {
                 for (Location location : type.locationsOfLine(point.line())) {
                     if (point.file().equals(sourceFile(location)) && installed.add(location)) {
-                        vm.eventRequestManager().createBreakpointRequest(location).enable();
+                        BreakpointRequest request = vm.eventRequestManager().createBreakpointRequest(location);
+                        request.setSuspendPolicy(EventRequest.SUSPEND_ALL);
+                        request.enable();
+                        breakpointRequests.add(request);
                     }
                 }
             }
@@ -319,6 +337,10 @@ class OrcaJavaDebugger {
         if (command == null) {
             return;
         }
+        if (command.equals("breakpoints") || command.startsWith("breakpoints\t")) {
+            updateBreakpoints(command);
+            return;
+        }
         try {
             switch (command) {
                 case "pause" -> pause();
@@ -331,6 +353,31 @@ class OrcaJavaDebugger {
             send("ok");
         } catch (IllegalArgumentException | IllegalStateException | IncompatibleThreadStateException error) {
             send("rejected", encode(errorMessage(error)));
+        }
+    }
+
+    private void updateBreakpoints(String command) {
+        String[] fields = command.split("\t");
+        List<Breakpoint> points = new ArrayList<>();
+        for (int i = 1; i < fields.length; i += 2) {
+            String path = new String(Base64.getDecoder().decode(fields[i]), StandardCharsets.UTF_8);
+            points.add(new Breakpoint(Path.of(path), Integer.parseInt(fields[i + 1])));
+        }
+        if (breakpoints.equals(points)) {
+            return;
+        }
+        setBreakpointSources(points);
+        if (!breakpointsInitialized) {
+            return;
+        }
+        vm.suspend();
+        try {
+            vm.eventRequestManager().deleteEventRequests(breakpointRequests);
+            breakpointRequests.clear();
+            registeredTypes.clear();
+            initializeBreakpoints();
+        } finally {
+            vm.resume();
         }
     }
 
@@ -379,6 +426,7 @@ class OrcaJavaDebugger {
                     step.addClassExclusionFilter(pattern);
                 }
             }
+            step.setSuspendPolicy(EventRequest.SUSPEND_ALL);
             step.addCountFilter(1);
             step.enable();
         }
@@ -399,7 +447,7 @@ class OrcaJavaDebugger {
                 Location location = frame.location();
                 int line = location.lineNumber();
                 Path source = line < 1 ? null : sourceFile(location);
-                String file = source == null ? "" : launch.root().relativize(source).toString();
+                String file = source == null ? "" : launch.root().relativize(source).toString().replace(File.separatorChar, '/');
                 send("frame", encode(location.declaringType().name() + "." + location.method().name()),
                      encode(file), Integer.toString(Math.max(1, line)));
             }

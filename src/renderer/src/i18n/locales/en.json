@@ -765,6 +765,10 @@
   },
   "editor": {
     "gitGutter": {
+      "showChange": "Show change",
+      "revertChange": "Revert change",
+      "before": "Before",
+      "after": "After",
       "added": "Added lines",
       "modified": "Modified lines",
       "deleted": "Deleted lines"
