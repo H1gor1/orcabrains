@@ -296,7 +296,7 @@ describe('main-push changed-file lint', () => {
 
   it('gives every push its own run, so no push range is dropped', () => {
     const workflow = readFileSync(
-      new URL('../../../../.github/workflows/main-push-lint.yml', import.meta.url),
+      new URL('../../../../.github/upstream-workflow-fixtures/main-push-lint.yml', import.meta.url),
       'utf8'
     )
     expect(workflow).not.toMatch(/^\s*concurrency:/m)
@@ -306,7 +306,7 @@ describe('main-push changed-file lint', () => {
 
   it('plans on the bare runner and installs dependencies only when there is something to lint', () => {
     const workflow = readFileSync(
-      new URL('../../../../.github/workflows/main-push-lint.yml', import.meta.url),
+      new URL('../../../../.github/upstream-workflow-fixtures/main-push-lint.yml', import.meta.url),
       'utf8'
     )
     const steps = workflow

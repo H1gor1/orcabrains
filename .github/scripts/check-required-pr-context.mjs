@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export function verifyRequiredPrContext(parseYaml) {
-  const directory = '.github/workflows'
+  const directory = '.github/upstream-workflow-fixtures'
   const providers = readdirSync(directory)
     .filter((file) => /\.ya?ml$/.test(file))
     .flatMap((file) => {

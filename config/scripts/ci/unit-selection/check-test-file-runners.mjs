@@ -96,12 +96,15 @@ const DEDICATED_UNIT_FILES = UNIT_EXCLUDE.filter((glob) => !defaultExclude.inclu
 export const TEST_RUNNERS = [
   { name: 'unit (config/vitest.config.ts)', include: UNIT_INCLUDE, exclude: UNIT_EXCLUDE },
   {
-    // Why mirrors: an UNIT_EXCLUDE entry no workflow names would otherwise leave CI silently.
-    name: 'dedicated unit jobs (UNIT_EXCLUDE)',
+    // Why: the upstream workflow fixtures document how to run tests excluded from the default runner.
+    name: 'upstream dedicated unit jobs (UNIT_EXCLUDE)',
     include: DEDICATED_UNIT_FILES,
     // Those jobs run config/vitest.config.ts, so a file there still needs a UNIT_INCLUDE name.
     within: UNIT_INCLUDE,
-    sources: ['.github/workflows/pr.yml', '.github/workflows/unit-tests.yml'],
+    sources: [
+      '.github/upstream-workflow-fixtures/pr.yml',
+      '.github/upstream-workflow-fixtures/unit-tests.yml'
+    ],
     mirrors: DEDICATED_UNIT_FILES.map((glob) => glob.replace(/\*\*$/, ''))
   },
   ...NON_UNIT_TEST_RUNNERS

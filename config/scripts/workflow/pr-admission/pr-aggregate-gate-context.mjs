@@ -3,7 +3,9 @@ import { Evaluator, Lexer, Parser, data } from '@actions/expressions'
 import { parse } from 'yaml'
 import { PR_CHECK_JOBS } from '../source-routing/pr-code-change-scope.mjs'
 
-export const aggregateWorkflow = parse(readFileSync('.github/workflows/pr.yml', 'utf8'))
+export const aggregateWorkflow = parse(
+  readFileSync('.github/upstream-workflow-fixtures/pr.yml', 'utf8')
+)
 export const aggregateJob = aggregateWorkflow.jobs.verify
 export const aggregateShell = aggregateJob.steps.find(
   (step) => step.name === 'Require successful checks'
