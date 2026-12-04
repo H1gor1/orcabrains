@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { parseAgentHookConsent } from '../../../../shared/agent-hook-listener/configuration/agent-hook-consent'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { getDefaultPersistedState } from '../../../../shared/orca-profiles/constants'
 import { normalizeDisabledTuiAgents } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
@@ -35,11 +34,11 @@ export type ProfileStateOfflineLocation = {
 
 export type AgentHookSettings = Pick<
   GlobalSettings,
-  'agentStatusHooksEnabled' | 'disabledTuiAgents' | 'agentHookConsent'
+  'agentStatusHooksEnabled' | 'disabledTuiAgents'
 >
 
 export type AgentHookSettingsUpdate = {
-  settings: Pick<GlobalSettings, 'agentCmdOverrides' | 'disabledTuiAgents' | 'agentHookConsent'>
+  settings: Pick<GlobalSettings, 'agentCmdOverrides' | 'disabledTuiAgents'>
   settingsPath: string
 }
 
@@ -101,6 +100,8 @@ export function updateAgentHookSettingsInProfileState(
       floatingTerminalDefaultedForAllUsers: _floatingTerminalDefaulted,
       // A missing choice must stay missing so the loader keeps an existing profile's Mobile item shown.
       showMobileButton: _showMobileButton,
+      // Same for card v2: the loader keeps an existing profile on its saved style without a choice.
+      experimentalWorktreeCardV2: _experimentalWorktreeCardV2,
       ...settingsDefaults
     } = defaults.settings
     // Every commit bumps the revision, so revision 0 is a never-written profile; the
@@ -182,8 +183,7 @@ function projectAgentHookSettings(
       : {},
     disabledTuiAgents: Array.isArray(settings.disabledTuiAgents)
       ? settings.disabledTuiAgents.filter((value) => typeof value === 'string')
-      : [],
-    agentHookConsent: parseAgentHookConsent(settings.agentHookConsent)
+      : []
   }
 }
 
@@ -228,7 +228,6 @@ function readAgentHookSettingsFromSettingsValue(value: unknown): AgentHookSettin
   const settings = isRecord(value) ? value : {}
   return {
     agentStatusHooksEnabled: settings.agentStatusHooksEnabled !== false,
-    disabledTuiAgents: normalizeDisabledTuiAgents(settings.disabledTuiAgents),
-    agentHookConsent: parseAgentHookConsent(settings.agentHookConsent)
+    disabledTuiAgents: normalizeDisabledTuiAgents(settings.disabledTuiAgents)
   }
 }

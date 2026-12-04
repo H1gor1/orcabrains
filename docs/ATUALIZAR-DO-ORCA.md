@@ -136,11 +136,21 @@ Aplique **OrcaBrains** aos ícones e rótulos visíveis, incluindo o nome exibid
 
 ### Atualizador e distribuição
 
-Para publicar o OrcaBrains após a integração, siga o [guia de release Linux](RELEASE-LINUX.md). A compilação do AppImage roda no PC e a publicação envia o arquivo pronto ao GitHub Releases. Preserve esse fluxo local ao incorporar alterações de empacotamento do upstream.
+Para publicar o OrcaBrains após a integração, siga o [guia de release](RELEASE-LINUX.md). O envio da tag do fork aciona a compilação e a publicação no GitHub Releases. Preserve também a compilação local ao incorporar alterações de empacotamento do upstream.
 
-Preserve o atualizador desktop do OrcaBrains em `src/main/updater/orcabrains-updater.ts` e sua seleção em `src/main/updater/updater-service.ts`. Para AppImages Linux x64 e ARM64, preserve o canal estável de `H1gor1/orcabrains`, a validação da tag e do manifesto por arquitetura, a checagem diária e a confirmação de reinício. O feed oficial `https://github.com/stablyai/orca/releases/latest/download` e os assets oficiais pertencem ao Orca original. Habilitar esse feed no fork pode substituir o OrcaBrains pelo Orca oficial. Para builds locais, mantenha `--publish never`. Workflows herdados com destinos próprios do upstream exigem revisão antes de uma publicação do fork.
+Preserve o atualizador desktop do OrcaBrains em `src/main/updater/orcabrains-updater.ts` e sua seleção em `src/main/updater/updater-service.ts`. Para AppImages Linux x64 e ARM64, preserve o canal estável de `H1gor1/orcabrains`, a validação da tag e do manifesto por arquitetura, a checagem diária e a confirmação de reinício. O feed oficial `https://github.com/stablyai/orca/releases/latest/download` e os assets oficiais pertencem ao Orca original. Habilitar esse feed no fork pode substituir o OrcaBrains pelo Orca oficial. Para builds locais, mantenha `--publish never`.
 
-Em cada publicação do fork, exija uma release própria com tag e assets da mesma versão, manifestos corretos por plataforma e arquitetura, hashes e assinaturas aplicáveis. Valide o endpoint de publicação e o de consumo em conjunto com `config/electron-builder.config.cjs`, `src/main/updater/releases/` e os workflows em `.github/workflows/`. Revise separadamente atualizações de runtimes remotos e sua compatibilidade com o cliente. Trabalhe com credenciais de publicação e assinatura no cofre ou no CI. Evite imprimir tokens, URLs autenticadas, dados do perfil ou conteúdo de chaveiros no terminal e no PR.
+Em cada publicação do fork, exija uma release própria com tag e assets da mesma versão, manifestos corretos por plataforma e arquitetura, hashes e assinaturas aplicáveis. Valide o endpoint de publicação e o de consumo em conjunto com `config/electron-builder.config.cjs` e `src/main/updater/releases/`. Revise separadamente atualizações de runtimes remotos e sua compatibilidade com o cliente. Trabalhe com credenciais de publicação e assinatura no cofre. Evite imprimir tokens, URLs autenticadas, dados do perfil ou conteúdo de chaveiros no terminal e no PR.
+
+### CI do OrcaBrains
+
+Preserve os dois workflows do fork em `.github/workflows/`. Resolva conflitos desse diretório com a versão do fork e remova eventuais workflows novos importados do Orca antes do push. Use `.github/upstream-workflow-fixtures/` para as definições de referência lidas pelas verificações locais.
+
+```bash
+test "$(git -C "$integration" ls-files -- .github/workflows)" = "$(printf '%s\n' .github/workflows/orcabrains-packages.yml .github/workflows/orcabrains.yml)"
+```
+
+O job do OrcaBrains verifica o diff e a lista de workflows em PRs para a `main`. O workflow de publicação roda no envio de tags do OrcaBrains. Rode `pnpm check:changed` localmente antes de preparar a release.
 
 ### Conexões de agentes
 

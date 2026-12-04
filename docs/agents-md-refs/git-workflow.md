@@ -20,7 +20,7 @@ Be mindful of the user's `gh` CLI API rate limit — batch requests where possib
 
 ## Merging Pull Requests
 
-Before merging, verify that the required checks and aggregate gate in the full PR workflow have pass.
+Before merging into OrcaBrains, verify that the local `pnpm check:changed` gate and the OrcaBrains CI job passed.
 
 ## Retrying GitHub Actions
 

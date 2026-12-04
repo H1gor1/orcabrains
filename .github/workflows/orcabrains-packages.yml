@@ -1,0 +1,189 @@
+name: Publish OrcaBrains release
+
+on:
+  push:
+    tags:
+      - 'orcabrains-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orcabrains-packages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }} ${{ matrix.arch }}
+    if: github.repository == 'H1gor1/orcabrains' && github.event.created && !github.event.deleted
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            arch: x64
+            runner: ubuntu-24.04
+            package: orcabrains-linux.AppImage
+            manifest: latest-linux.yml
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            package: orcabrains-linux-arm64.AppImage
+            manifest: latest-linux-arm64.yml
+          - platform: windows
+            arch: x64
+            runner: windows-2022
+            package: orcabrains-windows-x64-setup.exe
+            manifest: ''
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_LINUX_ARM64_RELEASE: ${{ matrix.platform == 'linux' && matrix.arch == 'arm64' && '1' || '0' }}
+      PACKAGE_FILE: ${{ matrix.package }}
+      MANIFEST_FILE: ${{ matrix.manifest }}
+      PACKAGE_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check package version
+        shell: bash
+        run: |
+          node -e '
+            const stableVersion = /^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$/
+            const tag = process.env.GITHUB_REF_NAME
+            const version = require("./package.json").version
+            if (!tag.startsWith("orcabrains-v") || !stableVersion.test(tag.slice("orcabrains-v".length))) {
+              throw new Error("Expected a release tag in orcabrains-vMAJOR.MINOR.PATCH format")
+            }
+            if (!stableVersion.test(version)) {
+              throw new Error("Expected a stable package.json version in MAJOR.MINOR.PATCH format")
+            }
+            console.log(`Packaging OrcaBrains ${version}`)
+          '
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build Windows native helpers
+        if: runner.os == 'Windows'
+        run: pnpm run build:native
+      - name: Prepare Electron native runtime
+        run: pnpm run ensure:electron-runtime
+      - name: Build desktop assets
+        run: pnpm run build:desktop:assets
+      - name: Package AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs \
+            --linux AppImage "--$PACKAGE_ARCH" --publish never
+      - name: Package Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs \
+            --win nsis --x64 --publish never "--config.nsis.artifactName=$PACKAGE_FILE"
+      - name: Verify packages and Linux update metadata
+        shell: bash
+        run: |
+          test -s "dist/$PACKAGE_FILE"
+          if [ -n "$MANIFEST_FILE" ]; then
+            node <<'NODE'
+          const assert = require('node:assert/strict')
+          const { createHash } = require('node:crypto')
+          const { createReadStream, readFileSync, statSync } = require('node:fs')
+          const { parse } = require('yaml')
+          const version = require('./package.json').version
+          const { PACKAGE_FILE, MANIFEST_FILE } = process.env
+          const manifest = parse(readFileSync(`dist/${MANIFEST_FILE}`, 'utf8'))
+          assert.equal(manifest.version, version)
+          assert.equal(manifest.files.length, 1)
+          const [asset] = manifest.files
+          const path = `dist/${PACKAGE_FILE}`
+          assert.equal(asset.url, PACKAGE_FILE)
+          assert.equal(asset.size, statSync(path).size)
+          const hash = createHash('sha512')
+          createReadStream(path).on('data', (chunk) => hash.update(chunk)).on('end', () => {
+            assert.equal(asset.sha512, hash.digest('base64'))
+          })
+          NODE
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orcabrains-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/${{ matrix.package }}
+            ${{ matrix.manifest && format('dist/{0}', matrix.manifest) || '' }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    name: Publish GitHub Release
+    needs: package
+    runs-on: ubuntu-slim
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: orcabrains-stable-release
+      queue: max
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: orcabrains-*
+          path: release-assets
+          merge-multiple: true
+      - name: Publish complete stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          assets=(
+            release-assets/orcabrains-linux.AppImage
+            release-assets/latest-linux.yml
+            release-assets/orcabrains-linux-arm64.AppImage
+            release-assets/latest-linux-arm64.yml
+            release-assets/orcabrains-windows-x64-setup.exe
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+
+          draft=''
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" == false ]]; then
+              echo "Release $RELEASE_TAG is already published."
+              exit 0
+            fi
+          fi
+
+          latest_manifest=$(gh release download --pattern latest-linux.yml --output -)
+          latest_version=$(sed -n 's/^version: //p' <<<"$latest_manifest")
+          next_version=$(sed -n 's/^version: //p' release-assets/latest-linux.yml)
+          stable_version='^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$'
+          if [[ ! "$latest_version" =~ $stable_version || ! "$next_version" =~ $stable_version ]]; then
+            echo 'Could not compare the versions in the Linux update manifests.' >&2
+            exit 1
+          fi
+          if [[ "$next_version" == "$latest_version" ||
+            "$(printf '%s\n' "$next_version" "$latest_version" | sort -V | tail -n 1)" != "$next_version" ]]; then
+            echo "package.json version $next_version must be higher than the latest release ($latest_version)." >&2
+            exit 1
+          fi
+
+          if [[ "$draft" != true ]]; then
+            gh release create "$RELEASE_TAG" --verify-tag --draft --generate-notes \
+              --title "OrcaBrains ${RELEASE_TAG#orcabrains-}"
+          fi
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest

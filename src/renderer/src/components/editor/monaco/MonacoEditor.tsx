@@ -246,9 +246,13 @@ export default function MonacoEditor({
     inlineEnabled: settings?.editorInlineBlame === true
   })
 
+  // The editor model reads UTF-8, even when Changes mode decodes a legacy file.
   useMonacoGitGutter(
     mountedEditor,
-    gitDiff?.kind === 'text' && !gitDiff.largeDiffRenderLimit?.limited
+    gitDiff?.kind === 'text' &&
+      !gitDiff.largeDiffRenderLimit?.limited &&
+      !gitDiff.originalDecodedAsLegacy &&
+      gitDiff.modifiedUtf8DiskSignature === undefined
       ? gitDiff.originalContent
       : undefined,
     content

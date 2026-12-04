@@ -1,14 +1,33 @@
-# Publicar o AppImage do OrcaBrains
+# Publicar o OrcaBrains
 
-Compile o mesmo commit para Linux x64 e ARM64. O GitHub Releases hospeda os arquivos prontos e fornece o canal estável para o atualizador do OrcaBrains. Use os [pré-requisitos do desenvolvimento](development.md) e uma sessão autenticada do GitHub CLI com acesso a `H1gor1/orcabrains`.
+## Publicar pelo GitHub Actions
 
-## Compilar
+Parta de um commit da `main` já validado. A versão interna do `package.json` precisa ser maior que a do manifesto da última release para que o atualizador ofereça a nova versão. A numeração da tag pública é independente. Por exemplo, `orcabrains-v0.1.3` usa a versão interna `1.4.215`.
 
-Use a mesma versão interna SemVer nas duas arquiteturas. Ela deve ser maior que a versão interna da última release. O OrcaBrains v0.1.2 usa `1.4.214`. A numeração da tag pública, como `orcabrains-v0.1.3`, é independente.
+Crie uma tag nova no formato `orcabrains-vMAIOR.MENOR.PATCH` e envie somente essa tag ao fork.
+
+```bash
+git fetch origin main
+git tag -a orcabrains-v0.1.4 origin/main -m 'OrcaBrains v0.1.4'
+git push origin refs/tags/orcabrains-v0.1.4
+```
+
+O workflow **Publish OrcaBrains release** compila os dois AppImages e o instalador Windows x64 sem assinatura. Depois de validar os pacotes, anexa os cinco arquivos à release, gera as notas e publica a versão como a mais recente. Acompanhe o status em **Actions**. Os instaladores ficam disponíveis na [página da última release](https://github.com/H1gor1/orcabrains/releases/latest).
+
+| Plataforma  | Instalador                         | Manifesto                |
+| ----------- | ---------------------------------- | ------------------------ |
+| Linux x64   | `orcabrains-linux.AppImage`        | `latest-linux.yml`       |
+| Linux ARM64 | `orcabrains-linux-arm64.AppImage`  | `latest-linux-arm64.yml` |
+| Windows x64 | `orcabrains-windows-x64-setup.exe` |                          |
+
+## Compilar AppImages localmente
+
+Use os [pré-requisitos do desenvolvimento](development.md) e compile o mesmo commit com a mesma versão interna nas duas arquiteturas.
 
 ```bash
 git pull --ff-only
 pnpm install --frozen-lockfile
+pnpm -C mobile install --frozen-lockfile
 export ORCA_LOCAL_BUILD_VERSION=1.4.215
 ORCA_BACKGROUND_LAUNCH=1 pnpm build:linux:appimage
 ```
@@ -25,32 +44,7 @@ ORCA_LINUX_ARM64_RELEASE=1 ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 \
   --linux AppImage --arm64 --publish never
 ```
 
-O electron-builder gera os AppImages e os manifestos durante o empacotamento local. Reúna os quatro arquivos em `dist` e preserve seus nomes.
-
-| Arquitetura | AppImage                          | Manifesto                |
-| ----------- | --------------------------------- | ------------------------ |
-| x64         | `orcabrains-linux.AppImage`       | `latest-linux.yml`       |
-| ARM64       | `orcabrains-linux-arm64.AppImage` | `latest-linux-arm64.yml` |
-
-Confira a versão, o tamanho e o SHA-512 de cada manifesto contra o binário correspondente. Empacote apenas o alvo AppImage para que cada manifesto contenha exatamente um binário.
-
-## Publicar
-
-Escolha uma tag nova no formato `orcabrains-vMAIOR.MENOR.PATCH`. Execute o comando no commit compilado, depois de escrever as notas em `/tmp/orcabrains-release-notes.md`.
-
-```bash
-tag='orcabrains-v0.1.3'
-gh release create "$tag" \
-  dist/orcabrains-linux.AppImage dist/latest-linux.yml \
-  dist/orcabrains-linux-arm64.AppImage dist/latest-linux-arm64.yml \
-  --repo H1gor1/orcabrains \
-  --target "$(git rev-parse HEAD)" \
-  --title "OrcaBrains ${tag#orcabrains-}" \
-  --notes-file /tmp/orcabrains-release-notes.md \
-  --latest
-```
-
-Confira os quatro arquivos na [página de releases](https://github.com/H1gor1/orcabrains/releases). Publique novas versões do canal em releases estáveis do repositório público. A compilação local e o envio pelo GitHub CLI dispensam um workflow de empacotamento.
+O electron-builder gera os AppImages e os manifestos em `dist`. Confira a versão, o tamanho e o SHA-512 de cada manifesto contra o binário correspondente. Empacote apenas o alvo AppImage para que cada manifesto contenha exatamente um binário.
 
 ## Como o app recebe a atualização
 

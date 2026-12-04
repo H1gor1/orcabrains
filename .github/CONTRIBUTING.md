@@ -37,14 +37,13 @@ Put project-owned types in `.ts` files. `.d.ts` is reserved for ambient shims (e
 
 ## Checks Before Opening a PR
 
-Run the same checks CI runs, after the `mobile/` install above:
+Run the local gate after installing dependencies in the root and `mobile/`:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+timeout 900 pnpm check:changed
 ```
+
+OrcaBrains CI checks the PR diff and the workflow inventory in one Linux job. Run builds and broader test suites locally as the change requires.
 
 For faster repeat typechecks use `pnpm tc` (or `pnpm tc:node`, `pnpm tc:web`, `pnpm tc:cli`); run `pnpm tc:node` after editing shared tests.
 
@@ -60,7 +59,7 @@ pnpm test:changed src/main/runtime --maxWorkers=2   # staged, unstaged, and untr
 pnpm test --changed=origin/main --maxWorkers=2      # also commits since the merge base
 ```
 
-Affected tests follow Vitest's static import graph, so run suites explicitly for dynamic imports, fixtures, or subprocess inputs. Local affected tests do not replace CI. If a file passes alone but fails after others, add `// @orca-isolated-worker` to it.
+Affected tests follow Vitest's static import graph, so run suites explicitly for dynamic imports, fixtures, or subprocess inputs. If a file passes alone but fails after others, add `// @orca-isolated-worker` to it.
 
 ## Pull Requests
 

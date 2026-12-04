@@ -83,29 +83,39 @@
       "collapse": "Collapse {{title}}",
       "expand": "Expand {{title}}"
     },
-    "worktreeCardsUpdateNotice": {
-      "newLabel": "New",
-      "title": "Worktree cards",
-      "exampleChildren": "1 child",
-      "statusCaption": "Title flags agents that need you",
-      "childrenCaption": "Parents sum up child worktrees",
-      "unreadCaption": "<label>Blue dot:</label> unread",
-      "dismiss": "Dismiss"
-    },
     "worktreeCardsIntroNotice": {
-      "title": "Try the new cards",
+      "classicTitle": "Try Minimal cards",
+      "v1Title": "Meet Minimal cards",
+      "minimalTitle": "Customize your cards",
       "dismiss": "Not now",
-      "body": "Agent status, unread dots and child summaries on every card.",
-      "switchBack": "Switch back anytime in <path>Workspace options › Card style</path>",
+      "classicBody": "Previewing live in your sidebar. Compare with Classic, or pick what each card shows.",
+      "v1Body": "A lighter take on PR focused, previewing live. Compare styles or tailor card details.",
+      "minimalBodyGit": "Pick which details show on your workspace cards — like agent statuses, PRs, or branch names.",
+      "minimalBodyFolder": "Pick which details show on your workspace cards — like agent statuses, folder paths, ports, or notes.",
+      "minimalBodyMixed": "Pick which details show on your workspace cards — like agent statuses, PRs, or paths.",
+      "showOnCards": "Show on cards",
+      "elements": {
+        "agents": "Agent statuses",
+        "pr": "PR / MR",
+        "branch": "Branch",
+        "folderPath": "Folder path",
+        "branchOrPath": "Branch / path",
+        "issues": "Issues",
+        "ports": "Ports",
+        "notes": "Notes"
+      },
       "switchLabel": "Card style",
-      "classic": "Classic",
-      "new": "New",
-      "keep": "Keep new",
-      "useClassic": "Use classic",
-      "laterToast": "Try the new cards any time from Workspace options › Card style",
+      "keepMinimal": "Keep Minimal",
+      "keepClassic": "Keep Classic",
+      "keepPrFocused": "Keep PR focused",
+      "gotIt": "Got it",
+      "laterToast": "Try Minimal cards any time from Workspace options › Card style",
+      "minimalLaterToast": "Customize cards any time from Workspace options › Card display",
       "saveFailedToast": "Couldn't save the card style. Try again.",
-      "keptTitle": "New cards are on",
-      "keptBody": "Change it here, under Card style."
+      "keptTitleMinimal": "Minimal cards are on",
+      "keptTitleDisplay": "Customize cards anytime",
+      "keptBodyWithStyle": "Change Card style or Card display here anytime.",
+      "keptBodyDisplayOnly": "Choose what appears under Card display here."
     },
     "revealFiltered": {
       "title": "Reveal hidden workspace?",
@@ -318,9 +328,12 @@
       "needYouCount": "{{count}} need you",
       "needsYou": "Needs you",
       "failed": "Failed",
-      "detailsRow": "Details row",
       "workspaceUnread": "Unread in this workspace",
-      "unreadTab": "Unread tab"
+      "unreadTab": "Unread tab",
+      "detailsRow": "Details row"
+    },
+    "agentMarkStack": {
+      "summary": "{{agents}} · {{status}}"
     }
   },
   "app": {
@@ -683,7 +696,9 @@
       "pageDidNotLoad": "Page didn't load",
       "discardDrawing": "Discard drawing",
       "discardDrawingTitle": "Discard drawing (Esc)",
-      "positionCenter": "Center"
+      "positionCenter": "Center",
+      "annotateHint": "Click an element · Shift+click for multiple · ↑↓ navigate DOM",
+      "grabHint": "Click or hover · Shift+click for multiple · ↑↓ navigate · C copy · S screenshot"
     },
     "profileCookieClear": {
       "label": "Cookies",
@@ -708,7 +723,44 @@
       "noScreenshot": "No screenshot available",
       "hoverReadFailed": "Could not read the hovered element",
       "noHover": "No element hovered",
-      "copyFailed": "Couldn't copy"
+      "copyFailed": "Couldn't copy",
+      "copiedElements_one": "Copied",
+      "copiedElements_other": "Copied {{count}} elements",
+      "cutElements_one": "Cut",
+      "cutElements_other": "Cut {{count}} elements",
+      "selectedElements_one": "1 element selected",
+      "selectedElements_other": "{{count}} elements selected",
+      "removedElement": "Removed from selection",
+      "selectionLimit": "Maximum {{max}} elements per selection"
+    },
+    "passkey": {
+      "notice": {
+        "titleWithHost": "{{host}} is waiting for a passkey",
+        "title": "This page is waiting for a passkey",
+        "macosDetail": "Touch ID and iCloud Keychain aren't available in Orca's browser.",
+        "systemDetail": "System passkeys aren't available in Orca's browser.",
+        "cancel": "Cancel passkey",
+        "openInBrowser": "Open in browser"
+      }
+    },
+    "annotateNav": {
+      "parent": "Select parent element",
+      "child": "Select child element"
+    },
+    "annotateSelection": {
+      "label": "Selected elements",
+      "remove": "Remove element {{index}}",
+      "addMore": "Add another element",
+      "annotateCount": "Annotate ({{count}})",
+      "copy": "Copy selected elements",
+      "copyTooltip": "Copy selected elements ({{mod}}C)",
+      "cut": "Cut selected elements",
+      "cutTooltip": "Cut selected elements ({{mod}}X)",
+      "clear": "Clear selection",
+      "multiPlaceholder": "Describe what the agent should change across these {{count}} elements..."
+    },
+    "annotateTray": {
+      "elementCount": "{{count}} elements"
     }
   },
   "editor": {
@@ -1060,6 +1112,10 @@
       "uiZoom": {
         "zoomOut": "Zoom out",
         "zoomIn": "Zoom in"
+      },
+      "worktreeCardStyle": {
+        "prFocused": "PR focused",
+        "minimal": "Minimal"
       }
     },
     "browser": {
@@ -1633,6 +1689,16 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Inline git blame",
+      "diffFileEncoding": "File encoding",
+      "diffFileEncodingDescription": "Choose how Git diffs display files saved in a legacy encoding such as GBK.",
+      "diffGuessFileEncoding": "Guess file encoding",
+      "diffGuessFileEncodingDescription": "Try to detect the encoding of non-UTF-8 files when opening Git diffs.",
+      "diffEncodingKeywordDiff": "diff",
+      "diffEncodingKeywordEncoding": "encoding",
+      "diffEncodingKeywordCharset": "charset",
+      "diffEncodingKeywordGbk": "GBK",
+      "diffEncodingKeywordGb18030": "GB18030",
+      "searchFileEncodings": "Search encodings",
       "inlineBlameDescription": "Show who last changed the cursor line, and when, at the end of the line.",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
@@ -8215,6 +8281,7 @@
           "2d74665a56": "Ports",
           "65a9820bd1": "Agent statuses",
           "219ebf1961": "Branch name",
+          "folderPathOnly": "Folder path",
           "folderPathIdentity": "Branch / folder path",
           "cli": "Orca CLI",
           "optionsActiveFilters_one": "Workspace options ({{count}} filter active)",
@@ -9870,10 +9937,7 @@
           },
           "worktreeCardStyle": {
             "title": "Card style",
-            "copy": "Choose how workspace cards look in the sidebar.",
-            "ariaLabel": "Card style",
-            "classic": "Classic",
-            "experimental": "Experimental"
+            "classic": "Classic"
           },
           "appRail": {
             "title": "App rail",
@@ -15604,7 +15668,8 @@
             "d84c2f0e61": "Started the agent, but could not resolve the selected threads."
           },
           "CreateHostedReviewComposer": {
-            "741ff8a0d2": "Push & Create {{value0}}"
+            "741ff8a0d2": "Push & Create {{value0}}",
+            "stopGeneratingDetails": "Stop"
           },
           "FileExplorer": {
             "79b1537dd3": "Select a workspace to browse files",
@@ -15849,7 +15914,6 @@
             "a6eda33521": "{{value0}} title",
             "02d8c04339": "Generate {{value0}} details with AI",
             "aee92f8684": "Generate",
-            "e868cec4e1": "Generating…",
             "b355e740b2": "Stop generating {{value0}} details",
             "e1970d327d": "New {{value0}}",
             "f4c766f1ca": "Choose the agent and command template for this run.",
@@ -21684,6 +21748,7 @@
         "agentCommandNotRunnable": "{{agent}}'s Command in Settings → Agents must start with a program Orca can find. Variables, pipes and other shell syntax aren't supported; use the Environment setting for variables. Change it or reset it.",
         "agentCommandFailed": "{{agent}}'s Command in Settings → Agents didn't start {{agent}}: {{detail}}. Change it or reset it.",
         "runtimeNotInstalled": "{{agent}} isn't installed on the computer running this chat. Install it from the chat in a current version of Orca.",
+        "autoPermissionUnavailable": "{{agent}} doesn't offer Approve for me on this computer or account. Choose another permission, then retry your message.",
         "fullAccessAsRoot": "{{agent}} won't use Full access while it runs as root. Choose another permission for {{agent}} in Settings → Agents for the computer running this chat, then start a new chat.",
         "botToolsNeedStatusHooks": "{{agent}} bots need Agent status hooks: they are how a bot's tools act as the bot. Turn them on for {{agent}} in Settings → Agents, then start a new chat.",
         "botToolsGatewayOutdated": "{{agent}}'s gateway is still running an older copy of Orca's plugin, so this bot's tools can't act as the bot. Run `hermes gateway stop`, then start a new chat.",
@@ -21763,6 +21828,7 @@
         "usageLimitSendAfterReset": "Send a message once it resets to continue.",
         "previousExitUnverifiable": "Couldn't stop {{agent}} from before.",
         "sessionBackendChanged": "Antigravity is signed in differently now, so this chat continues in a new conversation that includes its earlier messages.",
+        "sessionRestoredWithHistory": "{{agent}} couldn't reopen its earlier session, so this chat continues in a new conversation that includes its earlier messages.",
         "sessionNotRestored": "{{agent}} couldn't reopen its earlier session, so this chat continues in a new one. {{agent}} doesn't remember the earlier messages.",
         "argumentsUnsupportedOption": "Saved Arguments contain an unsupported option ({{option}}).",
         "argumentsMissingValue": "Saved Arguments need a value for {{option}}.",
@@ -21835,6 +21901,7 @@
         "shortenMessage": "Shorten or split it, then send it again.",
         "optionRejected": "The agent didn't accept this setting.",
         "goalsUnsupported": "This agent doesn't support goals.",
+        "goalsDisabled": "Goals are turned off in this agent's config, so the goal wasn't changed.",
         "agentRefused": "The agent turned this down.",
         "ownerUnproven": "The previous agent in this chat may still be running.",
         "reopenChat": "Reopen the chat to check again.",
@@ -21948,6 +22015,7 @@
         "moreControls": "More chat controls",
         "exitPlanMode": "Exit plan mode",
         "alternateSteerHint": "{{shortcut}} to steer",
+        "alternateInterruptHint": "{{shortcut}} to interrupt & send",
         "previewQueue": "Queue",
         "previewSteer": "Steer",
         "previewSteerQueued": "Steer queued",
@@ -22281,6 +22349,7 @@
       "find": {
         "label": "Find in chat",
         "noResults": "No results",
+        "incomplete": "Chat search incomplete",
         "previousMatch": "Previous match",
         "nextMatch": "Next match",
         "close": "Close"
@@ -22611,6 +22680,8 @@
         "steer": "Steer",
         "send": "Send",
         "steerHint": "Send now, while the agent keeps working",
+        "interrupt": "Interrupt & send",
+        "interruptHint": "Stop the agent's current turn and send this message now",
         "sendHint": "Send this message now",
         "delete": "Delete",
         "moveChanged": "The queue changed before this move. Try dragging the message again.",
@@ -26158,11 +26229,15 @@
         "strandedOne": "1 Antigravity session may still be on {{previous}}. Restart it manually to switch.",
         "strandedOther": "{{count}} Antigravity sessions may still be on {{previous}}. Restart them manually to switch.",
         "settingTitle": "When you switch accounts while agy is running in terminals",
-        "settingDescription": "Restarting continues each terminal conversation on the new account, or starts a new one when Orca doesn't know it. Busy sessions stop their current work.",
+        "settingDescription": "Idle resumable sessions move automatically. Busy sessions or ones without a saved chat stay running with an option to restart.",
         "unsavedLogin": "agy's earlier login",
         "freshRestarts_one": "{{count}} starts a new conversation, because Orca doesn't know which one it was in.",
         "freshRestarts_other": "{{count}} start new conversations, because Orca doesn't know which ones they were in."
-      }
+      },
+      "openSwitcherAria": "Open Antigravity details and account switcher",
+      "lastReadAgo": "Last read {{time}}",
+      "notReadYet": "Not read yet",
+      "notReadYetHint": "Updates when this account is active"
     },
     "claude": {
       "added": "Account added. Select it to use it for the next Claude you start.",
@@ -26193,12 +26268,12 @@
         "busy": "Working",
         "idle": "Idle",
         "settingTitle": "When you switch accounts while Claude is running in terminals",
-        "settingDescription": "Restarting continues each terminal conversation on the new account. Busy sessions stop their current work.",
+        "settingDescription": "Idle sessions resume automatically on the new account. Busy sessions stay running with an option to restart.",
         "keyword": {
           "restart": "restart",
           "running": "running"
         },
-        "settingAsk": "Ask",
+        "settingAsk": "Restart idle sessions",
         "settingRestart": "Always restart",
         "settingKeep": "Never restart",
         "restartingOne": "Restarting 1 Claude session on {{account}}",
@@ -26213,6 +26288,7 @@
         "reasonOwnFolder": "Uses your own Claude folder",
         "reasonUnknownAccount": "Account unknown",
         "reasonNoSession": "Can't resume",
+        "reasonHooksOff": "Claude status hooks are off",
         "reasonSharedSession": "Also open in another pane",
         "sharedOne": "1 Claude session stays on {{previous}} because another pane has the same conversation open. Restarting could reopen the other pane's conversation.",
         "sharedOther": "{{count}} Claude sessions stay on {{previous}} because another pane has the same conversation open. Restarting could reopen the other pane's conversation.",
@@ -26230,7 +26306,14 @@
         "reviewBody_other": "{{count}} Claude sessions weren't moved to {{next}}.",
         "body_one": "{{count}} Claude session is still running on {{previous}}. Restarting continues the conversation on {{next}}. Busy sessions stop their current work and restart now.",
         "body_other": "{{count}} Claude sessions are still running on {{previous}}. Restarting continues each conversation on {{next}}. Busy sessions stop their current work and restart now.",
-        "restartCount_one": "Restart {{count}} session"
+        "restartCount_one": "Restart {{count}} session",
+        "heldBusyAndFresh": "{{count}} sessions stayed running ({{busy}} working, {{fresh}} would start a new chat).",
+        "heldBusyOne": "1 session is working and stayed running.",
+        "heldBusyOther": "{{count}} sessions are working and stayed running.",
+        "heldFreshOne": "1 session has no saved chat to resume and stayed running.",
+        "heldFreshOther": "{{count}} sessions have no saved chat to resume and stayed running.",
+        "restartNowOne": "Restart now",
+        "restartNowOther": "Restart {{count}}"
       },
       "oauthUsage": {
         "title": "Claude usage polling",
@@ -30482,11 +30565,12 @@
       "sortName": "Name",
       "sortManualDescription": "Drag bots to arrange them. New bots go on top.",
       "sortSmartDescription": "Bots that need you, then most recent activity.",
-      "filters": "Filters",
       "hidePaused": "Hide paused bots",
+      "hideSleepingBots": "Hide sleeping bots",
+      "hideSleepingBotsAria": "Hide bots with nothing running, waiting on you, or unread",
       "hideSleepingWorkers": "Hide sleeping workers",
       "hideSleepingWorkersAria": "Hide a bot's worker workspaces that have nothing running",
-      "allHidden": "All bots are paused and hidden."
+      "noneMatch": "No bots match these filters."
     },
     "share": {
       "shareBot": "Share bot…",
@@ -31142,7 +31226,7 @@
         "notSent": "Not sent.",
         "retry": "Retry",
         "discard": "Discard",
-        "reopened": "reopened this",
+        "reopenedTo": "reopened this to",
         "workerFailed": "Worker stopped:",
         "workerFinished": "Worker finished:",
         "anotherAgent": "Another agent",
@@ -31920,6 +32004,7 @@
     "devinProduct": "Devin CLI",
     "codebuddyProduct": "CodeBuddy Code",
     "antigravityProduct": "Antigravity CLI",
+    "dshProduct": "DeepSeek Harness",
     "commandCopied": "Command copied",
     "commandNotCopied": "Could not copy the command",
     "copyCommand": "Copy",
@@ -32059,70 +32144,19 @@
     "pickedCount": "{{count}} selected",
     "unreads": "Unreads",
     "rowUnread": "Unread",
-    "rowRead": "Read"
-  },
-  "agentHookConsent": {
-    "safe": {
-      "onlyOrca": "Only active in Orca. {{agent}} outside Orca works exactly as before.",
-      "free": "Free: no tokens or usage.",
-      "asks": "{{agent}} still asks you before acting, just like today.",
-      "turnOff": "Turn off anytime in Settings › Agents.",
-      "writes": "Adds Orca’s hooks to"
-    },
-    "whatHooksDo": "What hooks do",
-    "declineFailed": "Couldn’t save your choice",
-    "declined": {
-      "title": "Didn’t install hooks for {{agent}}",
-      "description": "Install them anytime in Settings › Agents."
-    },
-    "close": "Close",
-    "title": "Orca works best with hooks",
-    "body": {
-      "claude": "Hooks let {{agent}} tell Orca what it’s doing. Without them you lose approval alerts and subagent tracking, and status is less accurate.",
-      "codex": "Hooks let {{agent}} tell Orca what it’s doing. Without them you lose richer notifications and details on what it’s waiting on, and status is less accurate.",
-      "other": "Hooks let {{agent}} tell Orca what it’s doing. Without them you lose richer notifications and workspace details, and status is less accurate."
-    },
-    "allAgents": "Install for all my agents",
-    "showAgents": "Show which agents",
-    "dontAsk": "Don’t ask again",
-    "install": "Install",
-    "installHooks": "Install hooks",
-    "approved": "Hooks approved for {{agent}}",
-    "installedMany": "Hooks installed for {{count}} agents",
-    "installed": "Hooks installed for {{agent}}",
-    "failed": "Couldn’t install hooks for {{agent}}",
-    "error": {
-      "titleSingle": "Couldn’t add hooks to {{agent}}",
-      "titleMany": "Couldn’t add hooks to {{count}} agents",
-      "parseReason": "Its settings file {{path}} has a syntax error, so Orca left it untouched.",
-      "parseReasonNoPath": "Its settings file has a syntax error, so Orca left it untouched.",
-      "writeReason": "Orca can’t write to {{path}}.",
-      "raceReason": "{{path}} changed while Orca was updating it.",
-      "otherReason": "Orca couldn’t update {{path}}.",
-      "parseFix": "Fix the file, then try again.",
-      "writeFix": "Check the file’s permissions, then try again.",
-      "retryFix": "Try again.",
-      "shortParse": "Syntax error in {{path}}",
-      "shortWrite": "Can’t write to {{path}}",
-      "shortRace": "{{path}} changed",
-      "shortOther": "Couldn’t update {{path}}",
-      "settingsFile": "the settings file"
-    },
-    "approvedNext": "Orca adds them where {{agent}} is installed, the next time it starts there.",
-    "installedNext": "They apply the next time each one starts.",
-    "retry": "Try again",
-    "removeFailed": "Couldn’t remove hooks for {{agent}}",
-    "settings": {
-      "checking": "Checking…",
-      "unreadable": "Couldn’t read its settings",
-      "installed": "Installed",
-      "inWsl": "Approved, added inside WSL",
-      "pending": "Added when it next starts",
-      "approved": "Approved, not added yet",
-      "notInstalled": "Not installed",
-      "retry": "Retry",
-      "remove": "Remove"
-    }
+    "rowRead": "Read",
+    "noMatchingActivity": "No matching activity",
+    "clearFilters": "Clear filters",
+    "statusAll": "All",
+    "statusAttention": "Needs you",
+    "statusDone": "Done",
+    "statusFailed": "Failed",
+    "filterByStatus": "Filter by status",
+    "statusAllFull": "All statuses",
+    "search": "Search activity",
+    "searchPlaceholder": "Filter activity…",
+    "clearSearch": "Clear search",
+    "filterByStatusActive": "Filter: {{status}}"
   },
   "statusBar": {
     "attention": {
@@ -32528,6 +32562,11 @@
       "dirtyFile": "Save or discard the open XML edits before applying these changes.",
       "duplicateName": "A configuration of this type already uses that name.",
       "defaultOption": "Default"
+    }
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "A new checkout now uses this folder, so it was kept"
     }
   }
 }

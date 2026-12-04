@@ -16,8 +16,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
 const projectDir = resolve(import.meta.dirname, '../../../..')
-const step = parse(readFileSync(join(projectDir, '.github/workflows/pr-test-loc.yml'), 'utf8')).jobs
-  .loc.steps[0]
+const step = parse(
+  readFileSync(join(projectDir, '.github/upstream-workflow-fixtures/pr-test-loc.yml'), 'utf8')
+).jobs.loc.steps[0]
 const SCRIPTS = ['pr-test-loc-table.mjs', 'pr-test-loc-summary.mjs']
 const tempDirs = []
 
