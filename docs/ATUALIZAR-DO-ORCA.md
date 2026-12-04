@@ -136,7 +136,7 @@ Aplique **OrcaBrains** aos ícones e rótulos visíveis, incluindo o nome exibid
 
 ### Atualizador e distribuição
 
-Para publicar o OrcaBrains após a integração, siga o [guia de release Linux](RELEASE-LINUX.md). A compilação do AppImage roda no PC e a publicação envia o arquivo pronto ao GitHub Releases. Preserve esse fluxo local ao incorporar alterações de empacotamento do upstream.
+Para publicar o OrcaBrains após a integração, siga o [guia de release](RELEASE-LINUX.md). O envio da tag do fork aciona a compilação e a publicação no GitHub Releases. Preserve também a compilação local ao incorporar alterações de empacotamento do upstream.
 
 Preserve o atualizador desktop do OrcaBrains em `src/main/updater/orcabrains-updater.ts` e sua seleção em `src/main/updater/updater-service.ts`. Para AppImages Linux x64 e ARM64, preserve o canal estável de `H1gor1/orcabrains`, a validação da tag e do manifesto por arquitetura, a checagem diária e a confirmação de reinício. O feed oficial `https://github.com/stablyai/orca/releases/latest/download` e os assets oficiais pertencem ao Orca original. Habilitar esse feed no fork pode substituir o OrcaBrains pelo Orca oficial. Para builds locais, mantenha `--publish never`.
 
@@ -150,7 +150,7 @@ Preserve os dois workflows do fork em `.github/workflows/`. Resolva conflitos de
 test "$(git -C "$integration" ls-files -- .github/workflows)" = "$(printf '%s\n' .github/workflows/orcabrains-packages.yml .github/workflows/orcabrains.yml)"
 ```
 
-O job do OrcaBrains verifica o diff e a lista de workflows em PRs para a `main`. O workflow de empacotamento roda sob demanda. Rode `pnpm check:changed` localmente e siga o guia de release para compilar e publicar o AppImage.
+O job do OrcaBrains verifica o diff e a lista de workflows em PRs para a `main`. O workflow de publicação roda no envio de tags do OrcaBrains. Rode `pnpm check:changed` localmente antes de preparar a release.
 
 ### Conexões de agentes
 
