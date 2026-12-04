@@ -7,9 +7,13 @@ import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/wi
 import { parseAntigravityNativeCredential } from './native-credential-codec'
 import type { AntigravityCredentialBackend } from './native-account-service'
 import { envValue } from './antigravity-chat-credential'
+import {
+  ANTIGRAVITY_CREDENTIAL_CONFLICT,
+  exchangeAntigravityCredential,
+  supportsAntigravityCredentialExchange
+} from './native-file-credential-exchange'
 
-const CONFLICT =
-  'The native Antigravity credential changed during selection; refresh before retrying.'
+const CONFLICT = ANTIGRAVITY_CREDENTIAL_CONFLICT
 
 const sessionBusAddressMissing = (env: NodeJS.ProcessEnv): boolean =>
   ['', 'none:', 'disabled:'].includes(env.DBUS_SESSION_BUS_ADDRESS ?? '')
@@ -140,12 +144,24 @@ export function createAntigravityFileCredentialBackend(
     }
   }
   return {
+    ...(process.platform === 'linux'
+      ? { automaticSelection: supportsAntigravityCredentialExchange }
+      : {}),
     read: () => inCredentialFileOrder(`${path}.mutation`, read),
-    async write(contents, expected) {
+    async write(contents, expected, beforeWrite) {
       return inCredentialFileOrder(`${path}.mutation`, async () => {
         parseCredential(contents)
         if ((await read())?.contents !== (expected ?? undefined)) {
           throw new Error(CONFLICT)
+        }
+        if (beforeWrite) {
+          return exchangeAntigravityCredential(
+            path,
+            contents,
+            expected,
+            beforeWrite,
+            readAntigravityCredentialFile
+          )
         }
         try {
           await mkdir(dirname(path), { recursive: true, mode: 0o700 })
