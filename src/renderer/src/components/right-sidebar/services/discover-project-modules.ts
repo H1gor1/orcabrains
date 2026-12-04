@@ -1,19 +1,16 @@
 import { readGradleSettings } from './gradle-project-settings'
 import {
+  createJavaScriptProjectDiscovery,
   createWorkspaceGlobDiscovery,
   literalWorkspaceDirectories,
   readWorkspacePatterns
 } from './javascript-project-workspaces'
-import {
-  createProjectDiscoveryFiles,
-  projectChildPath,
-  projectParentPath
-} from './project-discovery-files'
+import { createProjectDiscoveryFiles, projectChildPath } from './project-discovery-files'
 import {
   readMavenManifest,
-  readPackageManifest,
   readPnpmWorkspaces,
-  workspaceRelativeDirectory
+  workspaceRelativeDirectory,
+  type MavenManifest
 } from './project-manifests'
 
 export type ProjectModule = {
@@ -21,6 +18,7 @@ export type ProjectModule = {
   name: string
   directory: string
   commands: { name: string; command: string }[]
+  maven?: Pick<MavenManifest, 'profiles' | 'pluginGoals'>
 }
 
 type Declaration = {
@@ -36,29 +34,9 @@ const DECLARATION_LIMIT = 512
 const DISCOVERY_BATCH = 8
 const GRADLE_SETTINGS = ['settings.gradle.kts', 'settings.gradle']
 const GRADLE_BUILD = ['build.gradle.kts', 'build.gradle']
-const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
 
 function moduleName(directory: string): string {
   return directory.split('/').at(-1) || '.'
-}
-
-function localPackageManager(declared: string, names: Set<string>): string | undefined {
-  if (PACKAGE_MANAGERS.has(declared)) {
-    return declared
-  }
-  if (names.has('pnpm-workspace.yaml') || names.has('pnpm-lock.yaml')) {
-    return 'pnpm'
-  }
-  if (names.has('yarn.lock')) {
-    return 'yarn'
-  }
-  if (names.has('bun.lock') || names.has('bun.lockb')) {
-    return 'bun'
-  }
-  if (names.has('package-lock.json') || names.has('npm-shrinkwrap.json')) {
-    return 'npm'
-  }
-  return undefined
 }
 
 function declaredDirectory(value: string, parent: string): string | null {
@@ -73,7 +51,8 @@ function moduleKey(kind: ProjectModule['kind'], directory: string): string {
 
 export async function discoverProjectModules(
   readFiles: Parameters<typeof createProjectDiscoveryFiles>[0],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  mavenOnly = false
 ): Promise<{ modules: ProjectModule[]; incomplete: boolean }> {
   const files = createProjectDiscoveryFiles(readFiles, signal)
   const modules = new Map<string, ProjectModule>()
@@ -116,46 +95,21 @@ export async function discoverProjectModules(
     enqueue({ kind, directory, required: true, gradleProjectName })
   }
 
-  const packages = new Map<string, Promise<ReturnType<typeof readPackageManifest>>>()
-  function readPackage(directory: string) {
-    const cached = packages.get(directory)
-    if (cached) {
-      return cached
-    }
-    const result = files.manifest(directory, 'package.json').then((text) => {
-      return text === null ? null : readPackageManifest(text)
-    })
-    packages.set(directory, result)
-    return result
-  }
-
-  const packageManagers = new Map<string, Promise<string>>()
-  function packageManager(directory: string): Promise<string> {
-    const cached = packageManagers.get(directory)
-    if (cached) {
-      return cached
-    }
-    const result = Promise.all([files.list(directory), readPackage(directory)]).then(
-      ([listing, pkg]) => {
-        const local = listing && localPackageManager(pkg?.packageManager ?? '', listing.files)
-        return local || (directory ? packageManager(projectParentPath(directory)) : 'npm')
-      }
-    )
-    packageManagers.set(directory, result)
-    return result
-  }
+  const { readPackage, packageManager } = createJavaScriptProjectDiscovery(files)
 
   function add(
     directory: string,
     kind: ProjectModule['kind'],
     name = '',
-    commands: ProjectModule['commands'] = []
+    commands: ProjectModule['commands'] = [],
+    maven?: ProjectModule['maven']
   ): void {
     modules.set(moduleKey(kind, directory), {
       kind,
       directory,
       name: name || moduleName(directory),
-      commands
+      commands,
+      ...(maven ? { maven } : {})
     })
   }
 
@@ -165,12 +119,14 @@ export async function discoverProjectModules(
       return null
     }
     const names = entries.files
-    const settingsFile = GRADLE_SETTINGS.find((file) => names.has(file))
+    const settingsFile = mavenOnly ? undefined : GRADLE_SETTINGS.find((file) => names.has(file))
     const [pomText, settingsText, pkg, pnpmText] = await Promise.all([
       names.has('pom.xml') ? files.manifest(directory, 'pom.xml') : null,
       settingsFile ? files.manifest(directory, settingsFile) : null,
-      names.has('package.json') ? readPackage(directory) : null,
-      names.has('pnpm-workspace.yaml') ? files.manifest(directory, 'pnpm-workspace.yaml') : null
+      !mavenOnly && names.has('package.json') ? readPackage(directory) : null,
+      !mavenOnly && names.has('pnpm-workspace.yaml')
+        ? files.manifest(directory, 'pnpm-workspace.yaml')
+        : null
     ])
     const pom = pomText === null ? null : readMavenManifest(pomText)
     const settings = settingsText === null ? null : readGradleSettings(settingsText)
@@ -185,13 +141,16 @@ export async function discoverProjectModules(
   ): void {
     const { names, pom, settings, settingsFile, pkg, pnpm, manager } = project
     if (names.has('pom.xml')) {
-      add(directory, 'Maven', pom?.name)
+      add(directory, 'Maven', pom?.name, [], pom ?? undefined)
       if (!pom || pom.incomplete) {
         files.markIncomplete()
       }
       for (const module of pom?.modules ?? []) {
         enqueueDeclared('Maven', module.replace(/[\\/]pom\.xml$/, ''), directory)
       }
+    }
+    if (mavenOnly) {
+      return
     }
     if (settingsFile || GRADLE_BUILD.some((file) => names.has(file))) {
       add(directory, 'Gradle', settings?.name)

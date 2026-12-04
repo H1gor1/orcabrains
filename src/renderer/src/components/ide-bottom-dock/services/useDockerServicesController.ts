@@ -12,7 +12,6 @@ import {
 import {
   buildAllExpandedNodeIds,
   buildLogsRequestForSelection,
-  isSelectionLiveRunning,
   isSameSelection,
   matchesFocusTarget,
   readFocusStackDetail,
@@ -181,10 +180,10 @@ export function useDockerServicesController(workspace: ServiceWorkspace, api: Do
 
   useEffect(() => {
     const key = selectionToKey(selection)
-    if (!fetchedLogKeysRef.current.has(key) && isSelectionLiveRunning(snapshot, selection)) {
+    if (activeTab === 'console' && !fetchedLogKeysRef.current.has(key)) {
       void fetchLogsForSelection(selection, snapshot)
     }
-  }, [fetchLogsForSelection, selection, snapshot])
+  }, [activeTab, fetchLogsForSelection, selection, snapshot])
 
   useDockerLiveLogsRefresh({
     activeTab,

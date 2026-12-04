@@ -21,9 +21,18 @@ function xmlChild(element: Element, name: string): Element | undefined {
   return Array.from(element.children).find((child) => child.localName === name)
 }
 
-export function readMavenManifest(
-  text: string
-): { name: string; modules: string[]; incomplete: boolean } | null {
+export type MavenManifest = {
+  name: string
+  modules: string[]
+  incomplete: boolean
+  profiles: string[]
+  pluginGoals: string[]
+}
+
+export function readMavenManifest(text: string): MavenManifest | null {
+  if (/<!DOCTYPE/i.test(text)) {
+    return null
+  }
   const xml = new DOMParser().parseFromString(text, 'application/xml')
   const root = xml.documentElement
   if (root?.localName !== 'project' || xml.getElementsByTagName('parsererror').length) {
@@ -32,11 +41,43 @@ export function readMavenManifest(
   const modules = Array.from(xmlChild(root, 'modules')?.children ?? [])
     .filter((child) => child.localName === 'module')
     .map((child) => child.textContent?.trim() ?? '')
-  const profiles = Array.from(xmlChild(root, 'profiles')?.children ?? [])
+  const profiles = [...(xmlChild(root, 'profiles')?.children ?? [])].filter(
+    (profile) => profile.localName === 'profile'
+  )
+  const profileIds = profiles
+    .map((profile) => xmlChild(profile, 'id')?.textContent?.trim() ?? '')
+    .filter((id) => /^[\w.-]+$/.test(id) && !id.startsWith('-'))
+  const build = xmlChild(root, 'build')
+  const plugins = build && xmlChild(build, 'plugins')
+  const pluginGoals = [...(plugins?.children ?? [])].flatMap((plugin) => {
+    const group = xmlChild(plugin, 'groupId')?.textContent?.trim() || 'org.apache.maven.plugins'
+    const artifact = xmlChild(plugin, 'artifactId')?.textContent?.trim()
+    if (
+      plugin.localName !== 'plugin' ||
+      !artifact ||
+      group.startsWith('-') ||
+      !/^[\w.-]+$/.test(group) ||
+      !/^[\w.-]+$/.test(artifact)
+    ) {
+      return []
+    }
+    const executions = xmlChild(plugin, 'executions')
+    return [...(executions?.children ?? [])].flatMap((execution) => {
+      const goals = xmlChild(execution, 'goals')
+      return [...(goals?.children ?? [])].flatMap((goal) => {
+        const name = goal.textContent?.trim() ?? ''
+        return goal.localName === 'goal' && /^[\w.-]+$/.test(name)
+          ? [`${group}:${artifact}:${name}`]
+          : []
+      })
+    })
+  })
   return {
     name: xmlChild(root, 'artifactId')?.textContent?.trim() ?? '',
     modules: modules.filter(Boolean),
-    incomplete: modules.includes('') || profiles.some((profile) => xmlChild(profile, 'modules'))
+    incomplete: modules.includes('') || profiles.some((profile) => xmlChild(profile, 'modules')),
+    profiles: [...new Set(profileIds)],
+    pluginGoals: [...new Set(pluginGoals)]
   }
 }
 

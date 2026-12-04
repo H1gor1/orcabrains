@@ -9,6 +9,7 @@ import {
   type JavaDefinitionRequest
 } from '../../../shared/editor-language/java-definition-contract'
 import { resolveJavaExecutable } from '../../java/java-executable'
+import { javaIdentifierAt, javaReferenceCandidates } from './java-reference-candidates'
 import source from './OrcaJavaDefinition.java?raw'
 
 const JAVA_LAUNCH_ENV_OPTIONS = new Set([
@@ -20,11 +21,31 @@ const JAVA_LAUNCH_ENV_OPTIONS = new Set([
 
 export async function findJavaDefinition(
   root: string,
-  { relativePath, text, offset }: JavaDefinitionRequest
+  request: JavaDefinitionRequest
 ): Promise<JavaDefinition | null> {
+  return (await runJavaSourceLookup(root, request))[0] ?? null
+}
+
+export async function findJavaReferences(
+  root: string,
+  request: JavaDefinitionRequest
+): Promise<JavaDefinition[]> {
+  const name = javaIdentifierAt(request.text, request.offset)
+  if (!name) {
+    return []
+  }
+  const candidates = await javaReferenceCandidates(root, name)
+  return runJavaSourceLookup(root, request, candidates)
+}
+
+async function runJavaSourceLookup(
+  root: string,
+  { relativePath, text, offset }: JavaDefinitionRequest,
+  candidates?: string[]
+): Promise<JavaDefinition[]> {
   const java = await resolveJavaExecutable()
   if (!java) {
-    return null
+    return []
   }
   const dir = await mkdtemp(join(tmpdir(), 'orca-java-definition-'))
   try {
@@ -35,41 +56,47 @@ export async function findJavaDefinition(
         ([name]) => !JAVA_LAUNCH_ENV_OPTIONS.has(name.toUpperCase())
       )
     )
-    const input = [root, relativePath, String(offset), text]
+    const input = [root, relativePath, String(offset), text, ...(candidates ?? [])]
       .map((value) => Buffer.from(value).toString('base64'))
       .join('\n')
     const result = await runProcess({
       program: java,
-      args: ['-Xmx256m', '-cp', dir, launcher],
+      args: ['-Xmx256m', '-cp', dir, launcher, ...(candidates ? ['references'] : [])],
       cwd: dir,
       env,
       input: `${input}\n`,
-      timeoutMs: 8_000,
+      timeoutMs: candidates ? 12_000 : 8_000,
       maxOutputBytes: MAX_JAVA_DEFINITION_SOURCE_LENGTH * 4 + 32_768,
       killOnOutputLimit: true
     })
     if (result.code !== 0 || result.outputTruncated || result.timedOut || !result.stdout) {
-      return null
+      return []
     }
-    const fields = result.stdout.trimEnd().split('\t')
-    if (fields.length !== 4) {
-      return null
-    }
-    const [path, from, to, content] = fields
-    const target = Buffer.from(path, 'base64').toString()
-    const targetText = Buffer.from(content, 'base64').toString()
-    const start = Number(from)
-    const end = Number(to)
-    return isJavaDefinitionPath(target) &&
-      targetText.length <= MAX_JAVA_DEFINITION_SOURCE_LENGTH &&
-      Number.isInteger(start) &&
-      Number.isInteger(end) &&
-      start >= 0 &&
-      start < end &&
-      end <= targetText.length
-      ? { relativePath: target, text: targetText, start, end }
-      : null
+    return result.stdout.trimEnd().split('\n').flatMap(parseJavaLocation)
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {})
   }
+}
+
+function parseJavaLocation(line: string): JavaDefinition[] {
+  const fields = line.trimEnd().split('\t')
+  if (fields.length !== 3) {
+    return []
+  }
+  const [path, spans, content] = fields
+  const relativePath = Buffer.from(path, 'base64').toString()
+  const text = Buffer.from(content, 'base64').toString()
+  if (!isJavaDefinitionPath(relativePath) || text.length > MAX_JAVA_DEFINITION_SOURCE_LENGTH) {
+    return []
+  }
+  return spans.split(',').flatMap((span) => {
+    const [start, end] = span.split(':').map(Number)
+    return Number.isInteger(start) &&
+      Number.isInteger(end) &&
+      start >= 0 &&
+      start < end &&
+      end <= text.length
+      ? [{ relativePath, text, start, end }]
+      : []
+  })
 }

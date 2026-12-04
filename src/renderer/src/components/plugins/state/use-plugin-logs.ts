@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
 import type { PluginHostLogLine } from '../../../../../preload/api/plugins/plugin-host-api'
 import { useTranslate } from '@/i18n/use-translate'
@@ -15,7 +15,7 @@ export function usePluginLogs(
   plugins: readonly PluginHostListEntry[]
 ): {
   logsByPlugin: Readonly<Record<string, PluginLogsState>>
-  showLogs: (pluginKey: string) => void
+  showLogs: (pluginKey: string) => Promise<void>
 } {
   const t = useTranslate()
   const [logsByPlugin, setLogsByPlugin] = useState<Record<string, PluginLogsState>>({})
@@ -41,37 +41,43 @@ export function usePluginLogs(
     }
   }, [mounted, plugins])
 
-  /** Re-reads a plugin's logs; a plugin page always shows the latest. */
-  const showLogs = (pluginKey: string): void => {
-    const requestId = ++nextRequestRef.current
-    requestsRef.current[pluginKey] = requestId
-    setLogsByPlugin((current) => ({ ...current, [pluginKey]: { loading: true } }))
-    void window.api.plugins
-      .getLogs({ pluginKey })
-      .then((lines: PluginHostLogLine[]) => {
+  const showLogs = useCallback(
+    async (pluginKey: string) => {
+      const requestId = ++nextRequestRef.current
+      requestsRef.current[pluginKey] = requestId
+      setLogsByPlugin((current) =>
+        current[pluginKey] ? current : { ...current, [pluginKey]: { loading: true } }
+      )
+      try {
+        const lines = await window.api.plugins.getLogs({ pluginKey })
         if (mountedRef.current && requestsRef.current[pluginKey] === requestId) {
           setLogsByPlugin((current) => ({
             ...current,
             [pluginKey]: { loading: false, lines }
           }))
         }
-      })
-      .catch((cause: unknown) => {
-        console.warn('[plugins] log request failed:', cause)
+      } catch {
         if (mountedRef.current && requestsRef.current[pluginKey] === requestId) {
-          setLogsByPlugin((current) => ({
-            ...current,
-            [pluginKey]: {
-              loading: false,
-              error: t(
-                'auto.components.settings.PluginsSettingsSection.logsFailed',
-                'Could not load plugin logs.'
-              )
+          setLogsByPlugin((current) => {
+            if (current[pluginKey]?.lines) {
+              return current
             }
-          }))
+            return {
+              ...current,
+              [pluginKey]: {
+                loading: false,
+                error: t(
+                  'auto.components.settings.PluginsSettingsSection.logsFailed',
+                  'Could not load plugin logs.'
+                )
+              }
+            }
+          })
         }
-      })
-  }
+      }
+    },
+    [mountedRef, t]
+  )
 
   return { logsByPlugin, showLogs }
 }

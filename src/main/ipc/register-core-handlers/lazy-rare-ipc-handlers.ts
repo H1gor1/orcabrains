@@ -45,11 +45,14 @@ export function registerLazyRareIpcHandlers(store: Store): void {
     const { registerEditorESLintHandlers } = await import('../../editor/eslint/editor-eslint-ipc')
     registerEditorESLintHandlers(store, ipc)
   })
-  registerLazyIpcHandleGroup(['javaDefinition:resolve', 'javaDefinition:warmup'], async (ipc) => {
-    const { registerJavaDefinitionHandlers } =
-      await import('../../editor/java-definition/java-definition-ipc')
-    registerJavaDefinitionHandlers(store, ipc)
-  })
+  registerLazyIpcHandleGroup(
+    ['javaDefinition:resolve', 'javaDefinition:references', 'javaDefinition:warmup'],
+    async (ipc) => {
+      const { registerJavaDefinitionHandlers } =
+        await import('../../editor/java-definition/java-definition-ipc')
+      registerJavaDefinitionHandlers(store, ipc)
+    }
+  )
   registerLazyIpcHandleGroup(
     ['nodeDebug:start', 'nodeDebug:read', 'nodeDebug:command'],
     async (ipc) => {

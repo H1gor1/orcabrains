@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bug, Container, Minus } from 'lucide-react'
+import { Bug, Container, Minus, Package } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
@@ -12,6 +12,7 @@ import { IdeDebugToolWindow } from './debug/IdeDebugToolWindow'
 import { clampBottomDockHeight, useIdeBottomDockStore } from './ide-bottom-dock-state'
 
 const IdeServicesToolWindow = lazy(() => import('./services/IdeServicesToolWindow'))
+const IdeMavenToolWindow = lazy(() => import('./maven/IdeMavenToolWindow'))
 
 export function IdeBottomDock(): React.JSX.Element {
   const t = useTranslate()
@@ -99,9 +100,12 @@ export function IdeBottomDock(): React.JSX.Element {
     handle.addEventListener('pointercancel', finishDrag)
   }
 
-  const services = activeTab === 'services'
-  const title = services ? t('ide.services.title', 'Services') : t('ide.services.debug', 'Debug')
-  const Icon = services ? Container : Bug
+  const tabs = {
+    services: { title: t('ide.services.title', 'Services'), Icon: Container },
+    debug: { title: t('ide.services.debug', 'Debug'), Icon: Bug },
+    maven: { title: t('ide.maven.title', 'Maven'), Icon: Package }
+  }
+  const { title, Icon } = tabs[activeTab]
 
   return (
     <section
@@ -145,16 +149,25 @@ export function IdeBottomDock(): React.JSX.Element {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        {open && activeTab === 'services' ? (
+        {open && activeTab !== 'debug' ? (
           <RecoverableRenderErrorBoundary
-            boundaryId="ide-bottom-dock.services"
+            key={activeTab}
+            boundaryId={`ide-bottom-dock.${activeTab}`}
             surface="terminal-workbench"
             resetKey={activeWorktreeId ?? 'none'}
-            title={t('ide.bottomDock.servicesErrorTitle', 'Services hit an error.')}
-            description={t(
-              'ide.bottomDock.servicesErrorDescription',
-              'Retry the Services tool window or switch to Debug.'
-            )}
+            title={
+              activeTab === 'services'
+                ? t('ide.bottomDock.servicesErrorTitle', 'Services hit an error.')
+                : t('ide.maven.panelError', 'Maven hit an error.')
+            }
+            description={
+              activeTab === 'services'
+                ? t(
+                    'ide.bottomDock.servicesErrorDescription',
+                    'Retry the Services tool window or switch to Debug.'
+                  )
+                : t('ide.maven.retryPanel', 'Retry the Maven tool window.')
+            }
           >
             <Suspense
               fallback={
@@ -163,7 +176,7 @@ export function IdeBottomDock(): React.JSX.Element {
                 </div>
               }
             >
-              <IdeServicesToolWindow />
+              {activeTab === 'services' ? <IdeServicesToolWindow /> : <IdeMavenToolWindow />}
             </Suspense>
           </RecoverableRenderErrorBoundary>
         ) : null}

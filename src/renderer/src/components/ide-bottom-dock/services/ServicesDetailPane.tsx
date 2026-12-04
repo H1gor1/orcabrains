@@ -1,6 +1,7 @@
 import { Eraser, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useLogScrollFollow } from '@/hooks/use-log-scroll-follow'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RunConfiguration } from '@/components/right-sidebar/services/run-configuration-storage'
@@ -12,6 +13,7 @@ import type {
 } from '../../../../../shared/docker-services/docker-services-contract'
 import {
   buildLogsRequestForSelection,
+  selectionToKey,
   type ConsoleLogEntry,
   type ServicesTreeSelection
 } from './docker-services-tree'
@@ -61,6 +63,7 @@ export function ServicesDetailPane({
   onSelectStack
 }: ServicesDetailPaneProps): React.JSX.Element {
   const t = useTranslate()
+  const logViewport = useLogScrollFollow<HTMLDivElement>()
   const canFetchLogs =
     snapshot?.available && buildLogsRequestForSelection(workspace, snapshot, selection) !== null
 
@@ -68,7 +71,7 @@ export function ServicesDetailPane({
     <Tabs
       value={activeTab}
       onValueChange={(value) => onTabChange(value === 'dashboard' ? 'dashboard' : 'console')}
-      className="flex min-w-0 flex-1 flex-col"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <div className="flex h-8 shrink-0 items-center justify-between border-b border-border px-3">
         <TabsList variant="line" size="header">
@@ -114,7 +117,12 @@ export function ServicesDetailPane({
       />
 
       <TabsContent value="console" className="flex min-h-0 flex-1 flex-col">
-        <div className="scrollbar-sleek flex-1 overflow-auto p-3 font-mono text-xs leading-relaxed select-text">
+        <div
+          key={selectionToKey(selection)}
+          ref={logViewport}
+          tabIndex={0}
+          className="scrollbar-sleek min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-relaxed select-text"
+        >
           {snapshot && !snapshot.available && snapshot.error && (
             <div className="border-status-warning-border bg-status-warning-background text-status-warning-text mb-3 flex items-center justify-between gap-3 rounded-md border px-3 py-2 font-sans text-xs">
               <span>{snapshot.error}</span>

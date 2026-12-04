@@ -10,7 +10,7 @@ import type { IpcHandleRegistrar } from '../../ipc/lazy-ipc-handle-group'
 import { isTrustedUIRenderer } from '../../ipc/ui'
 import type { Store } from '../../persistence/loading-store/store'
 import { JavaAnalyzerPool } from './java-analyzer-pool'
-import { findJavaDefinition } from './java-definition-engine'
+import { findJavaDefinition, findJavaReferences } from './java-definition-engine'
 import { resolveLocalEditorWorkspace } from '../local-editor-workspace'
 
 const requestSchema = z.lazy(() =>
@@ -54,19 +54,21 @@ export function registerJavaDefinitionHandlers(store: Store, ipc: IpcHandleRegis
   })
   const pending = new Set<{
     request: JavaDefinitionRequest
-    result: Promise<JavaDefinition | null>
+    references: boolean
+    result: Promise<JavaDefinition[]>
   }>()
-  ipc.handle('javaDefinition:resolve', async (event, raw: unknown) => {
+  function lookup(event: IpcMainInvokeEvent, raw: unknown, references: boolean) {
     if (!isTrustedEditor(event)) {
-      return null
+      return []
     }
     const parsed = requestSchema.safeParse(raw)
     if (!parsed.success || parsed.data.offset > parsed.data.text.length) {
-      return null
+      return []
     }
     const request = parsed.data
     const existing = [...pending].find(
       (entry) =>
+        entry.references === references &&
         entry.request.worktreeId === request.worktreeId &&
         entry.request.relativePath === request.relativePath &&
         entry.request.offset === request.offset &&
@@ -76,22 +78,31 @@ export function registerJavaDefinitionHandlers(store: Store, ipc: IpcHandleRegis
       return existing.result
     }
     if (pending.size >= 2) {
-      return null
+      return []
     }
     const result = resolveLocalEditorWorkspace(store, request.worktreeId)
       .then(async (root) => {
         if (!root) {
-          return null
+          return []
         }
-        return (await analyzer.resolve(root, request)) ?? findJavaDefinition(root, request)
+        if (references) {
+          return findJavaReferences(root, request)
+        }
+        const definition =
+          (await analyzer.resolve(root, request)) ?? (await findJavaDefinition(root, request))
+        return definition ? [definition] : []
       })
-      .catch(() => null)
-    const entry = { request, result }
+      .catch(() => [])
+      .finally(() => {
+        pending.delete(entry)
+      })
+    const entry = { request, references, result }
     pending.add(entry)
-    try {
-      return await result
-    } finally {
-      pending.delete(entry)
-    }
-  })
+    return result
+  }
+  ipc.handle(
+    'javaDefinition:resolve',
+    async (event, raw: unknown) => (await lookup(event, raw, false))[0] ?? null
+  )
+  ipc.handle('javaDefinition:references', (event, raw: unknown) => lookup(event, raw, true))
 }

@@ -1,0 +1,95 @@
+import { translate } from '@/i18n/i18n'
+import { joinPath } from '@/lib/path'
+import { readRuntimeDirectory } from '@/runtime/files/reads/runtime-directory-read'
+import {
+  buildRunShellCommand,
+  isWindowsWorkspaceTarget
+} from '@/components/ide-run-toolbar/run-configuration-launch-command'
+import { applyRunToolchain } from '@/components/ide-run-toolbar/run-configuration-toolchain'
+import { projectParentPath } from '@/components/right-sidebar/services/project-discovery-files'
+import {
+  launchTerminalCommand,
+  serviceRunIsActive,
+  serviceRunKey,
+  updateServiceRun,
+  useServiceRuns
+} from '@/components/right-sidebar/services/run-service-configuration'
+import {
+  serviceWorkspaceFileContext,
+  type ServiceWorkspace
+} from '@/components/right-sidebar/services/service-workspace'
+
+export const MAVEN_LIFECYCLE_PHASES = [
+  'clean',
+  'validate',
+  'compile',
+  'test',
+  'package',
+  'verify',
+  'install',
+  'deploy',
+  'site'
+]
+
+async function mavenExecutable(workspace: ServiceWorkspace, directory: string, isWindows: boolean) {
+  const filename = isWindows ? 'mvnw.cmd' : 'mvnw'
+  const context = serviceWorkspaceFileContext(workspace)
+  let current = directory
+  for (;;) {
+    const path = joinPath(workspace.path, current)
+    const entries = await readRuntimeDirectory(context, path, { followSymlinks: false }).catch(
+      () => []
+    )
+    if (
+      entries.some((entry) => entry.name === filename && !entry.isDirectory && !entry.isSymlink)
+    ) {
+      return joinPath(path, filename)
+    }
+    if (!current) {
+      return 'mvn'
+    }
+    current = projectParentPath(current)
+  }
+}
+
+export async function runMavenTask(
+  workspace: ServiceWorkspace,
+  directory: string,
+  projectName: string,
+  tasks: string[],
+  profiles: string[]
+): Promise<void> {
+  const key = serviceRunKey(workspace, JSON.stringify(['maven', directory, tasks, profiles]))
+  if (serviceRunIsActive(useServiceRuns.getState()[key])) {
+    return
+  }
+  updateServiceRun(key, { status: 'starting' })
+  try {
+    const isWindows = isWindowsWorkspaceTarget(workspace)
+    const executable = await mavenExecutable(workspace, directory, isWindows)
+    const args = profiles.length ? ['-P', profiles.join(','), ...tasks] : tasks
+    const command = await applyRunToolchain({
+      workspace,
+      directory,
+      kind: 'java',
+      command: buildRunShellCommand(executable, args, isWindows)
+    })
+    await launchTerminalCommand({
+      key,
+      workspace,
+      label: translate('ide.maven.taskLabel', 'Maven {{project}} · {{tasks}}', {
+        project: projectName,
+        tasks: tasks.join(' ')
+      }),
+      command,
+      directory,
+      exclusiveProjectRun: false
+    })
+  } catch (error) {
+    updateServiceRun(key, {
+      status: 'failed',
+      message: error instanceof Error ? error.message : String(error)
+    })
+    throw error
+  }
+}
