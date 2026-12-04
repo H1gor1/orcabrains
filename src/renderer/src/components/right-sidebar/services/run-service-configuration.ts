@@ -86,8 +86,9 @@ export async function launchTerminalCommand(args: {
   command: string
   directory: string
   env?: Record<string, string>
+  exclusiveProjectRun?: boolean
 }): Promise<boolean> {
-  const { key, workspace, label, command, directory, env } = args
+  const { key, workspace, label, command, directory, env, exclusiveProjectRun = true } = args
   if (
     !command.trim() ||
     Array.from(command).some((character) => {
@@ -110,16 +111,18 @@ export async function launchTerminalCommand(args: {
     throw new Error(translate('ide.services.directoryMissing', 'Working directory is unavailable'))
   }
   const launched = Promise.withResolvers<string | null>()
-  const releaseProjectRun = await beginProjectRun({
-    ...getProjectRunIdentity(workspace),
-    runLabel: label,
-    stop: async () => {
-      const tabId = await launched.promise
-      if (tabId) {
-        stopServiceRun({ status: 'active', tabId })
-      }
-    }
-  })
+  const releaseProjectRun = exclusiveProjectRun
+    ? await beginProjectRun({
+        ...getProjectRunIdentity(workspace),
+        runLabel: label,
+        stop: async () => {
+          const tabId = await launched.promise
+          if (tabId) {
+            stopServiceRun({ status: 'active', tabId })
+          }
+        }
+      })
+    : () => {}
   if (!releaseProjectRun) {
     updateServiceRun(key, { status: 'closed' })
     return false

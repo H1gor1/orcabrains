@@ -1,17 +1,10 @@
 import type * as Monaco from 'monaco-editor'
 import { useAppStore } from '@/store/index'
-import { captureLinkOpenIntent } from '@/lib/links/placement/link-open-intent'
-import { scheduleEditorLineReveal } from '@/store/slices/editor/focus/editor-focus-reveal'
-import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
 import { getEditorModelOwnerKey } from '../../model-lifetime/identity/editor-model-owner'
 import { toEditorModelUri } from '../../model-lifetime/identity/editor-model-uri'
 import { requestJavaDefinitions, warmJavaDefinitions } from './java-definition-client'
-import {
-  acquireDefinitionProject,
-  findOpenDefinitionFile,
-  readDefinitionFiles,
-  resolveDefinitionFile
-} from './monaco-definition-files'
+import { acquireDefinitionProject, readDefinitionFiles } from './monaco-definition-files'
+import { openDefinition } from './open-monaco-definition-target'
 import { MAX_DEFINITION_FILE_LENGTH } from './typescript-definition-protocol'
 import { requestTypeScriptDefinitions } from './typescript-definition-worker-client'
 
@@ -20,7 +13,7 @@ const PEEK_DEFINITION_ACTION = 'editor.action.peekDefinition'
 const MAX_PREVIEW_MODELS = 16
 let nextProviderId = 0
 
-type Provider = Monaco.languages.DefinitionProvider
+type Provider = Monaco.languages.DefinitionProvider & Monaco.languages.ReferenceProvider
 const providers = new WeakMap<Monaco.editor.ITextModel, Map<Monaco.editor.ICodeEditor, Provider>>()
 const editorScopes = new WeakMap<
   Monaco.editor.ICodeEditor,
@@ -105,58 +98,63 @@ export function installMonacoDefinitionNavigation(
     return preview
   }
 
-  const provider: Provider = {
-    async provideDefinition(model, position, token) {
-      if (model.getValueLength() > MAX_DEFINITION_FILE_LENGTH) {
+  async function lookup(
+    model: Monaco.editor.ITextModel,
+    position: Monaco.Position,
+    token: Monaco.CancellationToken,
+    references = false
+  ): Promise<Monaco.languages.Location[]> {
+    if (model.getValueLength() > MAX_DEFINITION_FILE_LENGTH) {
+      return []
+    }
+    try {
+      const project = acquireDefinitionProject(fileId, model)
+      if (!project) {
         return []
       }
-      try {
-        const project = acquireDefinitionProject(fileId, model)
-        if (!project) {
-          return []
-        }
-        const sourceVersion = model.getVersionId()
-        const current = (): boolean =>
-          !disposed && !model.isDisposed() && model.getVersionId() === sourceVersion
-        const definitions =
-          language === 'java'
-            ? await requestJavaDefinitions(project, model, position, token)
-            : await requestTypeScriptDefinitions(
-                {
-                  fileName: project.fileName,
-                  text: model.getValue(),
-                  offset: model.getOffsetAt(position),
-                  caseSensitive: project.caseSensitive
-                },
-                (paths, isCurrent) =>
-                  readDefinitionFiles(
-                    project,
-                    paths,
-                    (file) =>
-                      monaco.editor.getModel(
-                        monaco.Uri.parse(
-                          toEditorModelUri(
-                            file.filePath,
-                            getEditorModelOwnerKey(file, useAppStore.getState())
-                          )
+      const sourceVersion = model.getVersionId()
+      const current = (): boolean =>
+        !disposed && !model.isDisposed() && model.getVersionId() === sourceVersion
+      const definitions =
+        language === 'java'
+          ? await requestJavaDefinitions(project, model, position, token, references)
+          : await requestTypeScriptDefinitions(
+              {
+                fileName: project.fileName,
+                text: model.getValue(),
+                offset: model.getOffsetAt(position),
+                caseSensitive: project.caseSensitive
+              },
+              (paths, isCurrent) =>
+                readDefinitionFiles(
+                  project,
+                  paths,
+                  (file) =>
+                    monaco.editor.getModel(
+                      monaco.Uri.parse(
+                        toEditorModelUri(
+                          file.filePath,
+                          getEditorModelOwnerKey(file, useAppStore.getState())
                         )
-                      ),
-                    () => isCurrent() && current()
-                  ),
-                token
-              )
-        if (!current() || token.isCancellationRequested) {
-          return []
-        }
-        project.operation.assertCurrent()
-        return definitions.slice(0, MAX_PREVIEW_MODELS).map((definition) => {
+                      )
+                    ),
+                  () => isCurrent() && current()
+                ),
+              token
+            )
+      if (!current() || token.isCancellationRequested) {
+        return []
+      }
+      project.operation.assertCurrent()
+      return (references ? definitions : definitions.slice(0, MAX_PREVIEW_MODELS)).map(
+        (definition) => {
           const target =
             definition.fileName === project.fileName
               ? model
               : getPreview(
                   definition.fileName,
                   definition.text,
-                  definition.librarySource ? 'java' : undefined
+                  language === 'java' ? 'java' : undefined
                 )
           if (target !== model) {
             destinations.set(target.uri.toString(), {
@@ -167,29 +165,52 @@ export function installMonacoDefinitionNavigation(
             })
           }
           return { uri: target.uri, range: definition.range }
-        })
-      } catch {
-        return []
-      }
+        }
+      )
+    } catch {
+      return []
     }
+  }
+  const provider: Provider = {
+    provideDefinition: (model, position, token) => lookup(model, position, token),
+    provideReferences: (model, position, _context, token) => lookup(model, position, token, true)
   }
   const modelProviders =
     providers.get(sourceModel) ?? new Map<Monaco.editor.ICodeEditor, Provider>()
   modelProviders.set(codeEditor, provider)
   providers.set(sourceModel, modelProviders)
-  const registration = monaco.languages.registerDefinitionProvider(
-    { language, scheme: sourceModel.uri.scheme, pattern: sourceModel.uri.fsPath, exclusive: true },
-    {
-      provideDefinition(model, position, token) {
-        const owners = providers.get(model)
-        const focused = monaco.editor
-          .getEditors()
-          .find((candidate) => owners?.has(candidate) && candidate.hasWidgetFocus())
-        const selected = focused ? owners?.get(focused) : owners?.values().next().value
-        return selected?.provideDefinition(model, position, token)
-      }
-    }
-  )
+
+  function selectProvider(model: Monaco.editor.ITextModel): Provider | undefined {
+    const owners = providers.get(model)
+    const focused = monaco.editor
+      .getEditors()
+      .find((candidate) => owners?.has(candidate) && candidate.hasWidgetFocus())
+    return focused ? owners?.get(focused) : owners?.values().next().value
+  }
+  const selector = {
+    language,
+    scheme: sourceModel.uri.scheme,
+    pattern: sourceModel.uri.fsPath,
+    exclusive: true
+  }
+  const registration = monaco.languages.registerDefinitionProvider(selector, {
+    provideDefinition: (model, position, token) =>
+      selectProvider(model)?.provideDefinition(model, position, token)
+  })
+  const references =
+    language === 'java' &&
+    monaco.languages.registerReferenceProvider(selector, {
+      provideReferences: (model, position, context, token) =>
+        selectProvider(model)?.provideReferences(model, position, context, token)
+    })
+  const alternativeDefinitionCommand = codeEditor.getOption(
+    monaco.editor.EditorOption.gotoLocation
+  ).alternativeDefinitionCommand
+  if (references) {
+    codeEditor.updateOptions({
+      gotoLocation: { alternativeDefinitionCommand: 'editor.action.referenceSearch.trigger' }
+    })
+  }
   editorScopes.set(codeEditor, { worktreeId, viewStateId })
   const shortcut = monaco.editor.addKeybindingRule({
     keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB,
@@ -225,6 +246,10 @@ export function installMonacoDefinitionNavigation(
       editorScopes.delete(codeEditor)
       shortcut.dispose()
       registration.dispose()
+      if (references) {
+        references.dispose()
+        codeEditor.updateOptions({ gotoLocation: { alternativeDefinitionCommand } })
+      }
       modelProviders.delete(codeEditor)
       for (const preview of previews.values()) {
         preview.dispose()
@@ -232,66 +257,4 @@ export function installMonacoDefinitionNavigation(
       destinations.clear()
     }
   }
-}
-
-function openDefinition(
-  {
-    fileName,
-    project
-  }: { fileName: string; project: NonNullable<ReturnType<typeof acquireDefinitionProject>> },
-  worktreeId: string,
-  viewStateId: string,
-  location: Monaco.IPosition | Monaco.IRange
-): boolean {
-  const target = resolveDefinitionFile(project, fileName)
-  const state = useAppStore.getState()
-  const intent = captureLinkOpenIntent(state, worktreeId, viewStateId, {
-    explicitSourceGroup: true
-  })
-  if (
-    !target ||
-    !intent ||
-    project.operation.file.worktreeId !== worktreeId ||
-    state.activeWorktreeId !== worktreeId
-  ) {
-    return false
-  }
-  const { filePath, relativePath, operation } = target
-  const existing = findOpenDefinitionFile(filePath, operation)
-  const path = existing?.filePath ?? filePath
-  const runtimeEnvironmentId = operation.provenance.generation.route.runtimeEnvironmentId
-  const line = 'lineNumber' in location ? location.lineNumber : location.startLineNumber
-  const column = 'column' in location ? location.column : location.startColumn
-  return (
-    state.openFileForLink(
-      {
-        filePath: path,
-        relativePath: existing?.relativePath ?? relativePath,
-        worktreeId,
-        runtimeEnvironmentId,
-        language: detectLanguage(path),
-        mode: 'edit',
-        readOnly: existing?.readOnly,
-        operationProvenance: operation.provenance
-      },
-      { preview: false },
-      intent,
-      (shown) => {
-        if (shown) {
-          scheduleEditorLineReveal(useAppStore.getState, path, line, column, shown.fileId, {
-            viewStateId: shown.viewStateId,
-            canApply: () => {
-              const live = useAppStore.getState()
-              return (
-                live.activeWorktreeId === worktreeId &&
-                live.groupsByWorktree[worktreeId]?.some(
-                  (group) => group.activeTabId === shown.viewStateId
-                ) === true
-              )
-            }
-          })
-        }
-      }
-    ) !== null
-  )
 }

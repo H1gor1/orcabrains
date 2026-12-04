@@ -1,6 +1,6 @@
 import type { ProjectDiscoveryFiles } from './project-discovery-files'
-import { projectChildPath } from './project-discovery-files'
-import { workspaceRelativeDirectory } from './project-manifests'
+import { projectChildPath, projectParentPath } from './project-discovery-files'
+import { readPackageManifest, workspaceRelativeDirectory } from './project-manifests'
 
 const MAX_WORKSPACE_PATTERNS = 128
 const MAX_GLOB_DIRECTORIES = 96
@@ -154,4 +154,58 @@ export function createWorkspaceGlobDiscovery(files: ProjectDiscoveryFiles) {
     }
     return directoriesMatched
   }
+}
+
+const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
+
+function localPackageManager(declared: string, names: Set<string>): string | undefined {
+  if (PACKAGE_MANAGERS.has(declared)) {
+    return declared
+  }
+  if (names.has('pnpm-workspace.yaml') || names.has('pnpm-lock.yaml')) {
+    return 'pnpm'
+  }
+  if (names.has('yarn.lock')) {
+    return 'yarn'
+  }
+  if (names.has('bun.lock') || names.has('bun.lockb')) {
+    return 'bun'
+  }
+  if (names.has('package-lock.json') || names.has('npm-shrinkwrap.json')) {
+    return 'npm'
+  }
+  return undefined
+}
+
+export function createJavaScriptProjectDiscovery(files: ProjectDiscoveryFiles) {
+  const packages = new Map<string, Promise<ReturnType<typeof readPackageManifest>>>()
+  function readPackage(directory: string) {
+    const cached = packages.get(directory)
+    if (cached) {
+      return cached
+    }
+    const result = files.manifest(directory, 'package.json').then((text) => {
+      return text === null ? null : readPackageManifest(text)
+    })
+    packages.set(directory, result)
+    return result
+  }
+
+  const packageManagers = new Map<string, Promise<string>>()
+  function packageManager(directory: string): Promise<string> {
+    const cached = packageManagers.get(directory)
+    if (cached) {
+      return cached
+    }
+    const result = Promise.all([files.list(directory), readPackage(directory)]).then(
+      ([listing, pkg]) => {
+        const local = listing && localPackageManager(pkg?.packageManager ?? '', listing.files)
+        return local || (directory ? packageManager(projectParentPath(directory)) : 'npm')
+      }
+    )
+    packageManagers.set(directory, result)
+    return result
+  }
+
+  return { readPackage, packageManager }
 }

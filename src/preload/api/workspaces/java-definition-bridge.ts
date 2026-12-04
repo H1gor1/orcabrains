@@ -3,5 +3,6 @@ import type { JavaDefinitionApi } from '../../../shared/editor-language/java-def
 
 export const javaDefinitionApi: JavaDefinitionApi = {
   warmup: (worktreeId) => ipcRenderer.invoke('javaDefinition:warmup', worktreeId),
+  references: (request) => ipcRenderer.invoke('javaDefinition:references', request),
   resolve: (request) => ipcRenderer.invoke('javaDefinition:resolve', request)
 }
