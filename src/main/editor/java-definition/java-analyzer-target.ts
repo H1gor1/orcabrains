@@ -1,6 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import {
@@ -19,6 +20,24 @@ import {
 } from '../../filesystem/local-file-io/local-regular-file-read'
 
 type LspPosition = { line: number; character: number }
+
+function javaAnalyzerLibraryRoot(): string {
+  // Match the analyzer's dirs::cache_dir layout on each platform.
+  const home = homedir()
+  const xdgCache = process.env.XDG_CACHE_HOME
+  const localAppData = process.env.LOCALAPPDATA
+  const cache =
+    process.platform === 'win32'
+      ? localAppData && isAbsolute(localAppData)
+        ? localAppData
+        : join(home, 'AppData', 'Local')
+      : process.platform === 'darwin'
+        ? join(home, 'Library', 'Caches')
+        : xdgCache && isAbsolute(xdgCache)
+          ? xdgCache
+          : join(home, '.cache')
+  return join(cache, 'java-analyzer', 'sources')
+}
 
 const locationSchema = z.lazy(() => {
   const position = z.object({ line: z.int().nonnegative(), character: z.int().nonnegative() })
@@ -88,7 +107,8 @@ export async function readJavaAnalyzerTarget(
   root: string,
   sourcePath: string,
   request: JavaDefinitionRequest,
-  result: unknown
+  result: unknown,
+  libraryRoot = javaAnalyzerLibraryRoot()
 ): Promise<JavaDefinition | null> {
   const locations = Array.isArray(result) ? result : [result]
   for (const value of locations.slice(0, 16)) {
@@ -99,16 +119,20 @@ export async function readJavaAnalyzerTarget(
     const { uri, range } = location.data
     try {
       const path = fileURLToPath(uri)
-      const relativePath = relative(root, path).split(sep).join('/')
-      if (!isDescendantOrEqualExact(path, root) || !isJavaDefinitionPath(relativePath)) {
+      const libraryPath = relative(libraryRoot, path).split(sep).join('/')
+      const librarySource =
+        isDescendantOrEqualExact(path, libraryRoot) &&
+        /^(src|stubs)\/[a-f0-9]{16}\//.test(libraryPath)
+      if (!librarySource && !isDescendantOrEqualExact(path, root)) {
         continue
       }
-      const target = await javaAnalyzerSourcePath(root, relativePath)
+      const relativePath = librarySource ? libraryPath : relative(root, path).split(sep).join('/')
+      const target = await javaAnalyzerSourcePath(librarySource ? libraryRoot : root, relativePath)
       const text = target === sourcePath ? request.text : await readTarget(target)
       const start = offsetOf(text, range.start)
       const end = offsetOf(text, range.end)
       if (start >= 0 && end > start) {
-        return { relativePath, text, start, end }
+        return { relativePath, text, start, end, ...(librarySource ? { librarySource: true } : {}) }
       }
     } catch {
       // The target may have moved or may refer to a generated source outside the workspace.

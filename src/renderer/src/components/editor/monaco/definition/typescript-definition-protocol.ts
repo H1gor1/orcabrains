@@ -9,6 +9,7 @@ export type DefinitionRequest = {
 }
 
 export type ProjectDefinition = {
+  librarySource?: true
   fileName: string
   text: string
   range: {
