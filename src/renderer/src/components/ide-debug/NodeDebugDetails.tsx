@@ -1,3 +1,4 @@
+import { useLogScrollFollow } from '@/hooks/use-log-scroll-follow'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -44,6 +45,7 @@ export function NodeDebugDetails({
   snapshot: NodeDebugSnapshot
 }): React.JSX.Element {
   const t = useTranslate()
+  const logViewport = useLogScrollFollow<HTMLPreElement>()
   return (
     <>
       {snapshot.frames.length > 0 && (
@@ -95,7 +97,11 @@ export function NodeDebugDetails({
           <h4 className="text-2xs font-semibold tracking-wider uppercase text-muted-foreground">
             {t('ide.debug.console', 'Debug output')}
           </h4>
-          <pre className="scrollbar-sleek max-h-40 overflow-auto rounded-md border border-border bg-background p-2 font-mono text-xs break-words whitespace-pre-wrap">
+          <pre
+            ref={logViewport}
+            tabIndex={0}
+            className="scrollbar-sleek max-h-40 overflow-auto rounded-md border border-border bg-background p-2 font-mono text-xs break-words whitespace-pre-wrap"
+          >
             {snapshot.output}
           </pre>
         </div>

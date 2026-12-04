@@ -179,13 +179,11 @@ function MavenProjectTasks({
 
   async function launch(tasks: string[]): Promise<void> {
     setLaunching(true)
-    try {
-      await runMavenTask(workspace, project.directory, project.name, tasks, selectedProfiles)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setLaunching(false)
-    }
+    await runMavenTask(workspace, project.directory, project.name, tasks, selectedProfiles)
+      .catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : String(error))
+      })
+      .finally(() => setLaunching(false))
   }
 
   const taskButton = (goal: string, label = goal) => (

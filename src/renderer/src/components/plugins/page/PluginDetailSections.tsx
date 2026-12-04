@@ -1,3 +1,4 @@
+import { useLogScrollFollow } from '@/hooks/use-log-scroll-follow'
 import { AlertTriangle, Check, Loader2, ShieldCheck } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { PluginTrust } from '../presentation/plugin-access-profile'
@@ -128,6 +129,7 @@ export function PluginLogsSection({
 }: {
   state: PluginLogsState | undefined
 }): React.JSX.Element {
+  const logViewport = useLogScrollFollow<HTMLPreElement>()
   const intlLocale = useIntlLocale()
   const t = useTranslate()
   const lines = state?.lines ?? []
@@ -158,6 +160,7 @@ export function PluginLogsSection({
       ) : (
         <>
           <pre
+            ref={logViewport}
             tabIndex={0}
             className="scrollbar-sleek max-h-44 overflow-auto bg-muted/40 px-3.5 py-2.5 font-mono text-2xs leading-5"
           >
