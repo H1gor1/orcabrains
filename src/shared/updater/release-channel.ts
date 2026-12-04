@@ -16,6 +16,16 @@ export const HOURLY_RELEASE_REPO = 'stablyai/orca-hourly'
 export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
 export const ORCABRAINS_RELEASES = 'https://github.com/H1gor1/orcabrains/releases'
 
+const ORCABRAINS_RELEASE_TAG_PREFIX = `${ORCABRAINS_RELEASES}/tag/orcabrains-v`
+
+export function getOrcaBrainsReleaseVersion(releaseUrl: string | undefined): string | undefined {
+  if (!releaseUrl?.startsWith(ORCABRAINS_RELEASE_TAG_PREFIX)) {
+    return undefined
+  }
+  const version = releaseUrl.slice(ORCABRAINS_RELEASE_TAG_PREFIX.length)
+  return /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version) ? version : undefined
+}
+
 export const MAIN_RELEASE_REPO = 'stablyai/orca'
 
 /** The dev channels, each published to its own repo rather than the main one. */

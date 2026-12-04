@@ -1,20 +1,21 @@
 import type { UpdateInfo } from 'electron-updater'
 
-import { ORCABRAINS_RELEASES } from '../../shared/updater/release-channel'
-const STABLE_TAG = /^orcabrains-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
+import {
+  getOrcaBrainsReleaseVersion,
+  ORCABRAINS_RELEASES
+} from '../../shared/updater/release-channel'
 const STABLE_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
 
 export function resolveOrcaBrainsRelease(location: string): {
   releaseUrl: string
   feedUrl: string
 } {
-  const url = new URL(location)
-  const path = `${new URL(ORCABRAINS_RELEASES).pathname}/tag/`
-  const tag = url.pathname.slice(path.length)
-  if (url.href !== `${ORCABRAINS_RELEASES}/tag/${tag}` || !STABLE_TAG.test(tag)) {
+  const releaseUrl = new URL(location).href
+  const version = getOrcaBrainsReleaseVersion(releaseUrl)
+  if (!version) {
     throw new Error('GitHub did not return a stable OrcaBrains release.')
   }
-  return { releaseUrl: url.href, feedUrl: `${ORCABRAINS_RELEASES}/download/${tag}` }
+  return { releaseUrl, feedUrl: `${ORCABRAINS_RELEASES}/download/orcabrains-v${version}` }
 }
 
 export function validateOrcaBrainsUpdate(info: UpdateInfo, arch: 'x64' | 'arm64'): void {
