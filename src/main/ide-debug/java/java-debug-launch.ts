@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises'
 import { spawnProcess } from '@orca/process-host'
 import { tmpdir } from 'node:os'
 import { basename } from 'node:path'
@@ -17,6 +18,7 @@ export type JavaDebugLaunch = {
   env?: Record<string, string>
   maven?: MavenDebugLaunch
   breakpoints: { path: string; line: number }[]
+  editorBreakpoints: { path: string; line: number }[]
 }
 
 export function spawnJavaDebugger(java: string, dir: string, file: string) {
@@ -42,9 +44,34 @@ export function encodeJavaDebugLaunch(launch: JavaDebugLaunch): string {
   }
   const environment = Object.entries(launch.env ?? {})
   fields.push(launch.maven ? 'maven' : '', String(environment.length), ...environment.flat())
-  fields.push(String(launch.breakpoints.length))
-  for (const { path, line } of launch.breakpoints) {
+  const breakpoints = [...launch.breakpoints, ...launch.editorBreakpoints]
+  fields.push(String(breakpoints.length))
+  for (const { path, line } of breakpoints) {
     fields.push(path, String(line))
   }
   return `${fields.map((field) => Buffer.from(field).toString('base64')).join('\n')}\n`
+}
+
+export function encodeJavaDebugBreakpoints(
+  manual: JavaDebugLaunch['breakpoints'],
+  editor: JavaDebugLaunch['editorBreakpoints']
+): string {
+  const breakpoints = [...manual, ...editor]
+  if (breakpoints.length > 64) {
+    throw new Error('Use at most 64 Java breakpoints.')
+  }
+  const fields = breakpoints.flatMap(({ path, line }) => [
+    Buffer.from(path).toString('base64'),
+    String(line)
+  ])
+  return `${['breakpoints', ...fields].join('\t')}\n`
+}
+
+export async function removeJavaDebugDirectory(
+  dir: string,
+  onError: (message: string) => void
+): Promise<void> {
+  await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch((error) =>
+    onError(`\nCould not remove the Java debugger's temporary files: ${String(error)}\n`)
+  )
 }

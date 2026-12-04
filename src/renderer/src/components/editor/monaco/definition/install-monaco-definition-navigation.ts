@@ -16,6 +16,7 @@ import { MAX_DEFINITION_FILE_LENGTH } from './typescript-definition-protocol'
 import { requestTypeScriptDefinitions } from './typescript-definition-worker-client'
 
 const DEFINITION_ACTION = 'editor.action.revealDefinition'
+const PEEK_DEFINITION_ACTION = 'editor.action.peekDefinition'
 const MAX_PREVIEW_MODELS = 16
 let nextProviderId = 0
 
@@ -55,6 +56,7 @@ export function installMonacoDefinitionNavigation(
     string,
     {
       fileName: string
+      librarySource?: true
       project: NonNullable<ReturnType<typeof acquireDefinitionProject>>
       sourceVersion: number
     }
@@ -67,7 +69,11 @@ export function installMonacoDefinitionNavigation(
     }
   }
   let disposed = false
-  const getPreview = (fileName: string, text: string): Monaco.editor.ITextModel => {
+  const getPreview = (
+    fileName: string,
+    text: string,
+    languageId?: string
+  ): Monaco.editor.ITextModel => {
     const cached = previews.get(fileName)
     if (cached) {
       if (cached.getValue() !== text) {
@@ -94,7 +100,7 @@ export function installMonacoDefinitionNavigation(
       authority: providerId,
       path: fileName
     })
-    const preview = monaco.editor.createModel(text, 'plaintext', uri)
+    const preview = monaco.editor.createModel(text, languageId ?? 'plaintext', uri)
     previews.set(fileName, preview)
     return preview
   }
@@ -147,10 +153,15 @@ export function installMonacoDefinitionNavigation(
           const target =
             definition.fileName === project.fileName
               ? model
-              : getPreview(definition.fileName, definition.text)
+              : getPreview(
+                  definition.fileName,
+                  definition.text,
+                  definition.librarySource ? 'java' : undefined
+                )
           if (target !== model) {
             destinations.set(target.uri.toString(), {
               fileName: definition.fileName,
+              librarySource: definition.librarySource,
               project,
               sourceVersion
             })
@@ -196,6 +207,11 @@ export function installMonacoDefinitionNavigation(
         return false
       }
       try {
+        if (destination.librarySource) {
+          destination.project.operation.assertCurrent()
+          source.trigger('orca', PEEK_DEFINITION_ACTION, undefined)
+          return true
+        }
         return openDefinition(destination, scope.worktreeId, scope.viewStateId, location)
       } catch {
         return false

@@ -40,6 +40,7 @@ import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-mode
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
 import { useMonacoDefinitionNavigation } from './definition/use-monaco-definition-navigation'
 import { useMonacoDebugBreakpoints } from './use-monaco-debug-breakpoints'
+import { MonacoGitGutterPopover } from './MonacoGitGutterPopover'
 import { useMonacoGitGutter } from './use-monaco-git-gutter'
 import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
 import { useMonacoProjectESLint } from './use-monaco-project-eslint'
@@ -247,7 +248,7 @@ export default function MonacoEditor({
   })
 
   // The editor model reads UTF-8, even when Changes mode decodes a legacy file.
-  useMonacoGitGutter(
+  const gitGutter = useMonacoGitGutter(
     mountedEditor,
     gitDiff?.kind === 'text' &&
       !gitDiff.largeDiffRenderLimit?.limited &&
@@ -255,7 +256,7 @@ export default function MonacoEditor({
       gitDiff.modifiedUtf8DiskSignature === undefined
       ? gitDiff.originalContent
       : undefined,
-    content
+    !readOnly && !passiveMirror
   )
 
   const decorations = useMonacoEditorDecorations({
@@ -398,6 +399,13 @@ export default function MonacoEditor({
       />
 
       {toastNode}
+      {gitGutter.change && (
+        <MonacoGitGutterPopover
+          {...gitGutter.change}
+          onClose={gitGutter.close}
+          onRestoreFocus={() => editorRef.current?.focus()}
+        />
+      )}
       <MonacoGutterContextMenu
         open={gutterMenuOpen}
         onOpenChange={setGutterMenuOpen}

@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { getOrcaBrainsReleaseVersion } from '../../../../../shared/updater/release-channel'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import { Button } from '../../ui/button'
 import { useAppStore } from '../../../store/index'
@@ -152,8 +153,8 @@ export function UpdateAvailableSimpleContent({
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        {t('auto.components.UpdateCard.05ad78a6d1', 'Orca v{{value0}} is ready.', {
-          value0: version
+        {t('auto.components.UpdateCard.05ad78a6d1', 'OrcaBrains v{{value0}} is available.', {
+          value0: getOrcaBrainsReleaseVersion(releaseUrl) ?? version
         })}
       </p>
       {externallyManaged ? (

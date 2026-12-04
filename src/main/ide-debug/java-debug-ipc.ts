@@ -14,6 +14,7 @@ import {
   authorizeDebugPath,
   authorizeLocalDebugWorkspace,
   debugArgumentsSchema,
+  debugBreakpointsSchema,
   debugPathSchema,
   registerWorkspaceDebugHandlers,
   workspaceDebugStartFields
@@ -22,22 +23,27 @@ import {
 const javaMainClassPattern =
   /^[\p{ID_Start}_$][\p{ID_Continue}$]*(?:\.[\p{ID_Start}_$][\p{ID_Continue}$]*)*$/u
 const javaDebugStartSchema = z.lazy(() =>
-  z.object({
-    ...workspaceDebugStartFields(),
-    mainClass: z.string().max(1024),
-    jar: debugPathSchema.optional(),
-    javaHome: debugPathSchema.optional(),
-    classpath: z.array(debugPathSchema).max(256),
-    sourceRoots: z.array(debugPathSchema).max(64),
-    vmArgs: debugArgumentsSchema,
-    maven: z
-      .object({
-        wrapper: debugPathSchema.optional(),
-        args: debugArgumentsSchema,
-        vmArgumentsProperty: z.enum(['spring-boot.run.jvmArguments', 'exec.args'])
-      })
-      .optional()
-  })
+  z
+    .object({
+      ...workspaceDebugStartFields(),
+      mainClass: z.string().max(1024),
+      editorBreakpoints: debugBreakpointsSchema.optional(),
+      jar: debugPathSchema.optional(),
+      javaHome: debugPathSchema.optional(),
+      classpath: z.array(debugPathSchema).max(256),
+      sourceRoots: z.array(debugPathSchema).max(64),
+      vmArgs: debugArgumentsSchema,
+      maven: z
+        .object({
+          wrapper: debugPathSchema.optional(),
+          args: debugArgumentsSchema,
+          vmArgumentsProperty: z.enum(['spring-boot.run.jvmArguments', 'exec.args'])
+        })
+        .optional()
+    })
+    .refine((input) => input.breakpoints.length + (input.editorBreakpoints?.length ?? 0) <= 64, {
+      message: 'Use at most 64 Java breakpoints.'
+    })
 )
 
 const javaToolchainSchema = z.lazy(() =>
@@ -130,10 +136,11 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
       if (!input.maven && (input.jar ? mainClass !== '' : !javaMainClassPattern.test(mainClass))) {
         throw new Error('Choose an executable JAR or enter a fully qualified Java main class.')
       }
-      const [java, cwd, breakpoints] = await Promise.all([
+      const [java, cwd, breakpoints, editorBreakpoints] = await Promise.all([
         resolveJavaExecutable(input.javaHome),
         authorizeDebugPath(root, input.cwd),
-        authorizeDebugBreakpoints(root, input.breakpoints)
+        authorizeDebugBreakpoints(root, input.breakpoints),
+        authorizeDebugBreakpoints(root, input.editorBreakpoints ?? [])
       ])
       if (!java) {
         throw new Error(
@@ -170,7 +177,8 @@ export function registerJavaDebugHandlers(store: Store, ipc: IpcHandleRegistrar)
           args: input.args,
           env: input.env,
           maven,
-          breakpoints
+          breakpoints,
+          editorBreakpoints
         })
     }
   )

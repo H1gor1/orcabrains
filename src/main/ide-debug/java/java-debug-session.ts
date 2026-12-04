@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -7,19 +7,25 @@ import type {
   NodeDebugCommand,
   NodeDebugSnapshot
 } from '../../../shared/ide-debug/node-debug-contract'
-import { encodeJavaDebugLaunch, spawnJavaDebugger, type JavaDebugLaunch } from './java-debug-launch'
+import {
+  encodeJavaDebugBreakpoints,
+  encodeJavaDebugLaunch,
+  removeJavaDebugDirectory,
+  spawnJavaDebugger,
+  type JavaDebugLaunch
+} from './java-debug-launch'
 import source from './OrcaJavaDebugger.java?raw'
 import { MavenDebugProcess, type MavenDebugLaunch } from './maven-debug-process'
 
 const outputLimit = 48_000
-const startupTimeout = 25_000
-const mavenStartupTimeout = 120_000
 const commandTimeout = 8_000
+let nextPauseId = 1
 
 export class JavaDebugSession {
   private child?: ReturnType<typeof spawnJavaDebugger>
   private maven?: MavenDebugProcess
   private connected = false
+  private breakpointUpdate?: string
   private readonly decoders = { stdout: new StringDecoder(), stderr: new StringDecoder() }
   private readonly startupTimer: NodeJS.Timeout
   private killTimer?: NodeJS.Timeout
@@ -36,15 +42,15 @@ export class JavaDebugSession {
     error: null
   }
 
-  constructor(launch: JavaDebugLaunch) {
+  constructor(private readonly launch: JavaDebugLaunch) {
     this.startupTimer = setTimeout(
       () => this.fail(new Error('The Java debugger did not start.')),
-      launch.maven ? mavenStartupTimeout : startupTimeout
+      launch.maven ? 120_000 : 25_000
     ).unref()
-    void this.start(launch)
+    void this.start()
   }
 
-  private async start(launch: JavaDebugLaunch): Promise<void> {
+  private async start(): Promise<void> {
     let dir: string | undefined
     try {
       dir = await mkdtemp(join(tmpdir(), 'orca-java-debug-'))
@@ -54,27 +60,27 @@ export class JavaDebugSession {
       const file = join(dir, 'OrcaJavaDebugger.java')
       await writeFile(file, source, { mode: 0o600 })
       if (this.snapshot.status === 'starting') {
-        this.spawn(launch, dir, file)
+        this.spawn(dir, file)
       }
     } catch (error) {
       this.fail(error instanceof Error ? error : new Error(String(error)))
     } finally {
       if (!this.child) {
         if (dir) {
-          await this.removeTempDir(dir)
+          await removeJavaDebugDirectory(dir, (error) => this.appendOutput(error))
         }
         this.finish(null)
       }
     }
   }
 
-  private spawn(launch: JavaDebugLaunch, dir: string, file: string): void {
-    const child = spawnJavaDebugger(launch.debuggerJava, dir, file)
+  private spawn(dir: string, file: string): void {
+    const child = spawnJavaDebugger(this.launch.debuggerJava, dir, file)
     this.child = child
     if (child.stdout) {
       child.stdout.on('error', (error) => this.fail(error))
       createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', (line) =>
-        this.readMessage(line, launch)
+        this.readMessage(line)
       )
     }
     child.stderr?.on('error', (error) => this.fail(error))
@@ -87,7 +93,7 @@ export class JavaDebugSession {
     child.once('close', (code) => {
       clearTimeout(this.killTimer)
       this.child = undefined
-      void this.removeTempDir(dir)
+      void removeJavaDebugDirectory(dir, (error) => this.appendOutput(error))
       if (!this.maven) {
         this.finish(code)
       } else if (this.canRun) {
@@ -97,7 +103,7 @@ export class JavaDebugSession {
         ).unref()
       }
     })
-    child.stdin?.write(encodeJavaDebugLaunch(launch))
+    child.stdin?.write(encodeJavaDebugLaunch(this.launch) + (this.breakpointUpdate ?? ''))
   }
 
   get active(): boolean {
@@ -142,6 +148,16 @@ export class JavaDebugSession {
     })
   }
 
+  setBreakpoints(points: JavaDebugLaunch['editorBreakpoints']): void {
+    if (this.canRun) {
+      const update = encodeJavaDebugBreakpoints(this.launch.breakpoints, points)
+      if (this.breakpointUpdate !== update) {
+        this.breakpointUpdate = update
+        this.child?.stdin?.write(update)
+      }
+    }
+  }
+
   dispose(): void {
     if (this.canRun) {
       this.snapshot.status = 'stopping'
@@ -149,7 +165,7 @@ export class JavaDebugSession {
     }
   }
 
-  private readMessage(line: string, launch: JavaDebugLaunch): void {
+  private readMessage(line: string): void {
     const [event, ...fields] = line.split('\t')
     if ((event === 'stdout' || event === 'stderr') && fields[0] !== undefined) {
       this.appendOutput(this.decoders[event].write(Buffer.from(fields[0], 'base64')))
@@ -170,8 +186,8 @@ export class JavaDebugSession {
     const decode = (index: number): string => Buffer.from(fields[index] ?? '', 'base64').toString()
     switch (event) {
       case 'listen':
-        if (launch.maven && !this.maven && this.snapshot.status === 'starting') {
-          this.spawnMaven(launch.maven, launch.cwd, fields[0] ?? '')
+        if (this.launch.maven && !this.maven && this.snapshot.status === 'starting') {
+          this.spawnMaven(this.launch.maven, this.launch.cwd, fields[0] ?? '')
         }
         break
       case 'running':
@@ -198,6 +214,7 @@ export class JavaDebugSession {
         })
         break
       case 'paused':
+        this.snapshot.pauseId = nextPauseId++
         this.snapshot.frames = this.frames
         this.snapshot.variables = this.variables
         this.frames = []
@@ -256,6 +273,7 @@ export class JavaDebugSession {
   }
 
   private clearPause(): void {
+    delete this.snapshot.pauseId
     this.frames = []
     this.variables = []
     this.snapshot.frames = []
@@ -280,16 +298,6 @@ export class JavaDebugSession {
     if (child) {
       child.stdin?.end()
       this.killTimer ??= setTimeout(() => child.kill('SIGKILL'), 4000).unref()
-    }
-  }
-
-  private async removeTempDir(dir: string): Promise<void> {
-    try {
-      await rm(dir, { recursive: true, force: true, maxRetries: 3 })
-    } catch (error) {
-      this.appendOutput(
-        `\nCould not remove the Java debugger's temporary files: ${String(error)}\n`
-      )
     }
   }
 

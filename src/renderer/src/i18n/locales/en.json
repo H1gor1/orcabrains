@@ -765,6 +765,10 @@
   },
   "editor": {
     "gitGutter": {
+      "showChange": "Show change",
+      "revertChange": "Revert change",
+      "before": "Before",
+      "after": "After",
       "added": "Added lines",
       "modified": "Modified lines",
       "deleted": "Deleted lines"
@@ -5052,7 +5056,7 @@
         "f58b5c57a6": "New:",
         "ec8fe71cfc": "Update",
         "44324ef542": "Release notes",
-        "05ad78a6d1": "Orca v{{value0}} is ready.",
+        "05ad78a6d1": "OrcaBrains v{{value0}} is available.",
         "318d3b4bc7": "Dismiss update",
         "9abc59f814": "Update Available",
         "aad383aecc": "Release notes",

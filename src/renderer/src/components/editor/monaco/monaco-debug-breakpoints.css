@@ -10,3 +10,7 @@
   background: var(--destructive);
   content: '';
 }
+
+.monaco-editor .orca-debug-execution-line {
+  background: color-mix(in srgb, var(--ring) 24%, transparent);
+}

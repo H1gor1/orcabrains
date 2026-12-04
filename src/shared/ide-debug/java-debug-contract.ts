@@ -25,6 +25,7 @@ export type JavaDebugStart = JavaDebugTarget & {
   worktreeId: string
   worktreePath: string
   breakpoints: NodeDebugBreakpoint[]
+  editorBreakpoints?: NodeDebugBreakpoint[]
   env?: Record<string, string>
   maven?: MavenJavaDebugTarget
 }
@@ -42,6 +43,7 @@ export type JavaToolchainRequest = {
 export type JavaDebugApi = {
   resolveJavaHome(args: JavaToolchainRequest): Promise<string | undefined>
   start(args: JavaDebugStart): Promise<void>
+  setBreakpoints(worktreeId: string, breakpoints: NodeDebugBreakpoint[]): Promise<void>
   read(worktreeId: string): Promise<NodeDebugSnapshot | null>
   command(worktreeId: string, command: NodeDebugCommand): Promise<void>
 }

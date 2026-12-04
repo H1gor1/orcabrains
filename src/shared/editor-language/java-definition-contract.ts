@@ -9,6 +9,7 @@ export type JavaDefinitionRequest = {
 
 export type JavaDefinition = {
   relativePath: string
+  librarySource?: true
   text: string
   start: number
   end: number
