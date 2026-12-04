@@ -32129,6 +32129,29 @@
     }
   },
   "ide": {
+    "maven": {
+      "title": "Maven",
+      "taskLabel": "Maven {{project}} · {{tasks}}",
+      "noWorkspace": "Abra um espaço de trabalho para ver os projetos Maven.",
+      "refresh": "Atualizar projetos Maven",
+      "scanning": "Buscando projetos Maven…",
+      "incomplete": "A busca não pôde verificar todos os projetos ou módulos Maven.",
+      "projects": "Projetos Maven",
+      "noProjects": "Nenhum pom.xml foi encontrado neste espaço de trabalho.",
+      "profiles": "Perfis",
+      "lifecycle": "Ciclo de vida",
+      "plugins": "Goals dos plugins",
+      "dependencyTree": "Árvore de dependências",
+      "effectivePom": "POM efetivo",
+      "customGoals": "Fases ou goals do Maven",
+      "run": "Executar",
+      "panelError": "O painel Maven encontrou um erro.",
+      "retryPanel": "Tente abrir o painel Maven novamente."
+    },
+    "bottomDock": {
+      "resizePane": "Redimensionar {{pane}}",
+      "serviceDetails": "Detalhes do serviço"
+    },
     "toolbar": {
       "nodeRuntimeOverride": "Runtime do Node.js (opcional)",
       "javaRuntimeOverride": "JDK (opcional)",

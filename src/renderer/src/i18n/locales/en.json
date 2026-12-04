@@ -32474,7 +32474,28 @@
       "debugUnavailableForConfig": "Debug is available for Java and Node.js configurations",
       "moreActions": "Run configuration options"
     },
+    "maven": {
+      "title": "Maven",
+      "taskLabel": "Maven {{project}} · {{tasks}}",
+      "noWorkspace": "Open a workspace to view its Maven projects.",
+      "refresh": "Refresh Maven projects",
+      "scanning": "Looking for Maven projects…",
+      "incomplete": "Some Maven projects or modules could not be scanned.",
+      "projects": "Maven projects",
+      "noProjects": "No pom.xml was found in this workspace.",
+      "profiles": "Profiles",
+      "lifecycle": "Lifecycle",
+      "plugins": "Plugin goals",
+      "dependencyTree": "Dependency tree",
+      "effectivePom": "Effective POM",
+      "customGoals": "Maven phases or goals",
+      "run": "Run",
+      "panelError": "Maven hit an error.",
+      "retryPanel": "Retry the Maven tool window."
+    },
     "bottomDock": {
+      "resizePane": "Resize {{pane}}",
+      "serviceDetails": "Service details",
       "ariaLabel": "Tool Windows",
       "resize": "Resize bottom panel",
       "hide": "Hide panel",

@@ -1,3 +1,4 @@
+import { DockPaneSplit } from '../DockPaneSplit'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -153,55 +154,71 @@ function LocalDockerServicesWorkspace({
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden bg-background text-foreground">
-      <ServicesTreePane
-        workspace={workspace}
-        snapshot={controller.snapshot}
-        snapshotStale={controller.inspectError !== null}
-        runConfigurations={controller.runConfigurations}
-        selection={controller.selection}
-        expandedIds={controller.expandedIds}
-        refreshing={controller.refreshing}
-        busy={controller.busyKey !== null}
-        onSelect={controller.setSelection}
-        onDockerControl={handleDockerControl}
-        onToggleExpand={controller.toggleExpand}
-        onExpandAll={controller.expandAll}
-        onCollapseAll={controller.collapseAll}
-        onRefresh={() => void controller.refresh()}
+      <DockPaneSplit
+        id="services"
+        initialSizes={[28, 72]}
+        panes={[
+          {
+            label: t('ide.services.title', 'Services'),
+            content: (
+              <ServicesTreePane
+                workspace={workspace}
+                snapshot={controller.snapshot}
+                snapshotStale={controller.inspectError !== null}
+                runConfigurations={controller.runConfigurations}
+                selection={controller.selection}
+                expandedIds={controller.expandedIds}
+                refreshing={controller.refreshing}
+                busy={controller.busyKey !== null}
+                onSelect={controller.setSelection}
+                onDockerControl={handleDockerControl}
+                onToggleExpand={controller.toggleExpand}
+                onExpandAll={controller.expandAll}
+                onCollapseAll={controller.collapseAll}
+                onRefresh={() => void controller.refresh()}
+              />
+            )
+          },
+          {
+            label: t('ide.bottomDock.serviceDetails', 'Service details'),
+            content: (
+              <ServicesDetailPane
+                workspace={workspace}
+                snapshot={controller.snapshot}
+                selection={controller.selection}
+                runConfigurations={controller.runConfigurations}
+                activeTab={controller.activeTab}
+                onTabChange={controller.setActiveTab}
+                consoleEntries={controller.consoleByKey[currentKey] ?? []}
+                logsState={controller.logsByKey[currentKey] ?? null}
+                busyKey={controller.busyKey}
+                refreshing={controller.refreshing}
+                logsLoading={controller.logsLoading}
+                onRefresh={() => void controller.refresh()}
+                onRefreshLogs={() =>
+                  void controller.fetchLogsForSelection(controller.selection, controller.snapshot)
+                }
+                onClearConsole={() => controller.clearConsoleForKey(currentKey)}
+                onDockerControl={handleDockerControl}
+                onContainerAction={(container, action) =>
+                  void controller.runAction(
+                    { kind: 'container', containerId: container.id, action },
+                    { kind: 'container', containerId: container.id },
+                    container.composeProject,
+                    { preserveSelection: true }
+                  )
+                }
+                onSelectContainer={(containerId) =>
+                  controller.setSelection({ kind: 'container', containerId })
+                }
+                onSelectStack={(project) =>
+                  controller.setSelection({ kind: 'compose-stack', project })
+                }
+              />
+            )
+          }
+        ]}
       />
-
-      <ServicesDetailPane
-        workspace={workspace}
-        snapshot={controller.snapshot}
-        selection={controller.selection}
-        runConfigurations={controller.runConfigurations}
-        activeTab={controller.activeTab}
-        onTabChange={controller.setActiveTab}
-        consoleEntries={controller.consoleByKey[currentKey] ?? []}
-        logsState={controller.logsByKey[currentKey] ?? null}
-        busyKey={controller.busyKey}
-        refreshing={controller.refreshing}
-        logsLoading={controller.logsLoading}
-        onRefresh={() => void controller.refresh()}
-        onRefreshLogs={() =>
-          void controller.fetchLogsForSelection(controller.selection, controller.snapshot)
-        }
-        onClearConsole={() => controller.clearConsoleForKey(currentKey)}
-        onDockerControl={handleDockerControl}
-        onContainerAction={(container, action) =>
-          void controller.runAction(
-            { kind: 'container', containerId: container.id, action },
-            { kind: 'container', containerId: container.id },
-            container.composeProject,
-            { preserveSelection: true }
-          )
-        }
-        onSelectContainer={(containerId) =>
-          controller.setSelection({ kind: 'container', containerId })
-        }
-        onSelectStack={(project) => controller.setSelection({ kind: 'compose-stack', project })}
-      />
-
       {scale && (
         <ServicesScaleDialog
           service={scale.request.service}

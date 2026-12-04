@@ -58,10 +58,10 @@ export function serviceWorkspaceFileContext(workspace: ServiceWorkspace) {
   } satisfies RuntimeFileOperationArgs
 }
 
-export async function discoverWorkspaceModules(workspace: ServiceWorkspace, signal: AbortSignal) {
+function workspaceModuleFiles(workspace: ServiceWorkspace, signal: AbortSignal) {
   const context = serviceWorkspaceFileContext(workspace)
   const listings = new Map<string, Promise<DirEntry[]>>()
-  const files = {
+  return {
     directory: (path: string) => {
       signal.throwIfAborted()
       let listing = listings.get(path)
@@ -91,6 +91,14 @@ export async function discoverWorkspaceModules(workspace: ServiceWorkspace, sign
       return content.isBinary ? '' : content.content
     }
   }
+}
+
+export function discoverWorkspaceMavenProjects(workspace: ServiceWorkspace, signal: AbortSignal) {
+  return discoverProjectModules(workspaceModuleFiles(workspace, signal), signal, true)
+}
+
+export async function discoverWorkspaceModules(workspace: ServiceWorkspace, signal: AbortSignal) {
+  const files = workspaceModuleFiles(workspace, signal)
   const [detected, intellij] = await Promise.all([
     discoverProjectModules(files, signal),
     discoverIntelliJModules(files, signal)
