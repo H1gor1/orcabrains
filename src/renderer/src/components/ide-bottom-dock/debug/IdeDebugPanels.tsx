@@ -1,3 +1,4 @@
+import { useLogScrollFollow } from '@/hooks/use-log-scroll-follow'
 import { DockPaneSplit } from '../DockPaneSplit'
 import { useEffect, useId, useRef } from 'react'
 import { useAppStore } from '@/store'
@@ -85,6 +86,7 @@ export function IdeDebugPanels({
   onChangeBreakpointText: (value: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const logViewport = useLogScrollFollow<HTMLPreElement>()
   const fieldId = useId()
   const revealedPause = useRef<number | undefined>(undefined)
   const pauseId = runtime === 'java' && paused ? snapshot?.pauseId : undefined
@@ -284,7 +286,11 @@ export function IdeDebugPanels({
                 {t('ide.debug.console', 'Debug output')}
               </h4>
               {snapshot?.output ? (
-                <pre className="scrollbar-sleek min-h-0 flex-1 overflow-auto rounded-md border border-border bg-background p-2 font-mono text-xs break-words whitespace-pre-wrap">
+                <pre
+                  ref={logViewport}
+                  tabIndex={0}
+                  className="scrollbar-sleek min-h-0 flex-1 overflow-auto rounded-md border border-border bg-background p-2 font-mono text-xs break-words whitespace-pre-wrap"
+                >
                   {snapshot.output}
                 </pre>
               ) : (

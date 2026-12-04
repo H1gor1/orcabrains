@@ -22,7 +22,7 @@ type PluginSettingsOverviewProps = {
   onRefresh: () => Promise<void>
   onMarketplaceInstalled: (pluginKeys: string | readonly string[]) => Promise<void>
   logsByPlugin: Readonly<Record<string, PluginLogsState>>
-  onShowLogs: (pluginKey: string) => void
+  onShowLogs: (pluginKey: string) => Promise<void>
   onOpenShortcuts: () => void
   sourcesOpen: boolean
   setSourcesOpen: (open: boolean) => void

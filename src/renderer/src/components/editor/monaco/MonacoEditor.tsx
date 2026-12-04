@@ -38,6 +38,7 @@ import {
 import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-model-rekey-carry'
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
+import { useMonacoLogScrollFollow } from './use-monaco-log-scroll-follow'
 import { useMonacoDefinitionNavigation } from './definition/use-monaco-definition-navigation'
 import { useMonacoDebugBreakpoints } from './use-monaco-debug-breakpoints'
 import { MonacoGitGutterPopover } from './MonacoGitGutterPopover'
@@ -202,6 +203,7 @@ export default function MonacoEditor({
     fileId,
     onContentChange
   })
+  useMonacoLogScrollFollow(mountedEditor, readOnly && liveTail && !passiveMirror)
   const annotations = useMonacoMarkdownAnnotations({
     mountedEditor,
     editorContainerRef,

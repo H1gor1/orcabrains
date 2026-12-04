@@ -1,3 +1,4 @@
+import { useVisibleLogRefresh } from '@/hooks/use-visible-log-refresh'
 import { useCallback, useState } from 'react'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
 import { translate } from '@/i18n/i18n'
@@ -71,7 +72,7 @@ type PluginManagerProps = {
   /** Reloads after an install or update and opens review for any that now need it. */
   onInstalled: (pluginKeys: string | readonly string[]) => Promise<void>
   logsByPlugin: Readonly<Record<string, PluginLogsState>>
-  onShowLogs: (pluginKey: string) => void
+  onShowLogs: (pluginKey: string) => Promise<void>
   onOpenShortcuts: () => void
   page: PluginPageNavigation
   sourcesOpen: boolean
@@ -118,12 +119,15 @@ export function PluginManager({
       open(pluginKey)
     }
   })
-  const openEntry = (pluginKey: string): void => {
-    open(pluginKey)
-    if (plugins.find((plugin) => plugin.pluginKey === pluginKey)?.hasWorker) {
-      onShowLogs(pluginKey)
+  const openLogKey = plugins.some((plugin) => plugin.pluginKey === openKey && plugin.hasWorker)
+    ? openKey
+    : null
+  const refreshLogs = useCallback(async () => {
+    if (openLogKey) {
+      await onShowLogs(openLogKey)
     }
-  }
+  }, [onShowLogs, openLogKey])
+  useVisibleLogRefresh(openLogKey ? refreshLogs : undefined)
   const isFromInstallLink = useCallback(
     (pluginKey: string) => pluginKey === linkedKey && openKey === linkedKey,
     [linkedKey, openKey]
@@ -166,14 +170,14 @@ export function PluginManager({
   const updateDialog = usePluginUpdateDialog()
   const rowHandlers: InstalledRowHandlers = {
     ...handlers,
-    onOpen: openEntry,
-    onViewLogs: openEntry,
+    onOpen: open,
+    onViewLogs: open,
     onCheckUpdate: (entry) => updateDialog.open([entry])
   }
   const cardHandlers: CatalogCardHandlers = {
     install,
     prefetch,
-    openEntry,
+    openEntry: open,
     orcaVersion,
     refreshing: catalog.refreshBusy,
     installedHandlers: rowHandlers,
@@ -307,7 +311,7 @@ export function PluginManager({
           hasPreviousPage={page.previousKey !== null}
           onOpenShortcuts={onOpenShortcuts}
           entries={entries}
-          onOpenPlugin={openEntry}
+          onOpenPlugin={open}
         />
         {dialogs}
       </>

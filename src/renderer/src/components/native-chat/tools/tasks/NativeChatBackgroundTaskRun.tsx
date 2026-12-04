@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { useLogScrollFollow } from '@/hooks/use-log-scroll-follow'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { recomputeOn } from '@/lib/recompute-on'
@@ -23,8 +24,11 @@ function CommandOutputPanel({
   output: string
   failed: boolean
 }): React.JSX.Element {
+  const logViewport = useLogScrollFollow<HTMLDivElement>()
   return (
     <div
+      ref={logViewport}
+      tabIndex={0}
       data-native-chat-code-content
       className="mb-1 mt-0.5 max-h-72 overflow-auto rounded-lg scrollbar-sleek border border-chat-code-border bg-chat-code-surface font-mono text-chat-code"
     >

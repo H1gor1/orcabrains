@@ -1,3 +1,4 @@
+import { useLogScrollFollow } from '@/hooks/use-log-scroll-follow'
 import { cn } from '@/lib/class-names'
 import '@/lib/terminal/appearance/terminal-theme'
 import { getTheme } from '@/lib/terminal/appearance/terminal-themes-data'
@@ -72,9 +73,20 @@ function AnsiText({ text }: { text: string }): React.JSX.Element {
   )
 }
 
-function TextOutput({ text, error = false }: { text: string; error?: boolean }) {
+function TextOutput({
+  text,
+  error = false,
+  stream = false
+}: {
+  text: string
+  error?: boolean
+  stream?: boolean
+}) {
+  const logViewport = useLogScrollFollow<HTMLPreElement>()
   return (
     <pre
+      ref={stream ? logViewport : undefined}
+      tabIndex={stream ? 0 : undefined}
       className={cn(
         'max-h-[420px] overflow-auto whitespace-pre-wrap rounded-md px-3 py-2 font-mono text-xs leading-5 text-foreground scrollbar-editor',
         error && 'bg-destructive/10'
@@ -107,7 +119,7 @@ function DisplayItem({ item }: { item: IpynbOutputItem }): React.JSX.Element | n
 
 function Output({ output }: { output: IpynbOutput }): React.JSX.Element | null {
   if (output.kind === 'stream') {
-    return <TextOutput text={output.text} error={output.name === 'stderr'} />
+    return <TextOutput text={output.text} error={output.name === 'stderr'} stream />
   }
   if (output.kind === 'error') {
     // Jupyter tracebacks already end with "ename: evalue".
