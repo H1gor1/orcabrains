@@ -9,12 +9,17 @@ import { useAppStore } from '@/store/index'
 import type {
   DiffContent,
   FileContent,
-  EditorPanelFileContentLoader
+  EditorPanelFileContentLoader,
+  OutstandingDiffRead
 } from './editor-panel-content-types'
 import { isReloadableSingleFileDiffTab } from './editor-panel-diff-reload'
 import type { EditorPanelDiffContentLoader } from './useEditorPanelDiffContentLoader'
 import { canToggleChangesModeForFile } from '../view-mode/editor-panel-file-mode'
 import { useQuickOpenHistoryVisit } from '../panel/use-quick-open-history-visit'
+import {
+  getGitDiffEncodingOptions,
+  gitDiffEncodingKey
+} from '../../../../../shared/git/diff/git-diff-encoding'
 
 // Showing a tab is a user act: its first load may start a stopped WSL distro. Re-runs from
 // polls (git status, overview views) are not, so they read without waking.
@@ -33,7 +38,7 @@ type UseEditorPanelActiveTabContentLoadParams = {
   fileReadGenerationRef: MutableRefObject<Record<string, number>>
   outstandingFileReadsRef: MutableRefObject<Record<string, number>>
   diffReadGenerationRef: MutableRefObject<Record<string, number>>
-  outstandingDiffReadsRef: MutableRefObject<Record<string, number>>
+  outstandingDiffReadsRef: MutableRefObject<Record<string, OutstandingDiffRead>>
   loadFileContent: EditorPanelFileContentLoader
   loadDiffContent: EditorPanelDiffContentLoader
 }
@@ -84,6 +89,13 @@ export function useEditorPanelActiveTabContentLoad({
       ? ''
       : conflictOverviewViewsKey(state, overviewWorktreeId, overviewPaths)
   )
+  const encodingKey = useAppStore(({ settings }) =>
+    gitDiffEncodingKey(
+      getGitDiffEncodingOptions(settings?.diffFileEncoding, settings?.diffGuessFileEncoding)
+    )
+  )
+  const selectedDiff = diffContents[selectedConflictReviewFile?.id ?? activeFile?.id ?? '']
+  const hasSelectedDiff = selectedDiff !== undefined
   const needsFileRead = (fileId: string): boolean => {
     const cached = fileContents[fileId]
     return (
@@ -91,11 +103,17 @@ export function useEditorPanelActiveTabContentLoad({
       !hasLiveRead(fileReadGenerationRef.current, outstandingFileReadsRef.current, fileId)
     )
   }
-  const needsDiffRead = (fileId: string): boolean => {
+  const needsDiffRead = (fileId: string, isDirty: boolean | undefined): boolean => {
     const cached = diffContents[fileId]
-    return (
-      (!cached || cached.isStale === true) &&
-      !hasLiveRead(diffReadGenerationRef.current, outstandingDiffReadsRef.current, fileId)
+    const needsEncodingReload =
+      cached && !isDirty && !cached.loadError && cached.encodingKey !== encodingKey
+    const pending = outstandingDiffReadsRef.current[fileId]
+    const pendingCurrentEncoding =
+      pending !== undefined &&
+      pending.generation === diffReadGenerationRef.current[fileId] &&
+      pending.encodingKey === encodingKey
+    return Boolean(
+      (!cached || cached.isStale === true || needsEncodingReload) && !pendingCurrentEncoding
     )
   }
 
@@ -160,23 +178,31 @@ export function useEditorPanelActiveTabContentLoad({
       }
       if (
         (isChangesMode || canToggleChangesModeForFile(fileToLoad)) &&
-        needsDiffRead(fileToLoad.id)
+        needsDiffRead(fileToLoad.id, fileToLoad.isDirty)
       ) {
         void loadDiffContent(fileToLoad, load)
       }
-    } else if (isReloadableSingleFileDiffTab(fileToLoad) && needsDiffRead(fileToLoad.id)) {
+    } else if (
+      isReloadableSingleFileDiffTab(fileToLoad) &&
+      needsDiffRead(fileToLoad.id, fileToLoad.isDirty)
+    ) {
       void loadDiffContent(fileToLoad, load)
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [
     activeFile?.id,
     activeFile?.mode,
+    activeFile?.isDirty,
     activeFile?.conflictReview?.selectedFileId,
     activeFile?.conflictReview?.snapshotTimestamp,
     selectedConflictReviewFile?.id,
+    selectedConflictReviewFile?.isDirty,
     isChangesMode,
     isVisible,
     gitStatusEntries,
-    overviewViewsKey
+    encodingKey,
+    overviewViewsKey,
+    selectedDiff?.encodingKey,
+    hasSelectedDiff
   ])
 }
