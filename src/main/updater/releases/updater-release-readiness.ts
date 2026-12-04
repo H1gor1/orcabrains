@@ -160,6 +160,7 @@ export function requestReleaseHead(
       request.on('redirect', (statusCode, _method, redirectUrl) => {
         // GitHub's redirect proves existence without fetching the signed storage URL.
         settle({ statusCode, redirectUrl })
+        request.abort()
       })
     }
     request.on('response', (response) => {

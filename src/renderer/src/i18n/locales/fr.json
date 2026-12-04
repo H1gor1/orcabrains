@@ -1625,7 +1625,6 @@
     },
     "automaticUpdates": {
       "title": "Mises à jour automatiques",
-      "description": "Sur les installations de bureau compatibles, Orca télécharge les mises à jour éligibles lors de ses vérifications régulières et redémarre automatiquement pour les installer.",
       "saveFailed": "Impossible d’enregistrer le réglage des mises à jour automatiques."
     },
     "cloudConsole": {

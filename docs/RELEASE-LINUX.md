@@ -1,26 +1,48 @@
 # Publicar o AppImage do OrcaBrains
 
-As releases do OrcaBrains são empacotadas em um PC Linux x64. O GitHub Releases recebe o AppImage pronto. Use os [pré-requisitos do desenvolvimento](development.md) e uma sessão autenticada do GitHub CLI com acesso ao repositório `H1gor1/orcabrains`.
+Compile o mesmo commit para Linux x64 e ARM64. O GitHub Releases hospeda os arquivos prontos e fornece o canal estável para o atualizador do OrcaBrains. Use os [pré-requisitos do desenvolvimento](development.md) e uma sessão autenticada do GitHub CLI com acesso a `H1gor1/orcabrains`.
 
 ## Compilar
 
-Use o commit que será publicado. Para atualizar um checkout da `main` com a versão validada:
+Use a mesma versão interna SemVer nas duas arquiteturas. Ela deve ser maior que a versão interna da última release. O OrcaBrains v0.1.2 usa `1.4.214`. A numeração da tag pública, como `orcabrains-v0.1.3`, é independente.
 
 ```bash
 git pull --ff-only
 pnpm install --frozen-lockfile
+export ORCA_LOCAL_BUILD_VERSION=1.4.215
 ORCA_BACKGROUND_LAUNCH=1 pnpm build:linux:appimage
 ```
 
-O arquivo `dist/orcabrains-linux.AppImage` inclui o Java Analyzer e o runtime necessários para o app.
+Para ARM64, compile no mesmo commit com a mesma versão interna, em um ambiente Linux ARM64 nativo ou emulado, com Electron e dependências nativas para ARM64.
+
+```bash
+export ORCA_LOCAL_BUILD_VERSION=1.4.215
+export ORCA_BACKGROUND_LAUNCH=1
+pnpm run build:desktop:assets
+pnpm run ensure:electron-runtime
+ORCA_LINUX_ARM64_RELEASE=1 ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 \
+  pnpm exec electron-builder --config config/electron-builder.config.cjs \
+  --linux AppImage --arm64 --publish never
+```
+
+O electron-builder gera os AppImages e os manifestos durante o empacotamento local. Reúna os quatro arquivos em `dist` e preserve seus nomes.
+
+| Arquitetura | AppImage                          | Manifesto                |
+| ----------- | --------------------------------- | ------------------------ |
+| x64         | `orcabrains-linux.AppImage`       | `latest-linux.yml`       |
+| ARM64       | `orcabrains-linux-arm64.AppImage` | `latest-linux-arm64.yml` |
+
+Confira a versão, o tamanho e o SHA-512 de cada manifesto contra o binário correspondente. Empacote apenas o alvo AppImage para que cada manifesto contenha exatamente um binário.
 
 ## Publicar
 
-Escolha uma tag nova no formato `orcabrains-vMAIOR.MENOR.PATCH`. Use o mesmo commit da compilação em `--target` e escreva as notas de versão em `/tmp/orcabrains-release-notes.md` antes de executar o comando.
+Escolha uma tag nova no formato `orcabrains-vMAIOR.MENOR.PATCH`. Execute o comando no commit compilado, depois de escrever as notas em `/tmp/orcabrains-release-notes.md`.
 
 ```bash
-tag='orcabrains-v0.1.2'
-gh release create "$tag" dist/orcabrains-linux.AppImage \
+tag='orcabrains-v0.1.3'
+gh release create "$tag" \
+  dist/orcabrains-linux.AppImage dist/latest-linux.yml \
+  dist/orcabrains-linux-arm64.AppImage dist/latest-linux-arm64.yml \
   --repo H1gor1/orcabrains \
   --target "$(git rev-parse HEAD)" \
   --title "OrcaBrains ${tag#orcabrains-}" \
@@ -28,15 +50,14 @@ gh release create "$tag" dist/orcabrains-linux.AppImage \
   --latest
 ```
 
-Confira a tag e o AppImage na [página de releases](https://github.com/H1gor1/orcabrains/releases). A publicação do arquivo pronto dispensa um workflow de empacotamento. As versões podem ser instaladas pelo download manual do AppImage.
+Confira os quatro arquivos na [página de releases](https://github.com/H1gor1/orcabrains/releases). Publique novas versões do canal em releases estáveis do repositório público. A compilação local e o envio pelo GitHub CLI dispensam um workflow de empacotamento.
 
-## Preparar um servidor para atualizações automáticas
+## Como o app recebe a atualização
 
-O OrcaBrains v0.1.2 tem a atualização automática desabilitada. Um servidor por si só não ativa esse recurso nos AppImages já distribuídos. Quem instalou a v0.1.2 precisará baixar manualmente a primeira versão do OrcaBrains que inclua o novo endereço de atualização.
+Com a checagem automática ativada, o OrcaBrains consulta a última release estável no GitHub na primeira abertura do dia. Ele registra a data local após uma checagem bem-sucedida. Se a consulta falhar, o app pode tentar de novo na próxima abertura. Em **Configurações → Atualizações do OrcaBrains**, o botão de verificação consulta mesmo depois de uma checagem no mesmo dia.
 
-1. Crie um endereço HTTPS estável, por exemplo `https://updates.seudominio.com/orcabrains/stable/`. Sirva essa pasta como arquivos estáticos no Nginx ou Caddy. O endpoint deve aceitar `GET`, `HEAD` e requisições `Range` para que os downloads diferenciais possam funcionar.
-2. Publique `latest-linux.yml` para x64 e `latest-linux-arm64.yml` para ARM64. Cada manifesto deve apontar para o AppImage da mesma compilação e arquitetura. Preserve o SHA-512 em base64, o tamanho e os metadados gerados pelo empacotador. Envie os AppImages antes de atualizar os manifestos. Evite cache prolongado nos manifestos e use URLs versionadas para os binários.
-3. Use versões internas SemVer crescentes. A release GitHub `orcabrains-v0.1.2` carrega a versão interna `1.4.214`. O atualizador compara a versão interna do app com o campo `version` do manifesto.
-4. Antes de divulgar o canal, configure o OrcaBrains para usar exclusivamente esse feed, restrinja a atualização ao AppImage Linux e teste a consulta, o download e a instalação em uma cópia gravável de cada arquitetura. A implementação precisa preservar o bloqueio aos endereços do Orca original nos caminhos de consulta e instalação.
+O app fixa a tag que encontrou, lê o manifesto da arquitetura em execução e compara a versão interna. Ao escolher **Atualizar**, o OrcaBrains baixa o AppImage e verifica o SHA-512. O app pede confirmação no reinício e instala no mesmo diretório. O diretório do AppImage precisa permitir gravação.
+
+Quem instalou a v0.1.2 ou anterior precisa baixar manualmente a primeira versão que inclua o novo atualizador. Depois disso, o GitHub Releases fornece o canal sem servidor próprio.
 
 [Documentação do electron-builder v26 sobre atualização automática](https://www.electron.build/v26/docs/features/auto-update/)

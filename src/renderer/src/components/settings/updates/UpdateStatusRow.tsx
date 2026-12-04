@@ -18,6 +18,7 @@ import type { UpdateStatusLine, UpdateStatusRowModel } from './update-status-row
 import { UpdateStatusDetails } from './UpdateStatusDetails'
 import { detailsText } from './update-status-details-text'
 import { runUpdateCheck } from './run-update-check'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { hasTranslatedUpdaterMessage } from '@/app-shell/updates/updater-message-copy'
 
 // Intl formatter caches key on option identity, so this must be a module constant.
@@ -259,14 +260,20 @@ export function UpdateStatusRow({
                       aria-label={t('settings.about.action.checkForUpdates', 'Check for updates')}
                       disabled={model.secondaryCheck.disabled}
                       // Modifier clicks pick a one-off release track, not a saved setting.
-                      onClick={(event) => runUpdateCheck(getUpdateCheckClickOptions(event))}
+                      onClick={(event) =>
+                        runUpdateCheck(
+                          isWebClientLocation() ? getUpdateCheckClickOptions(event) : undefined
+                        )
+                      }
                     >
                       <RefreshCw />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={4} className="max-w-xs">
                     {t('settings.about.action.checkForUpdates', 'Check for updates')}
-                    <span className="block text-muted-foreground">{getUpdateCheckHint()}</span>
+                    {isWebClientLocation() ? (
+                      <span className="block text-muted-foreground">{getUpdateCheckHint()}</span>
+                    ) : null}
                   </TooltipContent>
                 </Tooltip>
               </span>
@@ -316,9 +323,11 @@ function UpdateStatusAction({
           size="sm"
           disabled={disabled}
           // A disabled Check (a stuck macOS staging) can't take modifier clicks, so it drops the hint.
-          title={disabled ? undefined : getUpdateCheckHint()}
+          title={!disabled && isWebClientLocation() ? getUpdateCheckHint() : undefined}
           // Modifier clicks pick a one-off release track, not a saved setting.
-          onClick={(event) => runUpdateCheck(getUpdateCheckClickOptions(event))}
+          onClick={(event) =>
+            runUpdateCheck(isWebClientLocation() ? getUpdateCheckClickOptions(event) : undefined)
+          }
         >
           <span className="relative inline-grid place-items-center">
             <span className={busy ? 'opacity-0' : undefined}>

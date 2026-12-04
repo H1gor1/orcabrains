@@ -1927,7 +1927,6 @@
     },
     "automaticUpdates": {
       "title": "自動更新",
-      "description": "在支援此功能的桌面版安裝中，Orca 會在定期檢查時下載符合條件的更新，並自動重新啟動以完成安裝。",
       "saveFailed": "無法儲存自動更新設定。"
     },
     "cloudConsole": {

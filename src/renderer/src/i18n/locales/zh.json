@@ -1347,7 +1347,6 @@
     },
     "automaticUpdates": {
       "title": "自动更新",
-      "description": "在支持此功能的桌面安装中，Orca 会在定期检查时下载符合条件的更新，并自动重启以完成安装",
       "saveFailed": "无法保存自动更新设置"
     },
     "cloudConsole": {

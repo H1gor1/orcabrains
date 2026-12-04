@@ -32,29 +32,34 @@ export function registerUpdaterHandlers(): void {
 
   ipcMain.handle('updater:getStatus', () => getLoadedUpdateStatus())
   ipcMain.handle('updater:getVersion', () => app.getVersion())
-  ipcMain.handle('updater:check', async (_event, options?: UpdateCheckOptions) => {
+  ipcMain.handle('updater:check', async (event, options?: UpdateCheckOptions) => {
+    assertTrustedUpdaterSender(event)
     await ensureAutoUpdaterConfigured()
     return (await loadUpdaterService()).checkForUpdatesFromMenu(options)
   })
-  ipcMain.handle('updater:download', async () => (await loadUpdaterService()).downloadUpdate())
-  ipcMain.handle('updater:quitAndInstall', async () =>
-    (await loadUpdaterService()).quitAndInstall()
-  )
+  ipcMain.handle('updater:download', async (event) => {
+    assertTrustedUpdaterSender(event)
+    return (await loadUpdaterService()).downloadUpdate()
+  })
+  ipcMain.handle('updater:quitAndInstall', async (event) => {
+    assertTrustedUpdaterSender(event)
+    return (await loadUpdaterService()).quitAndInstall()
+  })
   ipcMain.handle('updater:dismissNudge', async () => (await loadUpdaterService()).dismissNudge())
   ipcMain.handle('updater:dismissAvailableUpdate', async () =>
     (await loadUpdaterService()).dismissAvailableUpdate()
   )
   ipcMain.handle('updater:snoozeRequiredUpdate', async (event) => {
-    assertTrustedUpdaterRecoverySender(event)
+    assertTrustedUpdaterSender(event)
     return (await loadUpdaterService()).snoozeRequiredUpdate()
   })
   // Package paths/native reveal belong only to the current trusted main renderer; refuse guests, popouts and stale/utility windows.
   ipcMain.handle('updater:getLinuxPackageInstallInstructions', async (event) => {
-    assertTrustedUpdaterRecoverySender(event)
+    assertTrustedUpdaterSender(event)
     return (await loadUpdaterService()).getLinuxPackageInstallInstructions()
   })
   ipcMain.handle('updater:showLinuxPackage', async (event) => {
-    assertTrustedUpdaterRecoverySender(event)
+    assertTrustedUpdaterSender(event)
     return (await loadUpdaterService()).showLinuxPackage()
   })
   ipcMain.handle(
@@ -83,8 +88,8 @@ export function registerUpdaterHandlers(): void {
   )
 }
 
-function assertTrustedUpdaterRecoverySender(event: IpcMainInvokeEvent): void {
+function assertTrustedUpdaterSender(event: IpcMainInvokeEvent): void {
   if (!isTrustedUIRenderer(event.sender)) {
-    throw new Error('Unauthorized updater package recovery sender')
+    throw new Error('Unauthorized updater sender')
   }
 }

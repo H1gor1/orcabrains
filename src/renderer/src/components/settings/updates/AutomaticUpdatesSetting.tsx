@@ -3,11 +3,6 @@ import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import {
-  getOrcaCloudTeamCapabilities,
-  teamDisablesUpdatesFor
-} from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
-import {
-  AUTOMATIC_UPDATE_MODES,
   automaticUpdateSettingsForMode,
   resolveAutomaticUpdateMode,
   type AutomaticUpdateMode
@@ -21,13 +16,12 @@ import {
   getAutomaticUpdatesSettingCopy
 } from './automatic-updates-copy'
 
-export function AutomaticUpdatesSetting({
-  appVersion = null
-}: { appVersion?: string | null } = {}): React.JSX.Element {
+const DESKTOP_UPDATE_MODES = ['off', 'notify'] as const
+
+export function AutomaticUpdatesSetting(): React.JSX.Element {
   const t = useTranslate()
-  const mode = useAppStore((state) => resolveAutomaticUpdateMode(state.settings))
-  const teamPolicy = useAppStore(
-    (state) => getOrcaCloudTeamCapabilities(state.orcaProfileAuthStatus)?.teamPolicy
+  const mode = useAppStore((state) =>
+    resolveAutomaticUpdateMode(state.settings) === 'off' ? 'off' : 'notify'
   )
   const settingsLoaded = useAppStore((state) => state.settings !== null)
   const updateSettings = useAppStore((state) => state.updateSettingsOrThrow)
@@ -35,9 +29,6 @@ export function AutomaticUpdatesSetting({
   const descriptionId = useId()
   const [saving, setSaving] = useState(false)
   const { title, description } = getAutomaticUpdatesSettingCopy(t)
-
-  const teamDisabled = teamDisablesUpdatesFor(teamPolicy, appVersion)
-  const teamForced = !teamDisabled && teamPolicy?.forceUpdates === true
 
   function selectMode(next: AutomaticUpdateMode): void {
     if (next === mode) {
@@ -51,8 +42,7 @@ export function AutomaticUpdatesSetting({
       .finally(() => setSaving(false))
   }
 
-  const modeDescription = getAutomaticUpdateModeDescription(mode, t)
-  const locked = teamDisabled || teamForced
+  const modeDescription = mode === 'off' ? getAutomaticUpdateModeDescription(mode, t) : description
 
   return (
     <SearchableSetting
@@ -60,65 +50,44 @@ export function AutomaticUpdatesSetting({
       description={description}
       keywords={['update', 'automatic', 'behavior', 'disable', 'off', 'manual', 'check', 'install']}
     >
-      {/* What the chosen mode does is a tooltip, so the row stays one line: hovering the label or
-          the control opens it, and so does keyboard focus on a mode. Screen readers get it as the
-          control's description. A team-locked row has no tooltip; its team line explains it. */}
       <SettingsRow
         label={
-          locked ? (
-            <span id={labelId}>{title}</span>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span id={labelId}>{title}</span>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={4} className="max-w-xs">
-                {modeDescription}
-              </TooltipContent>
-            </Tooltip>
-          )
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span id={labelId}>{title}</span>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={4} className="max-w-xs">
+              {modeDescription}
+            </TooltipContent>
+          </Tooltip>
         }
         control={
-          teamDisabled ? (
-            <span className="text-settings-detail font-medium text-muted-foreground">
-              {t('settings.automaticUpdates.teamDisabled', 'Disabled by your team')}
-            </span>
-          ) : teamForced ? (
-            <span className="text-settings-detail font-medium text-muted-foreground">
-              {t('settings.automaticUpdates.teamRequired', 'Required by your team')}
-            </span>
-          ) : (
-            <Tooltip>
-              {/* A wrapper is the trigger: focus on any mode bubbles to it, and the tooltip's
-                  data-state can't replace the control's own. */}
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <SettingsSegmentedControl
-                    value={mode}
-                    onChange={selectMode}
-                    ariaLabelledBy={labelId}
-                    ariaDescribedBy={descriptionId}
-                    size="sm"
-                    options={AUTOMATIC_UPDATE_MODES.map((option) => ({
-                      value: option,
-                      label: getAutomaticUpdateModeLabel(option, t),
-                      disabled: !settingsLoaded || saving
-                    }))}
-                  />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={4} className="max-w-xs">
-                {modeDescription}
-              </TooltipContent>
-            </Tooltip>
-          )
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <SettingsSegmentedControl
+                  value={mode}
+                  onChange={selectMode}
+                  ariaLabelledBy={labelId}
+                  ariaDescribedBy={descriptionId}
+                  size="sm"
+                  options={DESKTOP_UPDATE_MODES.map((option) => ({
+                    value: option,
+                    label: getAutomaticUpdateModeLabel(option, t),
+                    disabled: !settingsLoaded || saving
+                  }))}
+                />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={4} className="max-w-xs">
+              {modeDescription}
+            </TooltipContent>
+          </Tooltip>
         }
       />
-      {locked ? null : (
-        <span id={descriptionId} className="sr-only">
-          {modeDescription}
-        </span>
-      )}
+      <span id={descriptionId} className="sr-only">
+        {modeDescription}
+      </span>
     </SearchableSetting>
   )
 }

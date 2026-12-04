@@ -1247,7 +1247,6 @@
     },
     "automaticUpdates": {
       "title": "Actualizaciones automáticas",
-      "description": "En las instalaciones de escritorio compatibles, Orca descarga las actualizaciones elegibles durante sus comprobaciones programadas y se reinicia automáticamente para instalarlas.",
       "saveFailed": "No se pudo guardar la configuración de actualizaciones automáticas."
     },
     "cloudConsole": {

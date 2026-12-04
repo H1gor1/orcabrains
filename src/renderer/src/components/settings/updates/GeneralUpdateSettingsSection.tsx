@@ -24,6 +24,7 @@ export function GeneralUpdateSettingsSection({
   headerAction
 }: { headerAction?: React.ReactNode } = {}): React.JSX.Element {
   const t = useTranslate()
+  const isWeb = isWebClientLocation()
   const updateStatus = useAppStore((s) => s.updateStatus)
   // Older hosts omit error versions; retain the target for accurate failure copy. Derived state,
   // not a ref, so the render stays pure.
@@ -48,15 +49,15 @@ export function GeneralUpdateSettingsSection({
   const teamPolicy = useAppStore(
     (s) => getOrcaCloudTeamCapabilities(s.orcaProfileAuthStatus)?.teamPolicy
   )
-  const teamDelayDays = teamPolicy?.updateDelayDays
-  const updatesDisabledByTeam = teamDisablesUpdatesFor(teamPolicy, appVersion)
+  const teamDelayDays = isWeb ? teamPolicy?.updateDelayDays : undefined
+  const updatesDisabledByTeam = isWeb && teamDisablesUpdatesFor(teamPolicy, appVersion)
   // The delay only matters when something will check: hidden when the team turns updates off, or
   // when the user turned checks off and the team neither sets a delay nor forces updates.
   const showUpdateDelay =
     !updatesDisabledByTeam &&
     (automaticUpdateMode !== 'off' ||
       teamDelayDays !== undefined ||
-      teamPolicy?.forceUpdates === true)
+      (isWeb && teamPolicy?.forceUpdates === true))
   const [failedRestartTarget, setFailedRestartTarget] = useState<typeof installTarget>(null)
   const showManualRestart =
     updateStatus.installOnQuit === true &&
@@ -131,7 +132,7 @@ export function GeneralUpdateSettingsSection({
       onHeaderClick={(event) => {
         // Only the title reveals channels; an Option-click on the header's Star must stay a star.
         const onAction = event.target instanceof Element && event.target.closest('button')
-        if (event.altKey && !onAction) {
+        if (isWeb && event.altKey && !onAction) {
           setChannelSwitcherRevealed((revealed) => !revealed)
         }
       }}
@@ -156,7 +157,7 @@ export function GeneralUpdateSettingsSection({
           onRestart={handleRestartToUpdate}
         />
       </SearchableSetting>
-      {isWebClientLocation() ? null : <AutomaticUpdatesSetting appVersion={appVersion} />}
+      {isWeb ? null : <AutomaticUpdatesSetting />}
       {showUpdateDelay ? <UpdateDelaySetting /> : null}
       {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates />

@@ -6,8 +6,8 @@ export function getAutomaticUpdatesSettingCopy(t: Translate = translate) {
   return {
     title: t('settings.automaticUpdates.title', 'Update behavior'),
     description: t(
-      'settings.automaticUpdates.description',
-      'Choose whether Orca stays off, checks in the background, or installs eligible updates automatically.'
+      'settings.automaticUpdates.orcaBrainsDescription',
+      'Check for OrcaBrains updates the first time you open the app each day.'
     )
   }
 }

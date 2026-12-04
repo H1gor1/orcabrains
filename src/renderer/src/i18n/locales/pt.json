@@ -3062,8 +3062,8 @@
       "soulEmpty": "Nenhuma instrução ainda. Clique duas vezes ou selecione Editar para escrever."
     },
     "automaticUpdates": {
+      "orcaBrainsDescription": "Busca atualizações do OrcaBrains na primeira vez que você abre o app a cada dia.",
       "title": "Atualizações automáticas",
-      "description": "Nas instalações compatíveis para computador, o Orca baixa as atualizações elegíveis durante as verificações programadas e reinicia automaticamente para instalá-las.",
       "saveFailed": "Não foi possível salvar a configuração de atualizações automáticas."
     },
     "cloudConsole": {
@@ -3249,6 +3249,10 @@
       }
     },
     "about": {
+      "orcaBrainsAppImageOnly": "A atualização do OrcaBrains está disponível ao abrir o AppImage diretamente no Linux.",
+      "orcaBrainsCheckFailed": "Não foi possível buscar atualizações do OrcaBrains no GitHub.",
+      "orcaBrainsDownloadFailed": "Não foi possível baixar a atualização do OrcaBrains.",
+      "orcaBrainsRestartConfirm": "Reiniciar o OrcaBrains para instalar a atualização?",
       "star": {
         "starred": "Com estrela"
       },

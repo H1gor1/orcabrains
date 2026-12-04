@@ -1214,7 +1214,6 @@
     },
     "automaticUpdates": {
       "title": "자동 업데이트",
-      "description": "지원되는 데스크톱 설치 환경에서는 Orca가 정기 업데이트 확인 시 적용 가능한 업데이트를 다운로드한 후 자동으로 다시 시작하여 설치합니다.",
       "saveFailed": "자동 업데이트 설정을 저장하지 못했습니다."
     },
     "cloudConsole": {

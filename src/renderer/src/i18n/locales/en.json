@@ -2176,17 +2176,15 @@
       }
     },
     "automaticUpdates": {
+      "orcaBrainsDescription": "Check for OrcaBrains updates the first time you open the app each day.",
       "saveFailed": "Could not save automatic updates.",
       "title": "Update behavior",
-      "description": "Choose whether Orca stays off, checks in the background, or installs eligible updates automatically.",
       "modeOff": "Off",
       "modeNotify": "Check",
       "modeAuto": "Install",
       "modeOffDescription": "No background checks. Check manually anytime.",
       "modeNotifyDescription": "Checks in the background and notifies you when an update is ready.",
-      "modeAutoDescription": "Downloads eligible updates and restarts to install them automatically.",
-      "teamDisabled": "Disabled by your team",
-      "teamRequired": "Required by your team"
+      "modeAutoDescription": "Downloads eligible updates and restarts to install them automatically."
     },
     "cloudConsole": {
       "manageInBrowser": "Manage in browser",
@@ -2435,6 +2433,10 @@
       }
     },
     "about": {
+      "orcaBrainsAppImageOnly": "OrcaBrains updates are available for Linux AppImages launched directly.",
+      "orcaBrainsCheckFailed": "Could not check for OrcaBrains updates on GitHub.",
+      "orcaBrainsDownloadFailed": "Could not download the OrcaBrains update.",
+      "orcaBrainsRestartConfirm": "Restart OrcaBrains to install the update?",
       "star": {
         "starred": "Starred"
       },

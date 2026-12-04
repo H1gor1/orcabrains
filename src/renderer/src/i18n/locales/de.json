@@ -2094,7 +2094,6 @@
     },
     "automaticUpdates": {
       "title": "Automatische Updates",
-      "description": "Bei unterstützten Desktop-Installationen lädt Orca verfügbare Updates bei der regulären Prüfung herunter und startet zur Installation automatisch neu.",
       "saveFailed": "Die Einstellung für automatische Updates konnte nicht gespeichert werden."
     },
     "cloudConsole": {
