@@ -6,9 +6,16 @@ Compile o mesmo commit para Linux x64 e ARM64. O GitHub Releases hospeda os arqu
 
 Use a mesma versão interna SemVer nas duas arquiteturas. Ela deve ser maior que a versão interna da última release. O OrcaBrains v0.1.2 usa `1.4.214`. A numeração da tag pública, como `orcabrains-v0.1.3`, é independente.
 
+### Pelo GitHub Actions
+
+Em **Actions → Build OrcaBrains packages → Run workflow**, selecione a branch do build e informe a versão interna. Com o campo vazio, o workflow usa a versão do `package.json`. Baixe os dois AppImages com seus manifestos e o instalador Windows x64 sem assinatura na execução do workflow. Os artefatos expiram após um dia. A publicação é manual.
+
+### Localmente
+
 ```bash
 git pull --ff-only
 pnpm install --frozen-lockfile
+pnpm -C mobile install --frozen-lockfile
 export ORCA_LOCAL_BUILD_VERSION=1.4.215
 ORCA_BACKGROUND_LAUNCH=1 pnpm build:linux:appimage
 ```
@@ -50,7 +57,7 @@ gh release create "$tag" \
   --latest
 ```
 
-Confira os quatro arquivos na [página de releases](https://github.com/H1gor1/orcabrains/releases). Publique novas versões do canal em releases estáveis do repositório público. A compilação local e o envio pelo GitHub CLI dispensam um workflow de empacotamento.
+Confira os quatro arquivos na [página de releases](https://github.com/H1gor1/orcabrains/releases). Publique novas versões do canal em releases estáveis do repositório público.
 
 ## Como o app recebe a atualização
 

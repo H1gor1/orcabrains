@@ -6,7 +6,7 @@ Follow [Atualizar o OrcaBrains a partir do Orca](docs/ATUALIZAR-DO-ORCA.md) when
 
 - **Gate**: `pnpm check:changed` runs format, lint, typecheck, the tests that import your changes, and the ratchets your paths select, and prints only failures. Run it once when you are done editing (and again after a rebase or fix), then push. A pass is cached, so don't rerun it "to be sure", and don't also run `pnpm tc`, `pnpm lint`, or the full suite. Never `--no-verify`.
 - **While iterating**: run only what you touched: `pnpm test <file.test.ts> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `pnpm exec oxlint <files>`, `pnpm exec oxfmt --write <files>`. Run additional suites locally when the change calls for them ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
-- **GitHub Actions**: keep only `.github/workflows/orcabrains.yml` active in the repository tree. It checks the PR diff and workflow inventory. Keep the full local gate and Linux release process in place when importing upstream.
+- **GitHub Actions**: keep `.github/workflows/orcabrains.yml` for PR checks and `.github/workflows/orcabrains-packages.yml` for manual builds. Keep the full local gate and the release publication process in place when importing upstream.
 - Run checks in the foreground with `timeout 900`. Don't background them and poll with `sleep`.
 - Stacked PRs: `ORCA_CODE_QUALITY_BASE=<ref>` or `--base=<ref>`; `--base=HEAD` covers only uncommitted edits.
 - CI: `gh pr checks --watch` or `gh run watch <id> --compact --exit-status` (no polling). Read failures with `gh run view <id> --log-failed`; for long logs, filter with `grep -nE "error|FAIL|✗"` instead of tailing.
