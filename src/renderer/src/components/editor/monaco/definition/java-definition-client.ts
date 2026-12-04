@@ -36,13 +36,14 @@ export async function requestJavaDefinitions(
   if (!definition || token.isCancellationRequested) {
     return []
   }
-  const { relativePath, text, start, end } = definition
+  const { relativePath, text, start, end, librarySource } = definition
   const lines = text.slice(0, start).split(/\r\n|[\r\n]/)
   const startColumn = (lines.at(-1)?.length ?? 0) + 1
   const endLines = text.slice(start, end).split(/\r\n|[\r\n]/)
   return [
     {
-      fileName: `${DEFINITION_PROJECT_ROOT}/${relativePath}`,
+      fileName: `${librarySource ? '/java-library' : DEFINITION_PROJECT_ROOT}/${relativePath}`,
+      librarySource,
       text,
       range: {
         startLineNumber: lines.length,

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { expect, it } from 'vitest'
 import { readJavaAnalyzerTarget } from './java-analyzer-target'
 
-it('reads definitions only within the authorized Java workspace and preserves UTF-16 offsets', async () => {
+it('accepts workspace and analyzer library definitions without following aliases outside either root', async () => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'orca-java-target-'))
   try {
     const root = join(directory, 'workspace')
@@ -14,10 +14,20 @@ it('reads definitions only within the authorized Java workspace and preserves UT
     const external = join(directory, 'external')
     const outside = join(external, 'Outside.java')
     const alias = join(root, 'alias')
+    const libraryRoot = join(directory, 'java-analyzer', 'sources')
+    const sourceCache = join(libraryRoot, 'src', '0123456789abcdef')
+    const libraryDefinition = join(sourceCache, 'Service.java')
+    const cacheAlias = join(sourceCache, 'alias')
     const text = '// line\r\n/* 😀 */ class Service {}'
-    await Promise.all([mkdir(root), mkdir(external)])
-    await Promise.all([writeFile(outside, text), writeFile(target, text)])
-    await symlink(external, alias, 'junction')
+    await Promise.all([mkdir(root), mkdir(external), mkdir(sourceCache, { recursive: true })])
+    await Promise.all([
+      writeFile(outside, text),
+      writeFile(target, text),
+      writeFile(libraryDefinition, text),
+      writeFile(join(libraryRoot, 'Outside.java'), text),
+      symlink(external, alias, 'junction'),
+      symlink(external, cacheAlias, 'junction')
+    ])
     const request = { worktreeId: 'workspace', relativePath: 'Caller.java', text: '', offset: 0 }
     const location = (path: string) => ({
       uri: pathToFileURL(path).href,
@@ -35,6 +45,24 @@ it('reads definitions only within the authorized Java workspace and preserves UT
       start: 24,
       end: 31
     })
+    await expect(
+      readJavaAnalyzerTarget(root, source, request, location(libraryDefinition), libraryRoot)
+    ).resolves.toEqual({
+      relativePath: 'src/0123456789abcdef/Service.java',
+      librarySource: true,
+      text,
+      start: 24,
+      end: 31
+    })
+    for (const path of [
+      outside,
+      join(libraryRoot, 'Outside.java'),
+      join(cacheAlias, 'Outside.java')
+    ]) {
+      await expect(
+        readJavaAnalyzerTarget(root, source, request, location(path), libraryRoot)
+      ).resolves.toBeNull()
+    }
   } finally {
     await rm(directory, { force: true, recursive: true })
   }
