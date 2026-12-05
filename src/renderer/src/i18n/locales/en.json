@@ -32502,6 +32502,25 @@
       "unavailable": "Docker isolation is unavailable.",
       "publishedPorts": "Published ports"
     },
+    "dockerSeeds": {
+      "open": "Volume seeds…",
+      "title": "Docker volume seeds",
+      "description": "Save volumes from a local container and use a fresh copy when starting a Compose service.",
+      "loading": "Finding local containers and seeds…",
+      "generating": "Creating seed and restoring the source container’s previous state…",
+      "source": "Source container",
+      "primarySource": "{{name}} (primary checkout)",
+      "noSources": "No local containers with eligible Docker volumes were found.",
+      "volumeSelection": "Volumes to copy",
+      "runningSource": "Generating this seed will stop {{name}} while its volumes are copied, then start it again.",
+      "stoppedSource": "{{name}} is stopped and will stay stopped after the copy.",
+      "update": "Update seed",
+      "generate": "Generate seed",
+      "saved": "Saved seeds",
+      "start": "Start {{file}} with seed",
+      "service": "Destination service (optional)",
+      "startUnavailable": "Enable isolation and select a stopped Compose stack with fresh volumes to use a seed."
+    },
     "maven": {
       "title": "Maven",
       "taskLabel": "Maven {{project}} · {{tasks}}",

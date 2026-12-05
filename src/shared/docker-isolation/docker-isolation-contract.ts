@@ -10,6 +10,29 @@ export type DockerIsolationPort = {
   protocol: string
 }
 
+export type DockerSeedSource = {
+  id: string
+  name: string
+  image: string
+  service?: string
+  primary: boolean
+  running: boolean
+  mounts: { name: string; target: string }[]
+}
+
+export type DockerVolumeSeed = {
+  id: string
+  name: string
+  image: string
+  createdAt: number
+  targets: string[]
+}
+
+export type DockerSeedCatalog = {
+  sources: DockerSeedSource[]
+  seeds: DockerVolumeSeed[]
+}
+
 export type DockerIsolationStatus = {
   enabled: boolean
   supported: boolean
@@ -27,7 +50,20 @@ export type DockerIsolationApi = {
   get(target: DockerIsolationTarget): Promise<DockerIsolationStatus>
   setEnabled(target: DockerIsolationTarget & { enabled: boolean }): Promise<DockerIsolationStatus>
   run(
-    target: DockerIsolationTarget & { file: string; action: 'up' | 'down' }
+    target: DockerIsolationTarget & {
+      file: string
+      action: 'up' | 'down'
+      seedId?: string
+      seedService?: string
+    }
   ): Promise<DockerIsolationStatus>
+  listSeeds(target: DockerIsolationTarget): Promise<DockerSeedCatalog>
+  generateSeed(
+    target: DockerIsolationTarget & {
+      containerId: string
+      targets: string[]
+      expectedRunning: boolean
+    }
+  ): Promise<DockerVolumeSeed>
   cleanup(target: DockerIsolationTarget): Promise<DockerIsolationStatus>
 }

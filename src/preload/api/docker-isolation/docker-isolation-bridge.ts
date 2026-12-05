@@ -5,5 +5,7 @@ export const dockerIsolationApi: DockerIsolationApi = {
   get: (target) => ipcRenderer.invoke('dockerIsolation:get', target),
   setEnabled: (request) => ipcRenderer.invoke('dockerIsolation:setEnabled', request),
   run: (request) => ipcRenderer.invoke('dockerIsolation:run', request),
+  listSeeds: (target) => ipcRenderer.invoke('dockerIsolation:listSeeds', target),
+  generateSeed: (request) => ipcRenderer.invoke('dockerIsolation:generateSeed', request),
   cleanup: (target) => ipcRenderer.invoke('dockerIsolation:cleanup', target)
 }

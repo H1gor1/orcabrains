@@ -19,6 +19,7 @@ import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-wor
 import type { DockerIsolationStatus } from '../../../../../shared/docker-isolation/docker-isolation-contract'
 
 import { DockerCleanupButton } from './DockerCleanupButton'
+import { DockerSeedDialog } from './DockerSeedDialog'
 
 type DockerIsolationBridge = NonNullable<typeof window.api.dockerIsolation>
 type DockerOperation = 'refresh' | 'toggle' | 'up' | 'down' | 'cleanup'
@@ -263,6 +264,23 @@ function DockerWorkspace({
                   onCleanup={() => void apply('cleanup', () => api.cleanup(target))}
                 />
               )}
+              <DockerSeedDialog
+                api={api}
+                target={target}
+                file={file}
+                disabled={busy}
+                onStart={
+                  status.enabled &&
+                  file &&
+                  status.composeFiles.includes(file) &&
+                  !status.activeFiles.includes(file)
+                    ? (seedId, seedService) =>
+                        void apply('up', () =>
+                          api.run({ ...target, file, action: 'up', seedId, seedService })
+                        )
+                    : undefined
+                }
+              />
             </div>
             {status.ports.length > 0 && <DockerPublishedPorts status={status} />}
           </>

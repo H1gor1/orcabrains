@@ -179,7 +179,11 @@ async function verifyProjectContainers(docker: string, project: string, owner: s
   }
 }
 
-export async function startIsolatedCompose(docker: string, resolved: ResolvedIsolatedCompose) {
+export async function startIsolatedCompose(
+  docker: string,
+  resolved: ResolvedIsolatedCompose,
+  beforeStart?: () => Promise<void>
+) {
   const { cwd, project, workspaceProject, model, externalNetworks, manifest } = resolved
   await Promise.all([
     verifyProjectContainers(docker, project, workspaceProject),
@@ -193,6 +197,7 @@ export async function startIsolatedCompose(docker: string, resolved: ResolvedIso
   await Promise.all(
     externalNetworks.map((name) => ensureExternalNetwork(docker, name, workspaceProject))
   )
+  await beforeStart?.()
   const result = await execDocker(docker, [...composeBase(resolved), '-f', '-', 'up', '--detach'], {
     cwd,
     env: { ...process.env, COMPOSE_DISABLE_ENV_FILE: '1', COMPOSE_ENV_FILES: '' },

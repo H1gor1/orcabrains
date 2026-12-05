@@ -21,6 +21,8 @@ type Network = Resource & { driver?: string; driver_opts?: Record<string, string
 type Mount = {
   type: string
   source?: string
+  target?: string
+  volume?: { subpath?: string }
   read_only?: boolean
   bind?: { propagation?: string; create_host_path?: boolean }
 }

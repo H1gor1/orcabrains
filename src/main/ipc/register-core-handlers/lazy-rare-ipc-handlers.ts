@@ -44,6 +44,8 @@ const DOCKER_ISOLATION_IPC_CHANNELS = [
   'dockerIsolation:get',
   'dockerIsolation:setEnabled',
   'dockerIsolation:run',
+  'dockerIsolation:listSeeds',
+  'dockerIsolation:generateSeed',
   'dockerIsolation:cleanup'
 ] as const
 

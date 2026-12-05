@@ -7,12 +7,15 @@ import type {
   DockerIsolationTarget
 } from '../../shared/docker-isolation/docker-isolation-contract'
 import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
+import { COMPOSE_SERVICE_NAME_PATTERN } from '../../shared/docker-services/docker-services-contract'
 import { authorizeWorkspaceRoot } from '../docker-services/docker-workspace-authorization'
 import { hasRemoteFilesystemOwner } from '../ipc/filesystem/access/remote-filesystem-owner'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import type { Store } from '../persistence/loading-store/store'
 import { resolveIsolatedCompose, startIsolatedCompose } from './compose'
+import { seedContainerId } from './docker-seed-sources'
+import { generateVolumeSeed, listVolumeSeeds, restoreVolumeSeed } from './docker-volume-seeds'
 import {
   DOCKER_ISOLATION_BIND_IP,
   inspectIsolationPorts,
@@ -38,7 +41,19 @@ const enabledSchema = z.lazy(() => targetSchema.unwrap().extend({ enabled: z.boo
 const runSchema = z.lazy(() =>
   targetSchema.unwrap().extend({
     file: z.string().min(1).max(8192),
-    action: z.enum(['up', 'down'])
+    action: z.enum(['up', 'down']),
+    seedId: z
+      .string()
+      .regex(/^[a-f0-9]{24}$/)
+      .optional(),
+    seedService: z.string().max(256).regex(COMPOSE_SERVICE_NAME_PATTERN).optional()
+  })
+)
+const generateSeedSchema = z.lazy(() =>
+  targetSchema.unwrap().extend({
+    containerId: z.string().regex(seedContainerId),
+    targets: z.array(z.string().min(1).max(8192)).min(1).max(128),
+    expectedRunning: z.boolean()
   })
 )
 
@@ -58,11 +73,17 @@ async function authorizeTarget(
       ? await realpath(repo.path).catch(() => undefined)
       : undefined
   const project = isolationWorkspaceProject(root, target.worktreeId)
+  const storageRoot = join(app.getPath('userData'), 'docker-isolation')
   return {
     root,
     primaryCheckout,
     project,
-    marker: join(app.getPath('userData'), 'docker-isolation', project)
+    marker: join(storageRoot, project),
+    seeds: join(
+      storageRoot,
+      'seeds',
+      isolationWorkspaceProject(primaryCheckout ?? root, repoId ?? target.worktreeId)
+    )
   }
 }
 
@@ -127,7 +148,9 @@ async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolatio
 async function runStack(
   workspace: IsolationWorkspace,
   file: string,
-  action: 'up' | 'down'
+  action: 'up' | 'down',
+  seedId?: string,
+  seedService?: string
 ): Promise<void> {
   const docker = await resolveLocalIsolationDocker()
   const project = isolationStackProject(workspace.project, file)
@@ -168,7 +191,13 @@ async function runStack(
     manifest: file,
     envFile
   })
-  await startIsolatedCompose(docker, model)
+  await startIsolatedCompose(
+    docker,
+    model,
+    seedId
+      ? () => restoreVolumeSeed(docker, workspace.seeds, seedId, model, seedService)
+      : undefined
+  )
 }
 
 export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegistrar): void {
@@ -193,11 +222,28 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
     })
   })
   ipc.handle('dockerIsolation:run', async (event, input: unknown) => {
-    const { action, file, ...target } = runSchema.parse(input)
+    const { action, file, seedId, seedService, ...target } = runSchema.parse(input)
     const workspace = await authorizeTarget(event, store, target)
     return changeWorkspace(workspace, async () => {
-      await runStack(workspace, file, action)
+      await runStack(workspace, file, action, seedId, seedService)
       return readStatus(workspace)
+    })
+  })
+  ipc.handle('dockerIsolation:listSeeds', async (event, input: unknown) => {
+    const workspace = await authorizeTarget(event, store, targetSchema.parse(input))
+    return listVolumeSeeds(
+      await resolveLocalIsolationDocker(),
+      workspace.seeds,
+      workspace.primaryCheckout
+    )
+  })
+  ipc.handle('dockerIsolation:generateSeed', async (event, input: unknown) => {
+    const { containerId, targets, expectedRunning, ...target } = generateSeedSchema.parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return generateVolumeSeed(await resolveLocalIsolationDocker(), workspace.seeds, {
+      containerId,
+      targets,
+      expectedRunning
     })
   })
   ipc.handle('dockerIsolation:cleanup', async (event, input: unknown) => {

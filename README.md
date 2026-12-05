@@ -89,6 +89,10 @@ Em projetos HAL, suba primeiro `docker-database.yml`, depois `docker-dependencie
 
 Use **Remover ambiente…** antes de excluir a worktree para remover seus containers e redes. Os volumes nomeados começam vazios e são preservados entre execuções. O painel requer Docker Compose v2 e um daemon acessível pelo socket local do desktop.
 
+Em **Seeds de volumes…**, escolha um container local e marque os volumes que quer copiar. **Gerar seed** e **Atualizar seed** param temporariamente o container se ele estiver rodando. O painel tenta religá-lo mesmo se a cópia falhar. O seed anterior só é substituído depois de copiar todos os volumes e religar a origem, quando necessário.
+
+Na worktree, selecione o arquivo Compose e use **Iniciar com seed**. O serviço de destino deve declarar volumes nomeados nos mesmos caminhos de montagem e os volumes da worktree devem ser novos. Isso vale para bancos e para outros serviços. Para bancos, selecione juntos os volumes de dados e logs e use a mesma versão da imagem entre origem e destino. A cópia usa volumes do driver local padrão em modo de containers Linux. Cada worktree mantém seus dados quando o seed é atualizado.
+
 ## Atalhos
 
 | Ação                            | Linux / Windows    | macOS              |
