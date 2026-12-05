@@ -29,12 +29,14 @@ export function DockerSeedDialog({
   api,
   target,
   disabled,
+  sourceOnly = false,
   file,
   onStart
 }: {
   api: DockerIsolationApi
   target: DockerIsolationTarget
   disabled: boolean
+  sourceOnly?: boolean
   file?: string
   onStart?: (seedId: string, service?: string) => void
 }): React.JSX.Element {
@@ -274,7 +276,7 @@ export function DockerSeedDialog({
                       {t('ide.dockerSeeds.start', 'Start {{file}} with seed', { file })}
                     </Button>
                   </>
-                ) : (
+                ) : sourceOnly ? null : (
                   <p className="text-sm text-muted-foreground">
                     {t(
                       'ide.dockerSeeds.startUnavailable',

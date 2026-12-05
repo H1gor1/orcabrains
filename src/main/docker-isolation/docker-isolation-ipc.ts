@@ -8,7 +8,9 @@ import type {
 } from '../../shared/docker-isolation/docker-isolation-contract'
 import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { COMPOSE_SERVICE_NAME_PATTERN } from '../../shared/docker-services/docker-services-contract'
+import { isGitRepoKind } from '../../shared/repository/repo-kind'
 import { authorizeWorkspaceRoot } from '../docker-services/docker-workspace-authorization'
+import { listWorktreeGraph } from '../git/worktrees/catalog/worktree-scan-cache'
 import { hasRemoteFilesystemOwner } from '../ipc/filesystem/access/remote-filesystem-owner'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { isTrustedUIRenderer } from '../ipc/ui'
@@ -68,21 +70,29 @@ async function authorizeTarget(
   const root = await authorizeWorkspaceRoot(store, target.worktreeId, target.worktreePath)
   const repoId = splitWorktreeIdForFilesystem(target.worktreeId)?.repoId
   const repo = store.getRepos().find((candidate) => candidate.id === repoId)
-  const primaryCheckout =
+  const registeredCheckout =
     repo && !hasRemoteFilesystemOwner(repo)
       ? await realpath(repo.path).catch(() => undefined)
       : undefined
+  const gitCheckout = repo && isGitRepoKind(repo) ? registeredCheckout : undefined
+  const main = gitCheckout
+    ? (await listWorktreeGraph(gitCheckout)).find(({ isMainWorktree }) => isMainWorktree)
+    : undefined
+  const primaryCheckout = main
+    ? await realpath(main.path).catch(() => undefined)
+    : registeredCheckout
   const project = isolationWorkspaceProject(root, target.worktreeId)
   const storageRoot = join(app.getPath('userData'), 'docker-isolation')
   return {
     root,
     primaryCheckout,
+    primary: !!gitCheckout && primaryCheckout === root,
     project,
     marker: join(storageRoot, project),
     seeds: join(
       storageRoot,
       'seeds',
-      isolationWorkspaceProject(primaryCheckout ?? root, repoId ?? target.worktreeId)
+      isolationWorkspaceProject(registeredCheckout ?? root, repoId ?? target.worktreeId)
     )
   }
 }
@@ -119,6 +129,7 @@ async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolatio
     )
   ])
   const status: DockerIsolationStatus = {
+    primary: workspace.primary,
     enabled,
     supported: true,
     project: workspace.project,
@@ -152,6 +163,9 @@ async function runStack(
   seedId?: string,
   seedService?: string
 ): Promise<void> {
+  if (workspace.primary && action === 'up') {
+    throw new Error('The primary checkout uses the shared Docker environment.')
+  }
   const docker = await resolveLocalIsolationDocker()
   const project = isolationStackProject(workspace.project, file)
   const containers = await listIsolationContainers(docker, workspace.project)
@@ -210,6 +224,9 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
     const workspace = await authorizeTarget(event, store, target)
     return changeWorkspace(workspace, async () => {
       if (enabled) {
+        if (workspace.primary) {
+          throw new Error('The primary checkout uses the shared Docker environment.')
+        }
         await mkdir(workspace.marker, { recursive: true })
       } else if (await getEnabled(workspace)) {
         const docker = await resolveLocalIsolationDocker()
@@ -256,6 +273,9 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
         await listIsolationContainers(docker, workspace.project)
       )
       await pruneIsolationNetworks(docker, workspace.project)
+      if (workspace.primary && (await getEnabled(workspace))) {
+        await rmdir(workspace.marker)
+      }
       return readStatus(workspace)
     })
   })

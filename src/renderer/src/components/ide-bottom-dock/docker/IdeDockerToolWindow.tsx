@@ -168,7 +168,34 @@ function DockerWorkspace({
             {error}
           </p>
         )}
-        {status?.supported ? (
+        {status?.supported && status.primary ? (
+          <>
+            <div className="space-y-1">
+              <h3 className="text-xs font-medium">
+                {t('ide.dockerIsolation.primaryTitle', 'Primary checkout · Shared Docker')}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'ide.dockerIsolation.primaryDescription',
+                  'Create seeds from your containers here. To start an isolated environment, switch to another worktree.'
+                )}
+              </p>
+            </div>
+            <DockerSeedDialog api={api} target={target} disabled={busy} sourceOnly />
+            {(status.enabled || status.activeFiles.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {t(
+                  'ide.dockerIsolation.primaryExisting',
+                  'Previously created isolated environment'
+                )}
+                <DockerCleanupButton
+                  disabled={busy}
+                  onCleanup={() => void apply('cleanup', () => api.cleanup(target))}
+                />
+              </div>
+            )}
+          </>
+        ) : status?.supported ? (
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <label className="inline-flex items-center gap-2 text-xs font-medium">
@@ -180,7 +207,7 @@ function DockerWorkspace({
                     void apply('toggle', () => api.setEnabled({ ...target, enabled }))
                   }
                 />
-                {t('ide.dockerIsolation.enable', 'Isolate Docker in this workspace')}
+                {t('ide.dockerIsolation.enable', 'Enable Docker isolation')}
               </label>
               {status.project && (status.enabled || status.activeFiles.length > 0) && (
                 <span className="font-mono text-2xs break-all text-muted-foreground">
@@ -191,7 +218,7 @@ function DockerWorkspace({
                 <Badge variant="secondary">{t('ide.dockerIsolation.running', 'Running')}</Badge>
               )}
             </div>
-            {status.hal && (
+            {status.enabled && status.hal && (
               <div className="max-w-prose space-y-1 text-xs text-muted-foreground">
                 <p>
                   {t(
@@ -208,7 +235,7 @@ function DockerWorkspace({
               </div>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              {file ? (
+              {file && (status.enabled || status.activeFiles.length > 0) ? (
                 <>
                   <Select value={file} onValueChange={setSelectedFile} disabled={busy}>
                     <SelectTrigger
@@ -250,14 +277,14 @@ function DockerWorkspace({
                     {t('ide.dockerIsolation.down', 'Stop')}
                   </Button>
                 </>
-              ) : (
+              ) : status.enabled ? (
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'ide.dockerIsolation.noCompose',
                     'No Compose files were found in this workspace.'
                   )}
                 </p>
-              )}
+              ) : null}
               {(status.enabled || status.activeFiles.length > 0) && (
                 <DockerCleanupButton
                   disabled={busy}

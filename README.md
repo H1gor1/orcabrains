@@ -83,7 +83,7 @@ Em um projeto Gradle, os caminhos mais comuns são `build/classes/java/main` par
 
 ## Isole uma stack Docker por worktree
 
-Abra **Docker** ao lado de **Services** e **Debug** no desktop, ative o isolamento na worktree e inicie os arquivos Compose pelo painel. O Docker escolhe portas livres em `127.0.0.1`. Consulte as portas publicadas no painel para conectar o navegador, o cliente de banco ou a aplicação no host. Dentro dos containers, continue usando o nome do serviço e a porta original.
+Abra **Docker** ao lado de **Services** e **Debug** no desktop. A worktree principal usa o Docker compartilhado e permite gerar seeds. Em outra worktree, ative o isolamento e inicie os arquivos Compose pelo painel. O Docker escolhe portas livres em `127.0.0.1`. Consulte as portas publicadas no painel para conectar o navegador, o cliente de banco ou a aplicação no host. Dentro dos containers, continue usando o nome do serviço e a porta original.
 
 Em projetos HAL, suba primeiro `docker-database.yml`, depois `docker-dependencies.yml`, e escolha `docker-development.yml` ou `docker-project.yml`. Deixe `variables.env` ou `.variables.env` na worktree. Os serviços da mesma worktree se comunicam pela rede isolada que substitui a `siganet`. Configure os callbacks ou URLs públicas da aplicação com a porta publicada se eles pressupõem uma porta fixa no host. O comando `hal` do terminal continua usando a configuração global.
 

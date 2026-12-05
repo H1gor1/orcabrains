@@ -34,6 +34,7 @@ export type DockerSeedCatalog = {
 }
 
 export type DockerIsolationStatus = {
+  primary: boolean
   enabled: boolean
   supported: boolean
   reason?: string
