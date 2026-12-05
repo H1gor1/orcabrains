@@ -24,6 +24,7 @@ O **OrcaBrains** é uma variante do [Orca](https://github.com/stablyai/orca) ins
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Run / Debug**   | Barra superior no estilo IntelliJ com seletor de configurações (`Recent`, `All Configurations`, `Current File`, `Edit Configurations…`) e botões **Run / Rerun**, **Debug** e **Stop**.                  |
 | **Services**      | Painel inferior (`Alt+8`) com árvore **Docker** (`Docker-compose`, `Containers`, `Images`) e execuções ativas, abas **Console** e **Dashboard**, logs ao vivo e ações **Start / Restart / Stop / Down**. |
+| **Docker**        | Painel inferior para subir arquivos Compose com portas, redes e volumes separados por worktree.                                                                                                          |
 | **Debugger Java** | Painel inferior (`Alt+5`) para iniciar classe principal ou JAR executável (Spring Boot) com JDK por configuração, inspecionar pilha/variáveis, executar passo a passo e abrir o fonte.                   |
 | **Editor**        | Ir à definição com clique modificado em Java, JavaScript e TypeScript. Marcar breakpoints na margem de arquivos Java e de scripts Node.js.                                                               |
 | **Layout**        | Trocar os lados de Worktrees e Arquivos/Git em **Settings → Appearance → Window & sidebar → Swap sidebar positions**.                                                                                    |
@@ -79,6 +80,18 @@ O servidor importa Maven a partir dos POMs e das dependências no cache local. P
 | Source roots            | `src/main/java`                        | `src/main/java`                |
 
 Em um projeto Gradle, os caminhos mais comuns são `build/classes/java/main` para as classes e `build/libs/` para o JAR. Se a JVM iniciar e o breakpoint não bater, confira se o artefato foi recompilado a partir dos fontes abertos e contém informações de linha.
+
+## Isole uma stack Docker por worktree
+
+Abra **Docker** ao lado de **Services** e **Debug** no desktop. A worktree principal usa o Docker compartilhado e permite gerar seeds. Em outra worktree, ative o isolamento e inicie os arquivos Compose pelo painel. O Docker escolhe portas livres em `127.0.0.1`. Consulte as portas publicadas no painel para conectar o navegador, o cliente de banco ou a aplicação no host. Dentro dos containers, continue usando o nome do serviço e a porta original.
+
+Em projetos HAL, suba primeiro `docker-database.yml`, depois `docker-dependencies.yml`, e escolha `docker-development.yml` ou `docker-project.yml`. Deixe `variables.env` ou `.variables.env` na worktree. Os serviços da mesma worktree se comunicam pela rede isolada que substitui a `siganet`. Configure os callbacks ou URLs públicas da aplicação com a porta publicada se eles pressupõem uma porta fixa no host. O comando `hal` do terminal continua usando a configuração global.
+
+Use **Remover ambiente…** antes de excluir a worktree para remover seus containers e redes. Os volumes nomeados começam vazios e são preservados entre execuções. O painel requer Docker Compose v2 e um daemon acessível pelo socket local do desktop.
+
+Em **Seeds de volumes…**, escolha um container local e marque os volumes que quer copiar. **Gerar seed** e **Atualizar seed** param temporariamente o container se ele estiver rodando. O painel tenta religá-lo mesmo se a cópia falhar. O seed anterior só é substituído depois de copiar todos os volumes e religar a origem, quando necessário.
+
+Na worktree, selecione o arquivo Compose e use **Iniciar com seed**. O serviço de destino deve declarar volumes nomeados nos mesmos caminhos de montagem e os volumes da worktree devem ser novos. Isso vale para bancos e para outros serviços. Para bancos, selecione juntos os volumes de dados e logs e use a mesma versão da imagem entre origem e destino. A cópia usa volumes do driver local padrão em modo de containers Linux. Cada worktree mantém seus dados quando o seed é atualizado.
 
 ## Atalhos
 

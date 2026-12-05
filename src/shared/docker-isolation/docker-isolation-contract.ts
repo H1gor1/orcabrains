@@ -1,0 +1,70 @@
+export type DockerIsolationTarget = {
+  worktreeId: string
+  worktreePath: string
+}
+
+export type DockerIsolationPort = {
+  service: string
+  target: number
+  published: number
+  protocol: string
+}
+
+export type DockerSeedSource = {
+  id: string
+  name: string
+  image: string
+  service?: string
+  primary: boolean
+  running: boolean
+  mounts: { name: string; target: string }[]
+}
+
+export type DockerVolumeSeed = {
+  id: string
+  name: string
+  image: string
+  createdAt: number
+  targets: string[]
+}
+
+export type DockerSeedCatalog = {
+  sources: DockerSeedSource[]
+  seeds: DockerVolumeSeed[]
+}
+
+export type DockerIsolationStatus = {
+  primary: boolean
+  enabled: boolean
+  supported: boolean
+  reason?: string
+  project: string | null
+  bindIp: string | null
+  running: boolean
+  composeFiles: string[]
+  activeFiles: string[]
+  hal: boolean
+  ports: DockerIsolationPort[]
+}
+
+export type DockerIsolationApi = {
+  get(target: DockerIsolationTarget): Promise<DockerIsolationStatus>
+  setEnabled(target: DockerIsolationTarget & { enabled: boolean }): Promise<DockerIsolationStatus>
+  run(
+    target: DockerIsolationTarget & {
+      file: string
+      action: 'up' | 'down'
+      seedId?: string
+      seedService?: string
+    }
+  ): Promise<DockerIsolationStatus>
+  listSeeds(target: DockerIsolationTarget): Promise<DockerSeedCatalog>
+  generateSeed(
+    target: DockerIsolationTarget & {
+      containerId: string
+      targets: string[]
+      expectedRunning: boolean
+    }
+  ): Promise<DockerVolumeSeed>
+  cleanup(target: DockerIsolationTarget): Promise<DockerIsolationStatus>
+}

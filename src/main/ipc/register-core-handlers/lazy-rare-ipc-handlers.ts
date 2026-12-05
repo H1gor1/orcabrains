@@ -40,6 +40,15 @@ export const DOCKER_SERVICES_IPC_CHANNELS = [
   'dockerServices:readLogs'
 ] as const
 
+const DOCKER_ISOLATION_IPC_CHANNELS = [
+  'dockerIsolation:get',
+  'dockerIsolation:setEnabled',
+  'dockerIsolation:run',
+  'dockerIsolation:listSeeds',
+  'dockerIsolation:generateSeed',
+  'dockerIsolation:cleanup'
+] as const
+
 export function registerLazyRareIpcHandlers(store: Store): void {
   registerLazyIpcHandleGroup(['editorESLint:run'], async (ipc) => {
     const { registerEditorESLintHandlers } = await import('../../editor/eslint/editor-eslint-ipc')
@@ -105,5 +114,10 @@ export function registerLazyRareIpcHandlers(store: Store): void {
     const { registerDockerServicesHandlers } =
       await import('../../docker-services/docker-services-ipc')
     registerDockerServicesHandlers(store, ipc)
+  })
+  registerLazyIpcHandleGroup(DOCKER_ISOLATION_IPC_CHANNELS, async (ipc) => {
+    const { registerDockerIsolationHandlers } =
+      await import('../../docker-isolation/docker-isolation-ipc')
+    registerDockerIsolationHandlers(store, ipc)
   })
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Bug, Container, Package } from 'lucide-react'
+import { Boxes, Bug, Container, Package } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -29,6 +29,7 @@ function WorkbenchToolRail({
   const entries = [
     { id: 'services', label: t('ide.services.title', 'Services'), icon: Container, busy: running },
     { id: 'debug', label: t('ide.services.debug', 'Debug'), icon: Bug, busy: debugging },
+    { id: 'docker', label: t('ide.dockerIsolation.title', 'Docker'), icon: Boxes, busy: false },
     { id: 'maven', label: t('ide.maven.title', 'Maven'), icon: Package, busy: false }
   ] as const
 
@@ -72,7 +73,7 @@ function WorkbenchToolRail({
               <TooltipContent side="right" sideOffset={4}>
                 <span className="inline-flex items-center gap-2">
                   {label}
-                  {id !== 'maven' && (
+                  {(id === 'services' || id === 'debug') && (
                     <ShortcutKeyCombo keys={getBottomDockShortcutKeys(id)} size="compact" />
                   )}
                 </span>

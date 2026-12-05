@@ -73,7 +73,8 @@ async function collectComposeFilesInDir(
   canonicalRoot: string,
   seenCanonicalFiles: Set<string>,
   results: DiscoveredComposeFile[],
-  allowSubdirs: boolean
+  allowSubdirs: boolean,
+  matchesManifest: (fileName: string) => boolean
 ): Promise<string[]> {
   let entries: Dirent[]
   try {
@@ -95,7 +96,7 @@ async function collectComposeFilesInDir(
     }
 
     if (entry.isFile()) {
-      if (!isComposeManifestName(entry.name)) {
+      if (!matchesManifest(entry.name)) {
         continue
       }
       const canonical = await resolveContainedTarget(candidatePath, canonicalRoot)
@@ -123,7 +124,7 @@ async function collectComposeFilesInDir(
           if (allowSubdirs && !IGNORED_SUBDIRS.has(entry.name)) {
             subdirs.push(canonical)
           }
-        } else if (info.isFile() && isComposeManifestName(entry.name)) {
+        } else if (info.isFile() && matchesManifest(entry.name)) {
           if (!seenCanonicalFiles.has(canonical)) {
             seenCanonicalFiles.add(canonical)
             results.push({
@@ -144,7 +145,8 @@ async function collectComposeFilesInDir(
 }
 
 export async function discoverWorkspaceComposeFiles(
-  workspaceRoot: string
+  workspaceRoot: string,
+  matchesManifest = isComposeManifestName
 ): Promise<DiscoveredComposeFile[]> {
   const canonicalRoot = resolve(await realpath(workspaceRoot))
   const seenCanonicalFiles = new Set<string>()
@@ -155,7 +157,8 @@ export async function discoverWorkspaceComposeFiles(
     canonicalRoot,
     seenCanonicalFiles,
     results,
-    true
+    true,
+    matchesManifest
   )
 
   const seenDirs = new Set<string>([canonicalRoot])
@@ -170,7 +173,8 @@ export async function discoverWorkspaceComposeFiles(
       canonicalRoot,
       seenCanonicalFiles,
       results,
-      false
+      false,
+      matchesManifest
     )
   }
 

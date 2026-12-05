@@ -72,7 +72,13 @@ export async function resolveDockerBinary(): Promise<string | null> {
 export async function execDocker(
   program: string,
   args: readonly string[],
-  options: { cwd?: string; timeoutMs?: number; maxOutputBytes?: number } = {}
+  options: {
+    cwd?: string
+    env?: NodeJS.ProcessEnv
+    input?: string
+    timeoutMs?: number
+    maxOutputBytes?: number
+  } = {}
 ): Promise<DockerExecOutcome> {
   const command = formatDockerCommand(program, args)
   try {
@@ -81,6 +87,8 @@ export async function execDocker(
         program,
         args,
         cwd: options.cwd,
+        env: options.env,
+        input: options.input,
         timeoutMs: options.timeoutMs ?? DEFAULT_DOCKER_TIMEOUT_MS,
         maxOutputBytes: options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES
       },

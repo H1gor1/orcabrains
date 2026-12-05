@@ -1,0 +1,177 @@
+import { relative, resolve } from 'node:path'
+import { z } from 'zod'
+import type { DockerSeedSource } from '../../shared/docker-isolation/docker-isolation-contract'
+import { execDocker } from '../docker-services/docker-cli'
+import { DOCKER_SEED_VOLUME_LABEL, dockerVolumeName } from './docker-volume-copy'
+import { readDocker } from './docker-isolation-resources'
+
+export const seedContainerId = /^[a-f0-9]{64}$/
+
+const sourceFormat = `{"Id":{{json .Id}},"Name":{{json .Name}},"Image":{{json .Config.Image}},"State":{{json .State}},"Mounts":{{json .Mounts}},"HostMounts":{{json (index .HostConfig "Mounts")}},"AutoRemove":{{json .HostConfig.AutoRemove}},"StopTimeout":{{json (index .Config "StopTimeout")}},"Service":{{json (index .Config.Labels "com.docker.compose.service")}},"WorkingDir":{{json (index .Config.Labels "com.docker.compose.project.working_dir")}},"Helper":{{json (index .Config.Labels "${DOCKER_SEED_VOLUME_LABEL}")}}}`
+
+const sourceSchema = z.lazy(() =>
+  z.object({
+    Id: z.string().regex(seedContainerId),
+    Name: z.string(),
+    Image: z.string(),
+    State: z.object({ Status: z.string(), ExitCode: z.number(), OOMKilled: z.boolean() }),
+    Mounts: z
+      .array(
+        z.object({
+          Type: z.string(),
+          Name: z.string().optional(),
+          Destination: z.string(),
+          Driver: z.string().optional()
+        })
+      )
+      .nullable(),
+    HostMounts: z
+      .array(
+        z.object({
+          Target: z.string(),
+          VolumeOptions: z.object({ Subpath: z.string().optional() }).nullish()
+        })
+      )
+      .nullish(),
+    AutoRemove: z.boolean(),
+    StopTimeout: z.number().int().nullish(),
+    Service: z.string().nullish(),
+    WorkingDir: z.string().nullish(),
+    Helper: z.string().nullish()
+  })
+)
+
+type Container = z.infer<typeof sourceSchema>
+
+function listMounts(container: Container): DockerSeedSource['mounts'] {
+  const subpaths = new Set(
+    container.HostMounts?.filter(({ VolumeOptions }) => VolumeOptions?.Subpath).map(
+      ({ Target }) => Target
+    )
+  )
+  return (container.Mounts ?? []).flatMap(({ Type, Name, Destination, Driver }) =>
+    Type === 'volume' &&
+    Name &&
+    Driver === 'local' &&
+    dockerVolumeName.test(Name) &&
+    !subpaths.has(Destination)
+      ? [{ name: Name, target: Destination }]
+      : []
+  )
+}
+
+function toSource(container: Container, primaryRoot?: string): DockerSeedSource | null {
+  const mounts = listMounts(container)
+  if (
+    !mounts.length ||
+    container.AutoRemove ||
+    container.Helper ||
+    !['running', 'exited', 'created'].includes(container.State.Status)
+  ) {
+    return null
+  }
+  return {
+    id: container.Id,
+    name: container.Name.replace(/^\//, ''),
+    image: container.Image,
+    service: container.Service || undefined,
+    primary: !!(
+      primaryRoot &&
+      container.WorkingDir &&
+      relative(primaryRoot, resolve(container.WorkingDir)) === ''
+    ),
+    running: container.State.Status === 'running',
+    mounts
+  }
+}
+
+export async function listSeedSources(
+  docker: string,
+  primaryRoot?: string
+): Promise<DockerSeedSource[]> {
+  const ids = (await readDocker(docker, ['container', 'ls', '--all', '--quiet', '--no-trunc']))
+    .split(/\r?\n/)
+    .filter((id) => seedContainerId.test(id))
+  const sources: DockerSeedSource[] = []
+  for (let offset = 0; offset < ids.length; offset += 32) {
+    const batch = ids.slice(offset, offset + 32)
+    const result = await execDocker(docker, [
+      'container',
+      'inspect',
+      '--format',
+      sourceFormat,
+      ...batch
+    ])
+    if (!result.ok && !/no such object|no such container/i.test(result.stderr)) {
+      throw new Error(result.stderr.trim() || 'Unable to inspect Docker containers.')
+    }
+    for (const row of result.stdout.trim().split(/\r?\n/).filter(Boolean)) {
+      const source = toSource(sourceSchema.parse(JSON.parse(row)), primaryRoot)
+      if (source) {
+        sources.push(source)
+      }
+    }
+  }
+  return sources.sort(
+    (left, right) =>
+      Number(right.primary) - Number(left.primary) || left.name.localeCompare(right.name)
+  )
+}
+
+async function inspectContainer(docker: string, id: string): Promise<Container> {
+  return sourceSchema.parse(
+    JSON.parse(await readDocker(docker, ['container', 'inspect', '--format', sourceFormat, id]))
+  )
+}
+
+export async function withSeedSourceStopped(
+  docker: string,
+  source: DockerSeedSource,
+  capture: () => Promise<void>
+): Promise<void> {
+  const current = await inspectContainer(docker, source.id)
+  const candidate = toSource(current)
+  if (!candidate || candidate.running !== source.running) {
+    throw new Error(
+      `Container ${source.name} changed state. Refresh the source list and try again.`
+    )
+  }
+  let failure: { error: unknown } | undefined
+  try {
+    if (source.running) {
+      const grace = Math.max(120, current.StopTimeout ?? 0)
+      await readDocker(
+        docker,
+        ['container', 'stop', '--time', String(grace), source.id],
+        (grace + 30) * 1000
+      )
+    }
+    const stopped = await inspectContainer(docker, source.id)
+    if (
+      !['exited', 'created'].includes(stopped.State.Status) ||
+      stopped.State.OOMKilled ||
+      ![0, 143].includes(stopped.State.ExitCode)
+    ) {
+      throw new Error(`Container ${source.name} did not shut down cleanly.`)
+    }
+    await capture()
+  } catch (error) {
+    failure = { error }
+  }
+  if (source.running) {
+    try {
+      await readDocker(docker, ['container', 'start', source.id], 120_000)
+      if ((await inspectContainer(docker, source.id)).State.Status !== 'running') {
+        throw new Error('The container exited after starting.')
+      }
+    } catch (error) {
+      const preceding = failure ? `${String(failure.error)} ` : ''
+      throw new Error(`${preceding}Could not restart ${source.name}: ${String(error)}`, {
+        cause: error
+      })
+    }
+  }
+  if (failure) {
+    throw failure.error
+  }
+}
