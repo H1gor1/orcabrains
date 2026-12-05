@@ -111,7 +111,8 @@ export const CLIENT_UI_METHODS = [
     params: SettingsUpdate,
     handler: async (params, { runtime, clientKind, caller, plugin }) => {
       if (
-        params.automaticAccountSwitching !== undefined &&
+        (params.automaticAccountSwitching !== undefined ||
+          params.experimentalAccountSwitching !== undefined) &&
         (clientKind === 'mobile' || plugin || isAgentRpcCaller(caller))
       ) {
         throw new Error('Change automatic account switching from Orca Settings on desktop.')

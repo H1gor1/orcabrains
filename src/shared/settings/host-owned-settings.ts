@@ -14,10 +14,7 @@ import {
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
 
-export const AutomaticAccountSwitchingSchema = lazyZodSchema(() =>
-  z.strictObject({ acceptedAt: z.number().int().positive() }).nullable()
-)
-export type AutomaticAccountSwitching = z.output<typeof AutomaticAccountSwitchingSchema>
+export type AutomaticAccountSwitching = boolean
 export type AutomaticAccountSwitchProvider = OrderedAccountProvider | 'antigravity'
 export type AutomaticAccountSwitchHistory = Partial<
   Record<
@@ -26,7 +23,6 @@ export type AutomaticAccountSwitchHistory = Partial<
   >
 >
 export type AutomaticAccountSwitchSettings = {
-  experimentalAccountSwitching?: boolean
   automaticAccountSwitching?: AutomaticAccountSwitching
   automaticAccountSwitchHistory?: AutomaticAccountSwitchHistory
 }
@@ -50,21 +46,13 @@ export function cancelAutomaticAccountSwitchCuts(
   automaticAccountSwitchHistoryWrites.add(patch)
   return patch
 }
-export function automaticAccountSwitchAcceptedAt(settings?: AutomaticAccountSwitching) {
-  const timestamp = settings?.acceptedAt
-  return timestamp && Number.isSafeInteger(timestamp) && timestamp > 0 ? timestamp : undefined
-}
 export function automaticAccountSwitchAfter(
   settings: AutomaticAccountSwitchSettings,
   provider: AutomaticAccountSwitchProvider
 ): number {
-  if (settings.experimentalAccountSwitching !== true) {
-    return Infinity
-  }
-  const acceptedAt = automaticAccountSwitchAcceptedAt(settings.automaticAccountSwitching)
-  return acceptedAt === undefined
-    ? Infinity
-    : Math.max(acceptedAt - 1, settings.automaticAccountSwitchHistory?.[provider]?.through ?? 0)
+  return settings.automaticAccountSwitching === true
+    ? (settings.automaticAccountSwitchHistory?.[provider]?.through ?? 0)
+    : Infinity
 }
 
 /** Settings a host reads for its own work, so Settings edits them on the host its picker names. */
@@ -75,9 +63,8 @@ const HostOwnedSettingsSchema = z.object({
   refreshLocalBaseRefOnWorktreeCreate: z.boolean(),
   localBaseRefSuggestionDismissed: z.boolean(),
   codexShareHistoryAcrossAccounts: z.boolean(),
-  experimentalAccountSwitching: z.boolean(),
   providerAccountOrder: ProviderAccountOrderSchema,
-  automaticAccountSwitching: AutomaticAccountSwitchingSchema,
+  automaticAccountSwitching: z.boolean(),
   deleteChatHistoryWithWorkspace: z.boolean(),
   deleteOrcaChatsWithWorkspace: z.boolean(),
   deleteAgentTranscriptsWithWorkspace: z.boolean(),
@@ -109,9 +96,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   refreshLocalBaseRefOnWorktreeCreate: false,
   localBaseRefSuggestionDismissed: false,
   codexShareHistoryAcrossAccounts: true,
-  experimentalAccountSwitching: false,
   providerAccountOrder: {},
-  automaticAccountSwitching: null,
+  automaticAccountSwitching: false,
   deleteChatHistoryWithWorkspace: false,
   deleteOrcaChatsWithWorkspace: false,
   deleteAgentTranscriptsWithWorkspace: false,
@@ -133,6 +119,11 @@ export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options
 /** Optional fields for the strict settings.update schema. */
 export const HOST_OWNED_SETTING_UPDATE_SHAPE = {
   ...HostOwnedSettingsSchema.partial().shape,
+  // COMPAT: accept legacy opt-out writes from older desktops (null or experimentalAccountSwitching: false).
+  automaticAccountSwitching: lazyZodSchema(() =>
+    z.union([z.boolean(), z.null().transform(() => false)]).optional()
+  ),
+  experimentalAccountSwitching: lazyZodSchema(() => z.literal(false).optional()),
   providerAccountOrder: lazyZodSchema(() => ProviderAccountOrderUpdateSchema.optional())
 }
 
@@ -157,10 +148,14 @@ export function resolveHostOwnedSetting<K extends HostOwnedSettingKey>(
 /** Every key, always present, so a client can tell this host accepts it (settings.update is strict). */
 export function projectHostOwnedSettings(
   settings: Readonly<Record<string, unknown>>
-): HostOwnedSettings {
-  return HostOwnedSettingsSchema.parse(
-    Object.fromEntries(
-      HOST_OWNED_SETTING_KEYS.map((key) => [key, resolveHostOwnedSetting(settings, key)])
-    )
-  )
+): HostOwnedSettings & { experimentalAccountSwitching?: boolean } {
+  const automaticAccountSwitching = resolveHostOwnedSetting(settings, 'automaticAccountSwitching')
+  return {
+    ...HostOwnedSettingsSchema.parse(
+      Object.fromEntries(
+        HOST_OWNED_SETTING_KEYS.map((key) => [key, resolveHostOwnedSetting(settings, key)])
+      )
+    ),
+    experimentalAccountSwitching: automaticAccountSwitching
+  }
 }

@@ -44,7 +44,6 @@ export type ClaudeAccountSettings = Pick<
   | 'activeClaudeManagedAccountId'
   | 'activeClaudeManagedAccountIdsByRuntime'
   | 'managedAccountDisplayNames'
-  | 'experimentalAccountSwitching'
   | 'automaticAccountSwitchHistory'
 >
 
@@ -269,11 +268,7 @@ export class ClaudeAccountSelection {
         effectiveTarget?.runtime === 'wsl' ? nextSelection.host : accountId,
       activeClaudeManagedAccountIdsByRuntime: nextSelection
     })
-    if (
-      !beforeCommit &&
-      previous.experimentalAccountSwitching === true &&
-      normalizeClaudeRuntimeSelection(previous).host !== nextSelection.host
-    ) {
+    if (!beforeCommit && normalizeClaudeRuntimeSelection(previous).host !== nextSelection.host) {
       this.saveSettings(cancelAutomaticAccountSwitchCuts(this.store.getSettings(), ['claude']))
     }
     this.selectionApplied('moved')
