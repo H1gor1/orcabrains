@@ -1,0 +1,9 @@
+import { ipcRenderer } from 'electron'
+import type { DockerIsolationApi } from '../../../shared/docker-isolation/docker-isolation-contract'
+
+export const dockerIsolationApi: DockerIsolationApi = {
+  get: (target) => ipcRenderer.invoke('dockerIsolation:get', target),
+  setEnabled: (request) => ipcRenderer.invoke('dockerIsolation:setEnabled', request),
+  run: (request) => ipcRenderer.invoke('dockerIsolation:run', request),
+  cleanup: (target) => ipcRenderer.invoke('dockerIsolation:cleanup', target)
+}

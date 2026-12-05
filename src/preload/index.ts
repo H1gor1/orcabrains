@@ -27,6 +27,7 @@ import { editorESLintApi } from './api/workspaces/editor-eslint-bridge'
 import { nodeDebugApi } from './api/workspaces/node-debug-bridge'
 import { javaDebugApi } from './api/workspaces/java-debug-bridge'
 import { dockerServicesApi } from './api/docker-services/docker-services-bridge'
+import { dockerIsolationApi } from './api/docker-isolation/docker-isolation-bridge'
 import { linkPreviewApi } from './api/link-preview/link-preview-bridge'
 import { ptyApi } from './api/terminal/pty-bridge'
 import { feedbackApi } from './api/diagnostics/feedback-bridge'
@@ -143,6 +144,7 @@ const api = {
   nodeDebug: nodeDebugApi,
   javaDebug: javaDebugApi,
   dockerServices: dockerServicesApi,
+  dockerIsolation: dockerIsolationApi,
   linkPreview: linkPreviewApi,
   pty: ptyApi,
   feedback: feedbackApi,

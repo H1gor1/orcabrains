@@ -1,0 +1,216 @@
+import { mkdir, realpath, rmdir, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { app, type IpcMainInvokeEvent } from 'electron'
+import { z } from 'zod'
+import type {
+  DockerIsolationStatus,
+  DockerIsolationTarget
+} from '../../shared/docker-isolation/docker-isolation-contract'
+import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
+import { authorizeWorkspaceRoot } from '../docker-services/docker-workspace-authorization'
+import { hasRemoteFilesystemOwner } from '../ipc/filesystem/access/remote-filesystem-owner'
+import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
+import { isTrustedUIRenderer } from '../ipc/ui'
+import type { Store } from '../persistence/loading-store/store'
+import { resolveIsolatedCompose, startIsolatedCompose } from './compose'
+import {
+  DOCKER_ISOLATION_BIND_IP,
+  inspectIsolationPorts,
+  listIsolationContainers,
+  pruneIsolationNetworks,
+  readDocker,
+  removeIsolationContainers,
+  resolveLocalIsolationDocker
+} from './docker-isolation-resources'
+import {
+  discoverIsolationManifests,
+  isolationStackProject,
+  isolationWorkspaceProject
+} from './workspace-manifests'
+
+const targetSchema = z.lazy(() =>
+  z.object({
+    worktreeId: z.string().min(1).max(8192),
+    worktreePath: z.string().min(1).max(8192)
+  })
+)
+const enabledSchema = z.lazy(() => targetSchema.unwrap().extend({ enabled: z.boolean() }))
+const runSchema = z.lazy(() =>
+  targetSchema.unwrap().extend({
+    file: z.string().min(1).max(8192),
+    action: z.enum(['up', 'down'])
+  })
+)
+
+async function authorizeTarget(
+  event: IpcMainInvokeEvent,
+  store: Store,
+  target: DockerIsolationTarget
+) {
+  if (!isTrustedUIRenderer(event.sender) || event.senderFrame !== event.sender.mainFrame) {
+    throw new Error('Docker isolation is available from the main Orca window.')
+  }
+  const root = await authorizeWorkspaceRoot(store, target.worktreeId, target.worktreePath)
+  const repoId = splitWorktreeIdForFilesystem(target.worktreeId)?.repoId
+  const repo = store.getRepos().find((candidate) => candidate.id === repoId)
+  const primaryCheckout =
+    repo && !hasRemoteFilesystemOwner(repo)
+      ? await realpath(repo.path).catch(() => undefined)
+      : undefined
+  const project = isolationWorkspaceProject(root, target.worktreeId)
+  return {
+    root,
+    primaryCheckout,
+    project,
+    marker: join(app.getPath('userData'), 'docker-isolation', project)
+  }
+}
+
+type IsolationWorkspace = Awaited<ReturnType<typeof authorizeTarget>>
+const inFlight = new Set<string>()
+
+async function changeWorkspace(
+  workspace: IsolationWorkspace,
+  action: () => Promise<DockerIsolationStatus>
+): Promise<DockerIsolationStatus> {
+  if (inFlight.has(workspace.project)) {
+    throw new Error('A Docker operation is already running for this workspace.')
+  }
+  inFlight.add(workspace.project)
+  try {
+    return await action()
+  } finally {
+    inFlight.delete(workspace.project)
+  }
+}
+
+async function getEnabled(workspace: IsolationWorkspace): Promise<boolean> {
+  return (await stat(workspace.marker).catch(() => undefined))?.isDirectory() ?? false
+}
+
+async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolationStatus> {
+  const [enabled, manifests, hal] = await Promise.all([
+    getEnabled(workspace),
+    discoverIsolationManifests(workspace.root, workspace.primaryCheckout),
+    stat(join(workspace.root, '.hal.json')).then(
+      (info) => info.isFile(),
+      () => false
+    )
+  ])
+  const status: DockerIsolationStatus = {
+    enabled,
+    supported: true,
+    project: workspace.project,
+    bindIp: DOCKER_ISOLATION_BIND_IP,
+    running: false,
+    composeFiles: manifests.map(({ file }) => file),
+    activeFiles: [],
+    hal,
+    ports: []
+  }
+  try {
+    const docker = await resolveLocalIsolationDocker()
+    const [containers] = await Promise.all([
+      listIsolationContainers(docker, workspace.project),
+      readDocker(docker, ['compose', 'version'])
+    ])
+    status.running = containers.some(({ state }) => state === 'running')
+    status.activeFiles = [...new Set(containers.map(({ manifest }) => manifest).filter(Boolean))]
+    status.ports = await inspectIsolationPorts(docker, containers)
+  } catch (error) {
+    status.supported = false
+    status.reason = error instanceof Error ? error.message : String(error)
+  }
+  return status
+}
+
+async function runStack(
+  workspace: IsolationWorkspace,
+  file: string,
+  action: 'up' | 'down'
+): Promise<void> {
+  const docker = await resolveLocalIsolationDocker()
+  const project = isolationStackProject(workspace.project, file)
+  const containers = await listIsolationContainers(docker, workspace.project)
+  if (action === 'down') {
+    await removeIsolationContainers(
+      docker,
+      containers.filter((container) => container.project === project)
+    )
+    const remaining = await listIsolationContainers(docker, workspace.project)
+    await pruneIsolationNetworks(docker, workspace.project, remaining.length ? project : undefined)
+    return
+  }
+
+  if (!(await getEnabled(workspace))) {
+    throw new Error('Enable Docker isolation for this workspace first.')
+  }
+  const manifests = await discoverIsolationManifests(workspace.root, workspace.primaryCheckout)
+  const manifest = manifests.find((candidate) => candidate.file === file)
+  if (!manifest) {
+    throw new Error('The Compose manifest was not found in this workspace.')
+  }
+  const paired = /^(.*docker-)(development|project)(\.ya?ml)$/i.exec(file)
+  if (paired) {
+    const counterpart = `${paired[1]}${paired[2].toLowerCase() === 'development' ? 'project' : 'development'}${paired[3]}`
+    if (containers.some((container) => container.manifest === counterpart)) {
+      throw new Error(`Stop ${counterpart} before starting ${file}.`)
+    }
+  }
+  const fallback = join(manifest.cwd, '.variables.env')
+  const envFile = (await stat(fallback).catch(() => undefined))?.isFile() ? fallback : undefined
+  const model = await resolveIsolatedCompose(docker, {
+    cwd: manifest.cwd,
+    workspaceRoot: workspace.root,
+    project,
+    workspaceProject: workspace.project,
+    files: manifest.files,
+    manifest: file,
+    envFile
+  })
+  await startIsolatedCompose(docker, model)
+}
+
+export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegistrar): void {
+  ipc.handle('dockerIsolation:get', async (event, input: unknown) => {
+    const target = targetSchema.parse(input)
+    return readStatus(await authorizeTarget(event, store, target))
+  })
+  ipc.handle('dockerIsolation:setEnabled', async (event, input: unknown) => {
+    const { enabled, ...target } = enabledSchema.parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, async () => {
+      if (enabled) {
+        await mkdir(workspace.marker, { recursive: true })
+      } else if (await getEnabled(workspace)) {
+        const docker = await resolveLocalIsolationDocker()
+        if ((await listIsolationContainers(docker, workspace.project)).length) {
+          throw new Error('Stop the isolated Docker containers before disabling isolation.')
+        }
+        await rmdir(workspace.marker)
+      }
+      return readStatus(workspace)
+    })
+  })
+  ipc.handle('dockerIsolation:run', async (event, input: unknown) => {
+    const { action, file, ...target } = runSchema.parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, async () => {
+      await runStack(workspace, file, action)
+      return readStatus(workspace)
+    })
+  })
+  ipc.handle('dockerIsolation:cleanup', async (event, input: unknown) => {
+    const target = targetSchema.parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, async () => {
+      const docker = await resolveLocalIsolationDocker()
+      await removeIsolationContainers(
+        docker,
+        await listIsolationContainers(docker, workspace.project)
+      )
+      await pruneIsolationNetworks(docker, workspace.project)
+      return readStatus(workspace)
+    })
+  })
+}

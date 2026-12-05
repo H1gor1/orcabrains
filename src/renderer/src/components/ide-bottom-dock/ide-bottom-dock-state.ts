@@ -3,7 +3,7 @@ import type { DebugRuntime } from '@/components/ide-debug/DebugSession'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { formatKeybinding, formatKeybindingList } from '../../../../shared/keybindings/formatting'
 
-export type BottomDockTab = 'services' | 'debug' | 'maven'
+export type BottomDockTab = 'services' | 'debug' | 'docker' | 'maven'
 
 export type PendingDebugRequest = {
   nonce: number
@@ -49,7 +49,7 @@ function readPersistedState(): PersistedBottomDockState {
     }
     const open = 'open' in parsed ? parsed.open === true : false
     const tab = 'activeTab' in parsed ? parsed.activeTab : undefined
-    const activeTab = tab === 'maven' || tab === 'debug' ? tab : 'services'
+    const activeTab = tab === 'maven' || tab === 'debug' || tab === 'docker' ? tab : 'services'
     const height =
       'height' in parsed && typeof parsed.height === 'number'
         ? clampBottomDockHeight(parsed.height)
@@ -179,12 +179,12 @@ export const useIdeBottomDockStore = create<IdeBottomDockStore>((set, get) => ({
   }
 }))
 
-export function getBottomDockShortcutKeys(tab: Exclude<BottomDockTab, 'maven'>): string[] {
+export function getBottomDockShortcutKeys(tab: 'services' | 'debug'): string[] {
   const binding = tab === 'services' ? 'Alt+8' : 'Alt+5'
   return formatKeybinding(binding, getShortcutPlatform())
 }
 
-export function getBottomDockShortcutLabel(tab: Exclude<BottomDockTab, 'maven'>): string {
+export function getBottomDockShortcutLabel(tab: 'services' | 'debug'): string {
   const binding = tab === 'services' ? 'Alt+8' : 'Alt+5'
   return formatKeybindingList([binding], getShortcutPlatform())
 }
