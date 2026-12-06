@@ -24,6 +24,8 @@ mod sqlserver;
 #[cfg(any(feature = "postgres", feature = "mysql", feature = "sqlite"))]
 mod sqlx_driver;
 
+mod table_grid;
+
 type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +56,19 @@ enum Request {
         url: String,
         query: String,
         max_rows: Option<usize>,
+    },
+    ReadTableGrid {
+        driver: String,
+        url: String,
+        relation: table_grid::Relation,
+        offset: u32,
+        limit: usize,
+    },
+    ApplyTableGrid {
+        driver: String,
+        url: String,
+        relation: table_grid::Relation,
+        changes: Vec<table_grid::Change>,
     },
     QuoteIdentifier {
         driver: String,
@@ -278,6 +293,21 @@ async fn handle(request: Request) -> DbResult<Value> {
         } => {
             let limit = max_rows.unwrap_or(1000).clamp(1, 10_000);
             serde_json::to_value(execute(&driver, &url, &query, limit).await?)?
+        }
+        Request::ReadTableGrid {
+            driver,
+            url,
+            relation,
+            offset,
+            limit,
+        } => serde_json::to_value(table_grid::read(&driver, &url, relation, offset, limit).await?)?,
+        Request::ApplyTableGrid {
+            driver,
+            url,
+            relation,
+            changes,
+        } => {
+            json!({"changed": table_grid::apply(&driver, &url, relation, changes).await?})
         }
         Request::QuoteIdentifier { driver, identifier } => {
             json!({"quoted": quote_identifier(&driver, &identifier)?})

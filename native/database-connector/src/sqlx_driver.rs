@@ -110,3 +110,34 @@ fn sqlite_cell(row: &sqlx::sqlite::SqliteRow, index: usize) -> DbResult<Option<S
         _ => row.try_get_unchecked::<String, _>(index)?,
     }))
 }
+
+#[cfg(any(feature = "postgres", feature = "sqlite"))]
+macro_rules! apply_transaction {
+    ($conn:expr, $statements:expr) => {{
+        let mut transaction = $conn.begin().await?;
+        for statement in $statements {
+            if sqlx::raw_sql(&statement)
+                .execute(&mut *transaction)
+                .await?
+                .rows_affected()
+                != 1
+            {
+                return Err(crate::table_grid::CONFLICT.into());
+            }
+        }
+        transaction.commit().await?;
+        Ok(())
+    }};
+}
+
+#[cfg(feature = "postgres")]
+pub async fn edit_postgres(url: &str, statements: Vec<String>) -> DbResult<()> {
+    let mut conn = sqlx::PgConnection::connect(url).await?;
+    apply_transaction!(conn, statements)
+}
+
+#[cfg(feature = "sqlite")]
+pub async fn edit_sqlite(url: &str, statements: Vec<String>) -> DbResult<()> {
+    let mut conn = sqlx::SqliteConnection::connect(url).await?;
+    apply_transaction!(conn, statements)
+}

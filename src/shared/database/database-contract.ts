@@ -17,6 +17,7 @@ export type DatabaseDriver = {
   name: string
   defaultPort: number | null
   status: 'installed' | 'downloadable' | 'unavailable'
+  gridInstalled: boolean
   queryLanguage: (typeof DATABASE_DRIVER_CATALOG)[number]['queryLanguage']
 }
 
@@ -26,9 +27,54 @@ export type DatabaseQueryResult = {
   truncated: boolean
 }
 
+export type DatabaseConnectionProfile = {
+  id: string
+  name: string
+  driver: DatabaseDriverId
+  remember: boolean
+}
+
+export type DatabaseConnectionDraft = Omit<DatabaseConnectionProfile, 'id'> & {
+  id?: string
+  url: string
+}
+
+export type DatabaseGridRelation = { schema: string; name: string; identity?: string }
+
+export type DatabaseGridTarget = {
+  connectionId: string
+  relation: DatabaseGridRelation
+}
+
+export type DatabaseGridCell = { column: string; value: string | null }
+export type DatabaseGridChange =
+  | { kind: 'insert'; values: DatabaseGridCell[] }
+  | { kind: 'update'; key: DatabaseGridCell[]; values: DatabaseGridCell[] }
+  | { kind: 'delete'; key: DatabaseGridCell[] }
+
+export type DatabaseGridPage = {
+  result: DatabaseQueryResult
+  keyColumns: string[]
+  writable: boolean
+  insertable: boolean
+  maxChanges: number
+  revision: string
+}
+
 export type DatabaseApi = {
   listDrivers(): Promise<DatabaseDriver[]>
+  listConnections(): Promise<DatabaseConnectionProfile[]>
+  readConnection(id: string): Promise<string>
+  saveConnection(draft: DatabaseConnectionDraft): Promise<DatabaseConnectionProfile>
+  removeConnection(id: string): Promise<void>
   installDriver(driver: DatabaseDriverId): Promise<void>
+  installGridDriver(driver: DatabaseDriverId): Promise<void>
+  readTableGrid(
+    request: DatabaseGridTarget & { offset: number; limit: number }
+  ): Promise<DatabaseGridPage>
+  applyTableGrid(
+    request: DatabaseGridTarget & { changes: DatabaseGridChange[]; revision: string }
+  ): Promise<{ changed: number }>
   testConnection(request: { driver: DatabaseDriverId; url: string }): Promise<{ version: string }>
   inspectSchema(request: { driver: DatabaseDriverId; url: string }): Promise<DatabaseQueryResult>
   executeQuery(request: {

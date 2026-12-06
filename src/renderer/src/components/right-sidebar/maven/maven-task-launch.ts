@@ -20,15 +20,36 @@ import {
 } from '@/components/right-sidebar/services/service-workspace'
 
 export const MAVEN_LIFECYCLE_PHASES = [
+  'pre-clean',
   'clean',
+  'post-clean',
   'validate',
+  'initialize',
+  'generate-sources',
+  'process-sources',
+  'generate-resources',
+  'process-resources',
   'compile',
+  'process-classes',
+  'generate-test-sources',
+  'process-test-sources',
+  'generate-test-resources',
+  'process-test-resources',
+  'test-compile',
+  'process-test-classes',
   'test',
+  'prepare-package',
   'package',
+  'pre-integration-test',
+  'integration-test',
+  'post-integration-test',
   'verify',
   'install',
   'deploy',
-  'site'
+  'pre-site',
+  'site',
+  'post-site',
+  'site-deploy'
 ]
 
 async function mavenExecutable(workspace: ServiceWorkspace, directory: string, isWindows: boolean) {
@@ -52,14 +73,30 @@ async function mavenExecutable(workspace: ServiceWorkspace, directory: string, i
   }
 }
 
+export const MAVEN_SYNC_GOAL = 'org.apache.maven.plugins:maven-dependency-plugin:go-offline'
+
+export function mavenTaskKey(
+  workspace: ServiceWorkspace,
+  directory: string,
+  tasks: string[],
+  profiles: string[],
+  { offline, skipTests }: { offline: boolean; skipTests: boolean }
+): string {
+  return serviceRunKey(
+    workspace,
+    JSON.stringify(['maven', directory, tasks, profiles, offline, skipTests])
+  )
+}
+
 export async function runMavenTask(
   workspace: ServiceWorkspace,
   directory: string,
   projectName: string,
   tasks: string[],
-  profiles: string[]
+  profiles: string[],
+  options: { offline: boolean; skipTests: boolean }
 ): Promise<void> {
-  const key = serviceRunKey(workspace, JSON.stringify(['maven', directory, tasks, profiles]))
+  const key = mavenTaskKey(workspace, directory, tasks, profiles, options)
   if (serviceRunIsActive(useServiceRuns.getState()[key])) {
     return
   }
@@ -67,7 +104,12 @@ export async function runMavenTask(
   try {
     const isWindows = isWindowsWorkspaceTarget(workspace)
     const executable = await mavenExecutable(workspace, directory, isWindows)
-    const args = profiles.length ? ['-P', profiles.join(','), ...tasks] : tasks
+    const args = [
+      ...(options.offline ? ['--offline'] : []),
+      ...(options.skipTests ? ['-DskipTests'] : []),
+      ...(profiles.length ? ['-P', profiles.join(',')] : []),
+      ...tasks
+    ]
     const command = await applyRunToolchain({
       workspace,
       directory,
@@ -77,10 +119,13 @@ export async function runMavenTask(
     await launchTerminalCommand({
       key,
       workspace,
-      label: translate('ide.maven.taskLabel', 'Maven {{project}} · {{tasks}}', {
-        project: projectName,
-        tasks: tasks.join(' ')
-      }),
+      label:
+        tasks[0] === MAVEN_SYNC_GOAL
+          ? translate('ide.maven.syncTask', 'Maven sync · {{project}}', { project: projectName })
+          : translate('ide.maven.taskLabel', 'Maven {{project}} · {{tasks}}', {
+              project: projectName,
+              tasks: tasks.join(' ')
+            }),
       command,
       directory,
       exclusiveProjectRun: false

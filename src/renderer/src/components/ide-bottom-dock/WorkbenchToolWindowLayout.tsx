@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Boxes, Bug, Container, Database, Package } from 'lucide-react'
+import { Boxes, Bug, Container } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -29,9 +29,7 @@ function WorkbenchToolRail({
   const entries = [
     { id: 'services', label: t('ide.services.title', 'Services'), icon: Container, busy: running },
     { id: 'debug', label: t('ide.services.debug', 'Debug'), icon: Bug, busy: debugging },
-    { id: 'docker', label: t('ide.dockerIsolation.title', 'Docker'), icon: Boxes, busy: false },
-    { id: 'maven', label: t('ide.maven.title', 'Maven'), icon: Package, busy: false },
-    { id: 'database', label: t('ide.database.title', 'Database'), icon: Database, busy: false }
+    { id: 'docker', label: t('ide.dockerIsolation.title', 'Docker'), icon: Boxes, busy: false }
   ] as const
 
   return (
@@ -45,9 +43,6 @@ function WorkbenchToolRail({
       />
       <div className="flex shrink-0 flex-col items-center gap-1 border-t border-border py-1">
         {entries.map(({ id, label, icon: Icon, busy }) => {
-          if (id === 'database' && !window.api.database) {
-            return null
-          }
           const isOpen = open && activeTab === id
           return (
             <Tooltip key={id}>

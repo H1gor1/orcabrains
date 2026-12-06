@@ -99,6 +99,8 @@ export const STATIC_RIGHT_SIDEBAR_TABS = [
   'pr-checks',
   'source-control',
   'services',
+  'maven',
+  'database',
   'checks',
   'ports',
   'bot-activity',

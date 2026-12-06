@@ -112,3 +112,114 @@ fn bound_batch_size(command: &mut Document, maximum: i32) {
         command.insert("batchSize", maximum);
     }
 }
+
+pub async fn read_grid(
+    url: &str,
+    relation: crate::table_grid::Relation,
+    offset: u32,
+    limit: usize,
+) -> DbResult<crate::table_grid::Page> {
+    let db = database(url).await?;
+    if relation.schema != db.name() {
+        return Err("The collection belongs to a different database".into());
+    }
+    let metadata = db
+        .run_cursor_command(doc! {
+            "listCollections": 1, "filter": {"name": &relation.name},
+            "nameOnly": true, "authorizedCollections": true
+        })
+        .await?
+        .try_next()
+        .await?;
+    let writable = metadata
+        .as_ref()
+        .and_then(|entry| entry.get_str("type").ok())
+        == Some("collection");
+    let mut cursor = db
+        .collection::<Document>(&relation.name)
+        .find(doc! {})
+        .sort(doc! {"_id": 1})
+        .skip(u64::from(offset))
+        .limit((limit + 1) as i64)
+        .await?;
+    let mut result = Table {
+        columns: vec!["Document".into()],
+        ..Table::default()
+    };
+    while let Some(row) = cursor.try_next().await? {
+        if result.full(limit) {
+            break;
+        }
+        result.rows.push(vec![Some(
+            Bson::Document(row).into_canonical_extjson().to_string(),
+        )]);
+    }
+    Ok(crate::table_grid::Page {
+        result,
+        writable,
+        insertable: writable,
+        key_columns: vec!["Document".into()],
+        max_changes: 1,
+    })
+}
+
+fn grid_document(mut cells: Vec<crate::table_grid::Cell>) -> DbResult<Document> {
+    if cells.len() != 1 || cells[0].column != "Document" {
+        return Err("Enter one MongoDB document in Extended JSON".into());
+    }
+    let json: serde_json::Value = serde_json::from_str(
+        cells
+            .remove(0)
+            .value
+            .as_deref()
+            .ok_or("Enter a MongoDB document")?,
+    )?;
+    match Bson::try_from(json)? {
+        Bson::Document(document) => Ok(document),
+        _ => Err("Enter a MongoDB document as a JSON object".into()),
+    }
+}
+
+fn grid_filter(key: Vec<crate::table_grid::Cell>) -> DbResult<Document> {
+    let original = grid_document(key)?;
+    let id = original
+        .get("_id")
+        .ok_or("The original MongoDB document requires an _id")?
+        .clone();
+    Ok(doc! { "_id": { "$eq": id }, "$expr": {"$eq": ["$$ROOT", {"$literal": original}]} })
+}
+
+pub async fn apply_grid(
+    url: &str,
+    relation: crate::table_grid::Relation,
+    mut changes: Vec<crate::table_grid::Change>,
+) -> DbResult<usize> {
+    use crate::table_grid::{Change, CONFLICT};
+    let db = database(url).await?;
+    if relation.schema != db.name() || changes.len() != 1 {
+        return Err("Submit one MongoDB document at a time".into());
+    }
+    let collection = db.collection::<Document>(&relation.name);
+    let changed = match changes.remove(0) {
+        Change::Insert { values } => {
+            collection.insert_one(grid_document(values)?).await?;
+            1
+        }
+        Change::Update { key, values } => {
+            collection
+                .replace_one(grid_filter(key)?, grid_document(values)?)
+                .await?
+                .matched_count
+        }
+        Change::Delete { key } => {
+            collection
+                .delete_one(grid_filter(key)?)
+                .await?
+                .deleted_count
+        }
+    };
+    if changed != 1 {
+        return Err(CONFLICT.into());
+    }
+    Ok(1)
+}

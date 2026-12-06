@@ -78,6 +78,8 @@ describe('activity bar arrangement', () => {
       ['explorer', 'plugin:test/panel', 'vault'],
       [
         'explorer',
+        'database',
+        'maven',
         'plugin:test/panel',
         'vault',
         'workspaces',
@@ -91,6 +93,8 @@ describe('activity bar arrangement', () => {
       [
         'plugin:test/panel',
         'explorer',
+        'database',
+        'maven',
         'vault',
         'workspaces',
         'pr-checks',

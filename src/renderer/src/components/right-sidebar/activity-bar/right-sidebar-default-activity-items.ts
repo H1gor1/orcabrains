@@ -1,10 +1,12 @@
 import {
   Activity,
+  Database,
   Files,
   GitBranch,
   House,
   ListChecks,
   MessagesSquare,
+  Package,
   PanelsTopLeft,
   Plug,
   Workflow
@@ -44,6 +46,18 @@ export function getDefaultRightSidebarActivityItems({
       shortcut: explorerShortcut === 'Unassigned' ? '' : explorerShortcut,
       onBotPage: true,
       labeledTab: isBot
+    },
+    {
+      id: 'database',
+      icon: Database,
+      title: t('ide.database.title', 'Database'),
+      shortcut: ''
+    },
+    {
+      id: 'maven',
+      icon: Package,
+      title: t('ide.maven.title', 'Maven'),
+      shortcut: ''
     },
     {
       id: 'bot-activity',
