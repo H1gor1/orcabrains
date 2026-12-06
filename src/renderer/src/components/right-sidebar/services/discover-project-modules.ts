@@ -18,7 +18,7 @@ export type ProjectModule = {
   name: string
   directory: string
   commands: { name: string; command: string }[]
-  maven?: Pick<MavenManifest, 'profiles' | 'pluginGoals' | 'dependencies'>
+  maven?: Pick<MavenManifest, 'profiles' | 'pluginGoals' | 'dependencies' | 'modules'>
 }
 
 type Declaration = {

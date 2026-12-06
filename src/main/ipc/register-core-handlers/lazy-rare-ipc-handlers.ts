@@ -47,6 +47,9 @@ const DATABASE_IPC_CHANNELS = [
   'database:saveConnection',
   'database:removeConnection',
   'database:installDriver',
+  'database:installGridDriver',
+  'database:readTableGrid',
+  'database:applyTableGrid',
   'database:testConnection',
   'database:inspectSchema',
   'database:executeQuery'

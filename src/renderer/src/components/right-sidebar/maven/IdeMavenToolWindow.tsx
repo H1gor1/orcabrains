@@ -17,6 +17,8 @@ import {
 } from '@/components/right-sidebar/services/service-workspace'
 import { projectChildPath } from '@/components/right-sidebar/services/project-discovery-files'
 import type { ProjectModule } from '@/components/right-sidebar/services/discover-project-modules'
+import { MavenDependencySync } from './MavenDependencySync'
+import { useMavenOptions } from './maven-project-options'
 import { MAVEN_LIFECYCLE_PHASES, runMavenTask } from './maven-task-launch'
 
 export default function IdeMavenToolWindow(): React.JSX.Element {
@@ -51,8 +53,8 @@ function MavenWorkspace({
 }): React.JSX.Element {
   const t = useTranslate()
   const [revision, setRevision] = useState(0)
-  const [offline, setOffline] = useState(false)
-  const [skipTests, setSkipTests] = useState(false)
+  const [options, updateOptions] = useMavenOptions(workspace.key)
+  const { offline, skipTests } = options
   const [scan, setScan] = useState<
     | { revision: number; projects: ProjectModule[]; incomplete: boolean }
     | { revision: number; error: string }
@@ -104,14 +106,21 @@ function MavenWorkspace({
       </div>
       <div className="flex shrink-0 flex-wrap gap-3 border-b border-border px-3 py-2">
         <label className="flex items-center gap-1.5 text-xs">
-          <Checkbox checked={offline} onCheckedChange={(value) => setOffline(value === true)} />
+          <Checkbox
+            checked={offline}
+            onCheckedChange={(value) => updateOptions(workspace.key, { offline: value === true })}
+          />
           {t('ide.maven.offline', 'Offline')}
         </label>
         <label className="flex items-center gap-1.5 text-xs">
-          <Checkbox checked={skipTests} onCheckedChange={(value) => setSkipTests(value === true)} />
+          <Checkbox
+            checked={skipTests}
+            onCheckedChange={(value) => updateOptions(workspace.key, { skipTests: value === true })}
+          />
           {t('ide.maven.skipTests', 'Skip tests')}
         </label>
       </div>
+      <MavenDependencySync projects={projects} workspace={workspace} options={options} />
       {!ready ? (
         <p role="status" className="p-3 text-xs text-muted-foreground">
           {t('ide.maven.scanning', 'Looking for Maven projects…')}
@@ -156,6 +165,12 @@ function MavenWorkspace({
                       workspace={workspace}
                       offline={offline}
                       skipTests={skipTests}
+                      selectedProfiles={options.profiles[project.directory] ?? []}
+                      onProfilesChange={(profiles) =>
+                        updateOptions(workspace.key, {
+                          profiles: { ...options.profiles, [project.directory]: profiles }
+                        })
+                      }
                     />
                   </CollapsibleContent>
                 </Collapsible>
@@ -176,15 +191,18 @@ function MavenProjectTasks({
   project,
   workspace,
   offline,
-  skipTests
+  skipTests,
+  selectedProfiles,
+  onProfilesChange
 }: {
   project: ProjectModule
   workspace: ServiceWorkspace
   offline: boolean
   skipTests: boolean
+  selectedProfiles: string[]
+  onProfilesChange: (profiles: string[]) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [selectedProfiles, setSelectedProfiles] = useState<string[]>([])
   const [goal, setGoal] = useState('')
   const [launching, setLaunching] = useState(false)
   const profiles = project.maven?.profiles ?? []
@@ -234,8 +252,10 @@ function MavenProjectTasks({
                 <Checkbox
                   checked={selectedProfiles.includes(profile)}
                   onCheckedChange={(checked) =>
-                    setSelectedProfiles((current) =>
-                      checked ? [...current, profile] : current.filter((value) => value !== profile)
+                    onProfilesChange(
+                      checked
+                        ? [...selectedProfiles, profile]
+                        : selectedProfiles.filter((value) => value !== profile)
                     )
                   }
                 />
@@ -251,7 +271,15 @@ function MavenProjectTasks({
         <summary className="cursor-pointer py-1 text-xs font-medium">
           {t('ide.maven.lifecycle', 'Lifecycle')}
         </summary>
-        <div className="grid pl-2">{MAVEN_LIFECYCLE_PHASES.map((phase) => taskButton(phase))}</div>
+        <div className="grid pl-2">
+          {MAVEN_LIFECYCLE_PHASES.map((phase) => taskButton(phase))}
+          <p className="py-1 text-xs text-muted-foreground">
+            {t(
+              'ide.maven.lifecycleOrder',
+              'Running a phase also runs the preceding phases in its lifecycle.'
+            )}
+          </p>
+        </div>
       </details>
       <details>
         <summary className="cursor-pointer py-1 text-xs font-medium">

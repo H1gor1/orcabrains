@@ -20,6 +20,7 @@ const RELEASE_TAG_PREFIX = 'orcabrains-db-v'
 const PROTOCOL_VERSION = 1
 const RELEASE_TAG = /^orcabrains-db-v1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
 const RELEASE_PAGE_SIZE = 100
+const FIRST_GRID_RELEASE = '1.1.0'
 
 const releasePageSchema = lazyZodSchema(() =>
   z.array(
@@ -44,7 +45,10 @@ function driverFileName(driver: DatabaseDriverId): string {
   return `orca-db-driver-v${PROTOCOL_VERSION}-${driver}-${TARGET}${extension}`
 }
 
-async function findDriverAsset(fileName: string): Promise<{ url: string; sha256: string } | null> {
+async function findDriverAsset(
+  fileName: string,
+  grid: boolean
+): Promise<{ url: string; sha256: string; grid: boolean } | null> {
   const http = getMainHttpClient()
   for (let page = 1; ; page += 1) {
     const response = await http.fetch(
@@ -71,6 +75,12 @@ async function findDriverAsset(fileName: string): Promise<{ url: string; sha256:
         )
       )
     for (const release of compatible) {
+      const supportsGrid =
+        compareAppVersions(release.tag_name.slice(RELEASE_TAG_PREFIX.length), FIRST_GRID_RELEASE) >=
+        0
+      if (grid && !supportsGrid) {
+        continue
+      }
       const asset = release.assets.find(
         (item) => item.name === fileName && item.state === 'uploaded'
       )
@@ -87,7 +97,8 @@ async function findDriverAsset(fileName: string): Promise<{ url: string; sha256:
       }
       return {
         url: `${ORCABRAINS_RELEASES}/download/${release.tag_name}/${fileName}`,
-        sha256: asset.digest.slice('sha256:'.length)
+        sha256: asset.digest.slice('sha256:'.length),
+        grid: supportsGrid
       }
     }
     if (releases.length < RELEASE_PAGE_SIZE) {
@@ -97,25 +108,34 @@ async function findDriverAsset(fileName: string): Promise<{ url: string; sha256:
 }
 
 export class DatabaseDriverInstallation {
-  private readonly pending = new Map<DatabaseDriverId, Promise<void>>()
+  private readonly pending = new Map<string, Promise<void>>()
 
   constructor(private readonly directory: string) {}
 
   async listDrivers(): Promise<DatabaseDriver[]> {
     return Promise.all(
-      DATABASE_DRIVER_CATALOG.map(async (driver): Promise<DatabaseDriver> => ({
-        ...driver,
-        status: (await this.installedDriver(driver.id))
-          ? 'installed'
-          : TARGETS.has(TARGET)
-            ? 'downloadable'
-            : 'unavailable'
-      }))
+      DATABASE_DRIVER_CATALOG.map(async (driver): Promise<DatabaseDriver> => {
+        const gridInstalled = Boolean(await this.installedGridDriver(driver.id))
+        const installed = gridInstalled || Boolean(await this.executable(driver.id, false))
+        return {
+          ...driver,
+          gridInstalled,
+          status: installed ? 'installed' : TARGETS.has(TARGET) ? 'downloadable' : 'unavailable'
+        }
+      })
     )
   }
 
   async installedDriver(driver: DatabaseDriverId): Promise<string | null> {
-    const path = join(this.directory, driverFileName(driver))
+    return (await this.installedGridDriver(driver)) ?? this.executable(driver, false)
+  }
+
+  async installedGridDriver(driver: DatabaseDriverId): Promise<string | null> {
+    return this.executable(driver, true)
+  }
+
+  private async executable(driver: DatabaseDriverId, grid: boolean): Promise<string | null> {
+    const path = this.driverPath(driver, grid)
     const file = await lstat(path).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') {
         return null
@@ -126,31 +146,46 @@ export class DatabaseDriverInstallation {
     return file?.isFile() && file.size > 0 && executable ? path : null
   }
 
-  install(driver: DatabaseDriverId): Promise<void> {
-    const current = this.pending.get(driver)
+  install(driver: DatabaseDriverId, grid = false): Promise<void> {
+    const key = JSON.stringify([driver, grid])
+    const current = this.pending.get(key)
     if (current) {
       return current
     }
-    const installing = this.download(driver).finally(() => this.pending.delete(driver))
-    this.pending.set(driver, installing)
+    const installing = this.download(driver, grid).finally(() => this.pending.delete(key))
+    this.pending.set(key, installing)
     return installing
   }
 
-  private async download(driver: DatabaseDriverId): Promise<void> {
-    if (await this.installedDriver(driver)) {
+  private driverPath(driver: DatabaseDriverId, grid: boolean): string {
+    return grid
+      ? join(this.directory, 'grid', driverFileName(driver))
+      : join(this.directory, driverFileName(driver))
+  }
+
+  private async download(driver: DatabaseDriverId, grid: boolean): Promise<void> {
+    const installed = grid
+      ? await this.installedGridDriver(driver)
+      : await this.installedDriver(driver)
+    if (installed) {
       return
     }
     if (!TARGETS.has(TARGET)) {
       throw new Error('Database drivers are unavailable on this platform.')
     }
     const fileName = driverFileName(driver)
-    const asset = await findDriverAsset(fileName)
+    const asset = await findDriverAsset(fileName, grid)
     if (!asset) {
-      throw new Error('A database driver for this platform has not been published yet.')
+      throw new Error(
+        grid
+          ? 'The driver with data grid support has not been published for this platform yet.'
+          : 'A database driver for this platform has not been published yet.'
+      )
     }
 
-    await mkdir(this.directory, { recursive: true, mode: 0o700 })
-    const temporaryDirectory = await mkdtemp(join(this.directory, '.download-'))
+    const destination = asset.grid ? join(this.directory, 'grid') : this.directory
+    await mkdir(destination, { recursive: true, mode: 0o700 })
+    const temporaryDirectory = await mkdtemp(join(destination, '.download-'))
     const temporaryFile = join(temporaryDirectory, fileName)
     try {
       await downloadVerifiedArchive(
@@ -170,7 +205,15 @@ export class DatabaseDriverInstallation {
       if (process.platform !== 'win32') {
         await chmod(temporaryFile, 0o700)
       }
-      await rename(temporaryFile, join(this.directory, fileName))
+      const path = this.driverPath(driver, asset.grid)
+      try {
+        await rename(temporaryFile, path)
+      } catch (error) {
+        // Windows can refuse to replace an executable that another grid operation is running.
+        if (!(await this.executable(driver, asset.grid))) {
+          throw error
+        }
+      }
     } finally {
       await rm(temporaryDirectory, { recursive: true, force: true })
     }

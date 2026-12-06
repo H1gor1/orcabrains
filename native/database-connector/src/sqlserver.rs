@@ -5,7 +5,7 @@ use tiberius::{
     numeric::Numeric, AuthMethod, Client, ColumnData, Config, EncryptionLevel, QueryItem,
 };
 use tokio::net::TcpStream;
-use tokio_util::compat::TokioAsyncWriteCompatExt;
+use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 
 fn config(url: &str) -> DbResult<Config> {
     let url = connection_url::parse(url, &["sqlserver", "mssql"])?;
@@ -52,13 +52,17 @@ fn config(url: &str) -> DbResult<Config> {
     Ok(config)
 }
 
-pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
+async fn connect(url: &str) -> DbResult<Client<Compat<TcpStream>>> {
     let config = config(url)?;
     let address = config.get_addr();
     let (host, port) = address.rsplit_once(':').ok_or("Missing SQL Server port")?;
     let tcp = TcpStream::connect((host.trim_matches(['[', ']']), port.parse::<u16>()?)).await?;
     tcp.set_nodelay(true)?;
-    let mut client = Client::connect(config, tcp.compat_write()).await?;
+    Ok(Client::connect(config, tcp.compat_write()).await?)
+}
+
+pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
+    let mut client = connect(url).await?;
     let mut stream = client.simple_query(query).await?;
     let mut table = Table::default();
     let mut seen_result = false;
@@ -108,6 +112,28 @@ pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
         }
     }
     Ok(table)
+}
+
+pub async fn edit(url: &str, statements: Vec<String>) -> DbResult<()> {
+    let mut client = connect(url).await?;
+    client
+        .simple_query("SET XACT_ABORT ON; BEGIN TRANSACTION")
+        .await?
+        .into_results()
+        .await?;
+    for statement in statements {
+        let query = format!(
+            "{statement}; IF @@ROWCOUNT <> 1 THROW 50001, '{}', 1",
+            crate::table_grid::CONFLICT
+        );
+        client.simple_query(query).await?.into_results().await?;
+    }
+    client
+        .simple_query("COMMIT TRANSACTION")
+        .await?
+        .into_results()
+        .await?;
+    Ok(())
 }
 
 fn stringify<T: ToString>(value: Option<T>) -> Option<String> {

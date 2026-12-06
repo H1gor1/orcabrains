@@ -1,7 +1,7 @@
 use crate::{connection_url, DbResult, Table};
 use ::oracle::Connection;
 
-pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
+fn connect(url: &str) -> DbResult<Connection> {
     let url = connection_url::parse(url, &["oracle", "oracle+tcps"])?;
     let host = url.host_str().ok_or("Missing Oracle host")?;
     let service = url.path().strip_prefix('/').unwrap_or_default();
@@ -21,9 +21,14 @@ pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
     }
     let user = connection_url::decode(url.username())?;
     let password = connection_url::decode(url.password().unwrap_or_default())?;
+    Ok(Connection::connect(user, password, address)?)
+}
+
+pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
+    let url = url.to_owned();
     let query = query.to_owned();
     tokio::task::spawn_blocking(move || {
-        let mut conn = Connection::connect(user, password, address)?;
+        let mut conn = connect(&url)?;
         conn.set_autocommit(true);
         let batch_size = (limit + 1).min(100) as u32;
         let mut statement = conn
@@ -58,6 +63,23 @@ pub async fn execute(url: &str, query: &str, limit: usize) -> DbResult<Table> {
             );
         }
         Ok(table)
+    })
+    .await?
+}
+
+pub async fn edit(url: &str, statements: Vec<String>) -> DbResult<()> {
+    let url = url.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let conn = connect(&url)?;
+        for sql in statements {
+            let mut statement = conn.statement(&sql).build()?;
+            statement.execute(&[])?;
+            if statement.row_count()? != 1 {
+                return Err(crate::table_grid::CONFLICT.into());
+            }
+        }
+        conn.commit()?;
+        Ok(())
     })
     .await?
 }

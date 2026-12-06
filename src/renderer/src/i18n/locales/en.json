@@ -32544,7 +32544,14 @@
       "downloadJavadoc": "Download Javadocs",
       "downloadSources": "Download sources",
       "offline": "Offline",
-      "skipTests": "Skip tests"
+      "skipTests": "Skip tests",
+      "lifecycleOrder": "Running a phase also runs the preceding phases in its lifecycle.",
+      "syncTask": "Maven sync · {{project}}",
+      "sync": "Sync dependencies",
+      "syncing": "Resolving dependencies and plugins…",
+      "synced": "Dependencies synchronized",
+      "syncFailed": "Sync failed. See the Maven terminal for details.",
+      "syncStopped": "Sync stopped"
     },
     "bottomDock": {
       "resizePane": "Resize {{pane}}",
@@ -32695,7 +32702,34 @@
       "urlParameters": "URL parameters",
       "useFields": "Use separate fields",
       "useUrl": "Use connection URL",
-      "user": "User"
+      "user": "User",
+      "grid": {
+        "rowActions": "Row actions",
+        "restoreRow": "Restore row",
+        "deleteRow": "Mark row for deletion",
+        "default": "DEFAULT",
+        "editCell": "Edit {{column}}",
+        "stageCell": "Stage",
+        "loadFailed": "Could not load the data grid.",
+        "installFailed": "Could not install the grid driver.",
+        "submitFailed": "Could not apply the grid changes.",
+        "download": "Download grid driver",
+        "loading": "Loading rows…",
+        "confirmDiscard": "Discard the staged changes and close the grid?",
+        "discardClose": "Discard and close",
+        "addRow": "Add row",
+        "applying": "Applying…",
+        "apply": "Apply changes",
+        "discard": "Discard changes",
+        "reload": "Reload rows",
+        "pendingRows": "{{count}} pending rows",
+        "changedRows": "{{count}} changes applied",
+        "readOnly": "Read-only data",
+        "range": "Rows {{first}}–{{last}}",
+        "empty": "No rows on this page",
+        "previous": "Previous page",
+        "next": "Next page"
+      }
     }
   },
   "workspaceCleanup": {

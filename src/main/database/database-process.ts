@@ -1,5 +1,6 @@
 import { runProcess } from '@orca/process-host'
 import { app, type IpcMainInvokeEvent } from 'electron'
+import { createHmac, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -25,6 +26,42 @@ const querySchema = lazyZodSchema(() =>
     maxRows: z.number().int().min(1).max(10_000).optional()
   })
 )
+const gridTargetSchema = lazyZodSchema(() =>
+  z.object({
+    connectionId: databaseProfileIdSchema,
+    relation: z.object({
+      schema: z.string().min(1).max(2048),
+      name: z.string().max(4096),
+      identity: z.string().max(8192).optional()
+    })
+  })
+)
+const gridPageSchema = lazyZodSchema(() =>
+  gridTargetSchema.extend({
+    offset: z.number().int().min(0).max(1_000_000),
+    limit: z.number().int().min(1).max(100)
+  })
+)
+const gridChangesSchema = lazyZodSchema(() => {
+  const cells = z
+    .array(
+      z.object({ column: z.string().min(1).max(512), value: z.string().max(1_000_000).nullable() })
+    )
+    .max(512)
+  return gridTargetSchema.extend({
+    revision: z.string().length(64),
+    changes: z
+      .array(
+        z.discriminatedUnion('kind', [
+          z.object({ kind: z.literal('insert'), values: cells }),
+          z.object({ kind: z.literal('update'), key: cells, values: cells }),
+          z.object({ kind: z.literal('delete'), key: cells })
+        ])
+      )
+      .min(1)
+      .max(100)
+  })
+})
 const responseSchema = lazyZodSchema(() =>
   z.discriminatedUnion('ok', [
     z.object({ id: z.literal('1'), ok: z.literal(true), data: z.unknown() }),
@@ -40,9 +77,24 @@ const queryResultSchema = lazyZodSchema(() =>
 )
 const connectionResultSchema = lazyZodSchema(() => z.object({ version: z.string() }))
 
+const gridPageResultSchema = lazyZodSchema(() =>
+  z.object({
+    result: queryResultSchema,
+    keyColumns: z.array(z.string()),
+    writable: z.boolean(),
+    insertable: z.boolean(),
+    maxChanges: z.number().int().min(1).max(100)
+  })
+)
+const gridChangesResultSchema = lazyZodSchema(() => z.object({ changed: z.number().int() }))
+
 type DatabaseRequest =
   | ({ command: 'testConnection' | 'inspectSchema' } & z.infer<typeof connectionSchema>)
   | ({ command: 'executeQuery' } & z.infer<typeof querySchema>)
+  | ({ command: 'readTableGrid' } & z.infer<typeof connectionSchema> &
+      Omit<z.infer<typeof gridPageSchema>, 'connectionId'>)
+  | ({ command: 'applyTableGrid' } & z.infer<typeof connectionSchema> &
+      Omit<z.infer<typeof gridChangesSchema>, 'connectionId' | 'revision'>)
 
 function redactConnection(error: string, connection: string): string {
   let message = error.replaceAll(connection, '[connection URL]')
@@ -67,14 +119,25 @@ async function runDatabaseRequest<T>(
   request: DatabaseRequest,
   schema: z.ZodType<T>
 ): Promise<T> {
-  const program = await installation.installedDriver(request.driver)
+  const grid = request.command === 'readTableGrid' || request.command === 'applyTableGrid'
+  const program = grid
+    ? await installation.installedGridDriver(request.driver)
+    : await installation.installedDriver(request.driver)
   if (!program) {
-    throw new Error('Download this database driver before using it.')
+    throw new Error(
+      grid
+        ? 'Download the driver with data grid support.'
+        : 'Download this database driver before using it.'
+    )
+  }
+  const input = `${JSON.stringify({ id: '1', ...request })}\n`
+  if (grid && Buffer.byteLength(input) > 4 * 1024 * 1024) {
+    throw new Error('The database changes are too large. Submit fewer rows at once.')
   }
   const result = await runProcess({
     program,
     cwd: app.getPath('home'),
-    input: `${JSON.stringify({ id: '1', ...request })}\n`,
+    input,
     timeoutMs: 60_000,
     killOnOutputLimit: true
   })
@@ -136,6 +199,50 @@ export function registerDatabaseHandlers(ipc: IpcHandleRegistrar): void {
   ipc.handle('database:installDriver', async (event, input) => {
     assertMainFrame(event)
     return installation.install(databaseDriverSchema.parse(input))
+  })
+
+  ipc.handle('database:installGridDriver', async (event, input) => {
+    assertMainFrame(event)
+    return installation.install(databaseDriverSchema.parse(input), true)
+  })
+
+  const revisionKey = randomBytes(32)
+  async function gridConnection(
+    connectionId: string,
+    relation: z.infer<typeof gridTargetSchema>['relation']
+  ) {
+    const target = await connections.readTarget(connectionId)
+    const revision = createHmac('sha256', revisionKey)
+      .update(JSON.stringify([connectionId, target, relation]))
+      .digest('hex')
+    return { target, revision }
+  }
+
+  ipc.handle('database:readTableGrid', async (event, input) => {
+    assertMainFrame(event)
+    const { connectionId, ...args } = gridPageSchema.parse(input)
+    const { target, revision } = await gridConnection(connectionId, args.relation)
+    const page = await runDatabaseRequest(
+      installation,
+      { command: 'readTableGrid', ...target, ...args },
+      gridPageResultSchema
+    )
+    return { ...page, revision }
+  })
+
+  ipc.handle('database:applyTableGrid', async (event, input) => {
+    assertMainFrame(event)
+    const { connectionId, revision, ...args } = gridChangesSchema.parse(input)
+    const connection = await gridConnection(connectionId, args.relation)
+    if (connection.revision !== revision) {
+      throw new Error('The connection changed. Reload the data before submitting edits.')
+    }
+    const { target } = connection
+    return runDatabaseRequest(
+      installation,
+      { command: 'applyTableGrid', ...target, ...args },
+      gridChangesResultSchema
+    )
   })
 
   ipc.handle('database:testConnection', async (event, input) => {

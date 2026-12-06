@@ -45,7 +45,7 @@ export function DatabaseConnectionDialog({
   api: DatabaseApi
   drivers: DatabaseDriver[]
   existing?: ConnectionEditor
-  onDriverInstalled: (id: DatabaseDriverId) => void
+  onDriverInstalled: (id: DatabaseDriverId, gridInstalled?: boolean) => void
   onSaved: (profile: DatabaseConnectionProfile) => void
   onClose: () => void
 }): React.JSX.Element {
@@ -107,7 +107,8 @@ export function DatabaseConnectionDialog({
     try {
       if (action === 'install') {
         await api.installDriver(driver.id)
-        onDriverInstalled(driver.id)
+        const installed = await api.listDrivers().catch(() => [])
+        onDriverInstalled(driver.id, installed.find((item) => item.id === driver.id)?.gridInstalled)
       } else if (action === 'test') {
         const { version } = await api.testConnection({ driver: driver.id, url })
         setFeedback({

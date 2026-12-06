@@ -80,15 +80,24 @@ export class DatabaseConnections {
   }
 
   async readUrl(id: string): Promise<string> {
+    return (await this.readTarget(id)).url
+  }
+
+  async readTarget(
+    id: string
+  ): Promise<{ driver: DatabaseConnectionProfile['driver']; url: string }> {
     const session = this.session.get(id)
     if (session) {
-      return session.url
+      return { driver: session.profile.driver, url: session.url }
     }
     const record = await this.read(id)
     if (!record) {
       throw new Error('This database connection was removed.')
     }
-    return getSecretStore().decryptString(Buffer.from(record.sealedUrl, 'base64'))
+    return {
+      driver: record.profile.driver,
+      url: getSecretStore().decryptString(Buffer.from(record.sealedUrl, 'base64'))
+    }
   }
 
   save({

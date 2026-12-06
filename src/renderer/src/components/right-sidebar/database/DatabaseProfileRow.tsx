@@ -14,6 +14,7 @@ import type {
   DatabaseApi,
   DatabaseConnectionProfile,
   DatabaseDriver,
+  DatabaseGridRelation,
   DatabaseQueryResult
 } from '../../../../../shared/database/database-contract'
 import { DatabasePendingStatus } from './DatabasePendingStatus'
@@ -23,12 +24,14 @@ export function DatabaseProfileRow({
   profile,
   driver,
   onOpen,
+  onBrowse,
   onRemove
 }: {
   api: DatabaseApi
   profile: DatabaseConnectionProfile
   driver?: DatabaseDriver
   onOpen: (profile: DatabaseConnectionProfile, kind: 'edit' | 'console') => Promise<void>
+  onBrowse: (relation: DatabaseGridRelation) => void
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -127,21 +130,31 @@ export function DatabaseProfileRow({
             {error}
           </p>
         )}
-        {result && <DatabaseObjects result={result} />}
+        {result && <DatabaseObjects result={result} onBrowse={onBrowse} />}
       </CollapsibleContent>
     </Collapsible>
   )
 }
 
-function DatabaseObjects({ result }: { result: DatabaseQueryResult }): React.JSX.Element {
+function DatabaseObjects({
+  result,
+  onBrowse
+}: {
+  result: DatabaseQueryResult
+  onBrowse: (relation: DatabaseGridRelation) => void
+}): React.JSX.Element {
   const t = useTranslate()
-  const schemas = new Map<string, Map<string, { name: string; type: string }>>()
-  for (const [schema, name, type] of result.rows) {
+  const schemas = new Map<string, Map<string, { name: string; type: string; identity?: string }>>()
+  for (const [schema, name, type, identity] of result.rows) {
     if (schema === null || name === null) {
       continue
     }
     const objects = schemas.get(schema) ?? new Map()
-    objects.set(JSON.stringify([name, type]), { name, type: type ?? '' })
+    objects.set(JSON.stringify([name, type, identity]), {
+      name,
+      type: type ?? '',
+      identity: identity ?? undefined
+    })
     schemas.set(schema, objects)
   }
   return (
@@ -153,13 +166,17 @@ function DatabaseObjects({ result }: { result: DatabaseQueryResult }): React.JSX
           </summary>
           <ul className="space-y-1 pl-3">
             {Array.from(objects, ([key, item]) => (
-              <li
-                key={key}
-                className="flex min-w-0 items-center gap-1.5 px-1 text-xs"
-                title={item.type ? `${item.name} · ${item.type}` : item.name}
-              >
-                <Table2 className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">{item.name}</span>
+              <li key={key}>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="w-full min-w-0 justify-start"
+                  title={item.type ? `${item.name} · ${item.type}` : item.name}
+                  onClick={() => onBrowse({ schema, name: item.name, identity: item.identity })}
+                >
+                  <Table2 className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="truncate">{item.name}</span>
+                </Button>
               </li>
             ))}
           </ul>

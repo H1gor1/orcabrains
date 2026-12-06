@@ -29,3 +29,13 @@ Percent-encode reserved characters in URI credentials and option values. Snowfla
 MongoDB takes a single Extended JSON command object with the command name as its first key. For example, `{"find":"orders","filter":{"status":"open"}}`, `{"aggregate":"orders","pipeline":[{"$match":{"status":"open"}}],"cursor":{}}`, or `{"ping":1}`. Cursor commands return one row per document. Other commands return one row for the reply. In both cases the `document` column contains relaxed Extended JSON.
 
 Redis takes one Redis command as space-separated arguments with shell-style quotes, or a JSON array of strings. Examples are `GET "order 42"` and `["LRANGE","orders","0","9"]`. A scalar reply or each member of an array or set appears in a `value` column. RESP3 maps return `key` and `value` columns. Nested values are encoded as JSON and bytes that are invalid UTF-8 are displayed in hexadecimal. Redis sends a complete reply to arbitrary commands, so use bounded commands such as `SCAN` or `LRANGE` with a small range to limit network transfer. Schema inspection uses `SCAN` to page through keys in the selected database. The connection test succeeds for authenticated users whose ACL denies `INFO` and displays the server version when available.
+
+## Data grid
+
+The table editor follows the [OpenIDEA table editor flow](https://github.com/l0ng-ai/openidea/blob/2ab6ba4ba9725d05ee3175a0024b539e111a0c3f/src/features/database/TableEditor.tsx), with paged reads and staged changes.
+
+- `readTableGrid` accepts `relation: {schema, name, identity?}`, `offset` and `limit`. It returns the query result, primary-key columns and editing capabilities.
+- `applyTableGrid` accepts the same relation and a batch of `insert`, `update` or `delete` changes. Each cell is a column and a value represented as text or JSON null. An omitted insert field uses the server default. Update and delete use the original primary key.
+- PostgreSQL, SQLite, SQL Server and Oracle apply the full batch in a transaction. Tables without a usable primary key and the other SQL drivers open read-only.
+- MongoDB uses canonical Extended JSON and applies one complete document per submission. An update or delete verifies that the original document still matches. Redis edits or deletes one UTF-8 string value at a time, checks the original value, and retains the key expiration on update.
+- The desktop downloads grid-capable drivers from driver prerelease `orcabrains-db-v1.1.0` or later. Existing installations remain available for queries during upgrade.

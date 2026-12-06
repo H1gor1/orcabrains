@@ -32183,7 +32183,34 @@
       "urlParameters": "Parâmetros da URL",
       "useFields": "Usar campos separados",
       "useUrl": "Usar URL de conexão",
-      "user": "Usuário"
+      "user": "Usuário",
+      "grid": {
+        "rowActions": "Ações da linha",
+        "restoreRow": "Restaurar linha",
+        "deleteRow": "Marcar linha para exclusão",
+        "default": "PADRÃO",
+        "editCell": "Editar {{column}}",
+        "stageCell": "Pôr na fila",
+        "loadFailed": "Não foi possível carregar a grade de dados.",
+        "installFailed": "Não foi possível instalar o driver da grade.",
+        "submitFailed": "Não foi possível aplicar as alterações na grade.",
+        "download": "Baixar driver da grade",
+        "loading": "Carregando linhas…",
+        "confirmDiscard": "Descartar as alterações pendentes e fechar a grade?",
+        "discardClose": "Descartar e fechar",
+        "addRow": "Adicionar linha",
+        "applying": "Aplicando…",
+        "apply": "Aplicar alterações",
+        "discard": "Descartar alterações",
+        "reload": "Recarregar linhas",
+        "pendingRows": "Linhas pendentes: {{count}}",
+        "changedRows": "Alterações aplicadas: {{count}}",
+        "readOnly": "Dados somente para leitura",
+        "range": "Linhas {{first}}–{{last}}",
+        "empty": "Nenhuma linha nesta página",
+        "previous": "Página anterior",
+        "next": "Próxima página"
+      }
     },
     "dockerIsolation": {
       "title": "Docker",
@@ -32255,7 +32282,14 @@
       "downloadJavadoc": "Baixar Javadocs",
       "downloadSources": "Baixar código-fonte",
       "offline": "Modo offline",
-      "skipTests": "Pular testes"
+      "skipTests": "Pular testes",
+      "lifecycleOrder": "Ao executar uma fase, o Maven também executa as fases anteriores do mesmo ciclo.",
+      "syncTask": "Sincronização Maven · {{project}}",
+      "sync": "Sincronizar dependências",
+      "syncing": "Resolvendo dependências e plugins…",
+      "synced": "Dependências sincronizadas",
+      "syncFailed": "Falha na sincronização. Veja os detalhes no terminal Maven.",
+      "syncStopped": "Sincronização interrompida"
     },
     "bottomDock": {
       "resizePane": "Redimensionar {{pane}}",

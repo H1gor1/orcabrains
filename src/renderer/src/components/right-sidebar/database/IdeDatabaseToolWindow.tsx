@@ -15,17 +15,20 @@ import type {
   DatabaseApi,
   DatabaseConnectionProfile,
   DatabaseDriver,
-  DatabaseDriverId
+  DatabaseDriverId,
+  DatabaseGridTarget
 } from '../../../../../shared/database/database-contract'
 import { DatabaseConsole } from './DatabaseConsole'
 import { DatabaseConnectionDialog } from './DatabaseConnectionDialog'
 import { DatabaseProfileRow } from './DatabaseProfileRow'
+import { DatabaseTableGrid } from './DatabaseTableGrid'
 import { DatabasePendingStatus } from './DatabasePendingStatus'
 
 type ConnectionEditor = { profile: DatabaseConnectionProfile; url: string }
 type DialogRoute =
   | { kind: 'new' }
   | { kind: 'edit' | 'console'; connection: ConnectionEditor }
+  | { kind: 'grid'; profile: DatabaseConnectionProfile; target: DatabaseGridTarget }
   | { kind: 'remove'; profile: DatabaseConnectionProfile }
 
 export default function IdeDatabaseToolWindow(): React.JSX.Element | null {
@@ -66,13 +69,19 @@ function DatabasePanel({ api }: { api: DatabaseApi }): React.JSX.Element {
     return () => controller.abort()
   }, [api, revision, t])
 
-  function updateDriver(id: DatabaseDriverId): void {
+  function updateDriver(id: DatabaseDriverId, gridInstalled?: boolean): void {
     setCatalog(
       (current) =>
         current && {
           ...current,
           drivers: current.drivers.map((driver) =>
-            driver.id === id ? { ...driver, status: 'installed' } : driver
+            driver.id === id
+              ? {
+                  ...driver,
+                  status: 'installed',
+                  gridInstalled: gridInstalled ?? driver.gridInstalled
+                }
+              : driver
           )
         }
     )
@@ -134,6 +143,11 @@ function DatabasePanel({ api }: { api: DatabaseApi }): React.JSX.Element {
       ? catalog?.drivers.find((driver) => driver.id === dialog.connection.profile.driver)
       : undefined
 
+  const gridDriver =
+    dialog?.kind === 'grid'
+      ? catalog?.drivers.find((driver) => driver.id === dialog.profile.driver)
+      : undefined
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5">
@@ -192,6 +206,9 @@ function DatabasePanel({ api }: { api: DatabaseApi }): React.JSX.Element {
             profile={profile}
             driver={catalog.drivers.find((item) => item.id === profile.driver)}
             onOpen={openProfile}
+            onBrowse={(relation) =>
+              setDialog({ kind: 'grid', profile, target: { connectionId: profile.id, relation } })
+            }
             onRemove={() => {
               setRemoveError(undefined)
               setDialog({ kind: 'remove', profile })
@@ -199,8 +216,19 @@ function DatabasePanel({ api }: { api: DatabaseApi }): React.JSX.Element {
           />
         ))}
       </div>
+      {dialog?.kind === 'grid' && gridDriver && (
+        <DatabaseTableGrid
+          key={JSON.stringify(dialog.target)}
+          api={api}
+          driver={gridDriver}
+          target={dialog.target}
+          profileName={dialog.profile.name}
+          onClose={() => setDialog(null)}
+          onInstalled={() => updateDriver(gridDriver.id, true)}
+        />
+      )}
       <Dialog
-        open={dialog !== null}
+        open={dialog !== null && dialog.kind !== 'grid'}
         onOpenChange={(open) => {
           if (!open && !removing) {
             setDialog(null)
