@@ -3,7 +3,7 @@ import type { DebugRuntime } from '@/components/ide-debug/DebugSession'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { formatKeybinding, formatKeybindingList } from '../../../../shared/keybindings/formatting'
 
-export type BottomDockTab = 'services' | 'debug' | 'docker' | 'maven'
+export type BottomDockTab = 'services' | 'debug' | 'docker' | 'maven' | 'database'
 
 export type PendingDebugRequest = {
   nonce: number
@@ -49,7 +49,10 @@ function readPersistedState(): PersistedBottomDockState {
     }
     const open = 'open' in parsed ? parsed.open === true : false
     const tab = 'activeTab' in parsed ? parsed.activeTab : undefined
-    const activeTab = tab === 'maven' || tab === 'debug' || tab === 'docker' ? tab : 'services'
+    const activeTab =
+      tab === 'database' || tab === 'maven' || tab === 'debug' || tab === 'docker'
+        ? tab
+        : 'services'
     const height =
       'height' in parsed && typeof parsed.height === 'number'
         ? clampBottomDockHeight(parsed.height)

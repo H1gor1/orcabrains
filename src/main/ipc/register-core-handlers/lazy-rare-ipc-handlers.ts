@@ -40,6 +40,14 @@ export const DOCKER_SERVICES_IPC_CHANNELS = [
   'dockerServices:readLogs'
 ] as const
 
+const DATABASE_IPC_CHANNELS = [
+  'database:listDrivers',
+  'database:installDriver',
+  'database:testConnection',
+  'database:inspectSchema',
+  'database:executeQuery'
+] as const
+
 const DOCKER_ISOLATION_IPC_CHANNELS = [
   'dockerIsolation:get',
   'dockerIsolation:setEnabled',
@@ -115,6 +123,11 @@ export function registerLazyRareIpcHandlers(store: Store): void {
       await import('../../docker-services/docker-services-ipc')
     registerDockerServicesHandlers(store, ipc)
   })
+  registerLazyIpcHandleGroup(DATABASE_IPC_CHANNELS, async (ipc) => {
+    const { registerDatabaseHandlers } = await import('../../database/database-process')
+    registerDatabaseHandlers(ipc)
+  })
+
   registerLazyIpcHandleGroup(DOCKER_ISOLATION_IPC_CHANNELS, async (ipc) => {
     const { registerDockerIsolationHandlers } =
       await import('../../docker-isolation/docker-isolation-ipc')

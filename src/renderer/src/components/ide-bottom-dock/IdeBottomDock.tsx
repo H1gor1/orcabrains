@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Boxes, Bug, Container, Minus, Package } from 'lucide-react'
+import { Boxes, Bug, Container, Database, Minus, Package } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
@@ -14,6 +14,7 @@ import { clampBottomDockHeight, useIdeBottomDockStore } from './ide-bottom-dock-
 const IdeServicesToolWindow = lazy(() => import('./services/IdeServicesToolWindow'))
 const IdeDockerToolWindow = lazy(() => import('./docker/IdeDockerToolWindow'))
 const IdeMavenToolWindow = lazy(() => import('./maven/IdeMavenToolWindow'))
+const IdeDatabaseToolWindow = lazy(() => import('./database/IdeDatabaseToolWindow'))
 
 export function IdeBottomDock(): React.JSX.Element {
   const t = useTranslate()
@@ -105,7 +106,8 @@ export function IdeBottomDock(): React.JSX.Element {
     services: { title: t('ide.services.title', 'Services'), Icon: Container },
     debug: { title: t('ide.services.debug', 'Debug'), Icon: Bug },
     docker: { title: t('ide.dockerIsolation.title', 'Docker'), Icon: Boxes },
-    maven: { title: t('ide.maven.title', 'Maven'), Icon: Package }
+    maven: { title: t('ide.maven.title', 'Maven'), Icon: Package },
+    database: { title: t('ide.database.title', 'Database'), Icon: Database }
   }
   const { title, Icon } = tabs[activeTab]
   const toolWindows = {
@@ -126,6 +128,11 @@ export function IdeBottomDock(): React.JSX.Element {
       Component: IdeMavenToolWindow,
       errorTitle: t('ide.maven.panelError', 'Maven hit an error.'),
       errorDescription: t('ide.maven.retryPanel', 'Retry the Maven tool window.')
+    },
+    database: {
+      Component: IdeDatabaseToolWindow,
+      errorTitle: t('ide.database.panelError', 'Database tool window hit an error.'),
+      errorDescription: t('ide.database.retryPanel', 'Retry the Database tool window.')
     }
   }
   const toolWindow = activeTab === 'debug' ? null : toolWindows[activeTab]

@@ -92,6 +92,7 @@ import type { EditorESLintApi } from '../shared/editor-language/editor-eslint-co
 import type { NodeDebugApi } from '../shared/ide-debug/node-debug-contract'
 import type { JavaDebugApi } from '../shared/ide-debug/java-debug-contract'
 import type { DockerServicesApi } from '../shared/docker-services/docker-services-contract'
+import type { DatabaseApi } from '../shared/database/database-contract'
 import type { DockerIsolationApi } from '../shared/docker-isolation/docker-isolation-contract'
 import type { WorkspaceSessionApi } from './api/workspaces/workspace-session-api'
 import type {
@@ -122,6 +123,7 @@ export type PreloadApi = {
   nodeDebug?: NodeDebugApi
   javaDebug?: JavaDebugApi
   dockerServices?: DockerServicesApi
+  database?: DatabaseApi
   dockerIsolation?: DockerIsolationApi
   linkPreview: LinkPreviewApi
   pty: PtyApi
