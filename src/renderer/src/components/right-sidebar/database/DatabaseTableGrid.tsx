@@ -108,9 +108,8 @@ export function DatabaseTableGrid({
         readIpcErrorMessage(failure) ??
           t('ide.database.grid.installFailed', 'Could not install the grid driver.')
       )
-    } finally {
-      setWorking(false)
     }
+    setWorking(false)
   }
 
   async function submit(): Promise<void> {
@@ -131,9 +130,8 @@ export function DatabaseTableGrid({
         readIpcErrorMessage(failure) ??
           t('ide.database.grid.submitFailed', 'Could not apply the grid changes.')
       )
-    } finally {
-      setWorking(false)
     }
+    setWorking(false)
   }
 
   function requestClose(): void {
