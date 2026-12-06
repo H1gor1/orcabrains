@@ -11,14 +11,20 @@ async fn connection(url: &str) -> DbResult<(i64, MultiplexedConnection)> {
 
 pub async fn test_connection(url: &str) -> DbResult<Json> {
     let (_, mut conn) = connection(url).await?;
-    let info: String = ::redis::cmd("INFO")
+    let info: Result<String, ::redis::RedisError> = ::redis::cmd("INFO")
         .arg("server")
         .query_async(&mut conn)
-        .await?;
+        .await;
+    let info = match info {
+        Ok(info) => info,
+        // Redis authenticates the connection before evaluating command permissions.
+        Err(error) if error.code() == Some("NOPERM") => return Ok(json!({"version": ""})),
+        Err(error) => return Err(error.into()),
+    };
     let version = info
         .lines()
         .find_map(|line| line.strip_prefix("redis_version:"))
-        .ok_or("The Redis server did not report its version")?;
+        .unwrap_or_default();
     Ok(json!({"version": version}))
 }
 

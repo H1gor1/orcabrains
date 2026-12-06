@@ -102,6 +102,23 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$RUST_TARGET"
           # Read the LF script from Git even if Windows checks it out with CRLF.
           git show HEAD:config/scripts/native-build/build-database-driver-assets.sh | bash
+      - name: Verify the packaged driver protocol on the runner
+        run: |
+          extension=''
+          if [[ "$DRIVER_PLATFORM" == win32 ]]; then
+            extension='.exe'
+          fi
+          read -r -a drivers <<< "$DRIVER_NAMES"
+          for driver in "${drivers[@]}"; do
+            asset="release-assets/orca-db-driver-v1-$driver-$DRIVER_PLATFORM-$DRIVER_ARCH$extension"
+            printf '%s\n' '{"id":"release-check","command":"listDrivers"}' | "$asset" | node -e '
+              const assert = require("node:assert/strict")
+              const reply = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+              assert.equal(reply.id, "release-check")
+              assert.equal(reply.ok, true)
+              assert.deepEqual(reply.data.map(({ id }) => id), [process.argv[1]])
+            ' "$driver"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: database-drivers-${{ matrix.platform }}-${{ matrix.arch }}

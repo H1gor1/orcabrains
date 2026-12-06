@@ -24,10 +24,8 @@ Substitute any driver ID below. The executable is `target/release/database-conne
 
 Percent-encode reserved characters in URI credentials and option values. Snowflake tokens act as passwords and require a role with access to the requested warehouse and objects.
 
-Tiberius decodes SQL Server decimal values with up to 37 fractional digits. Cast columns with 38 fractional digits to text in SQL before retrieving them.
-
 ## MongoDB and Redis query formats
 
 MongoDB takes a single Extended JSON command object with the command name as its first key. For example, `{"find":"orders","filter":{"status":"open"}}`, `{"aggregate":"orders","pipeline":[{"$match":{"status":"open"}}],"cursor":{}}`, or `{"ping":1}`. Cursor commands return one row per document. Other commands return one row for the reply. In both cases the `document` column contains relaxed Extended JSON.
 
-Redis takes one Redis command as space-separated arguments with shell-style quotes, or a JSON array of strings. Examples are `GET "order 42"` and `["LRANGE","orders","0","9"]`. A scalar reply or each member of an array or set appears in a `value` column. RESP3 maps return `key` and `value` columns. Nested values are encoded as JSON and bytes that are invalid UTF-8 are displayed in hexadecimal. Redis sends a complete reply to arbitrary commands, so use bounded commands such as `SCAN` or `LRANGE` with a small range to limit network transfer. Schema inspection uses `SCAN` to page through keys in the selected database.
+Redis takes one Redis command as space-separated arguments with shell-style quotes, or a JSON array of strings. Examples are `GET "order 42"` and `["LRANGE","orders","0","9"]`. A scalar reply or each member of an array or set appears in a `value` column. RESP3 maps return `key` and `value` columns. Nested values are encoded as JSON and bytes that are invalid UTF-8 are displayed in hexadecimal. Redis sends a complete reply to arbitrary commands, so use bounded commands such as `SCAN` or `LRANGE` with a small range to limit network transfer. Schema inspection uses `SCAN` to page through keys in the selected database. The connection test succeeds for authenticated users whose ACL denies `INFO` and displays the server version when available.

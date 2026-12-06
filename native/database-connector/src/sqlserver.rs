@@ -124,3 +124,16 @@ fn decimal(value: Numeric) -> String {
     let fraction = value.dec_part().unsigned_abs();
     format!("{sign}{integer}.{fraction:0scale$}")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{decimal, Numeric};
+
+    #[test]
+    fn keeps_all_38_fractional_digits() {
+        assert_eq!(
+            decimal(Numeric::new_with_scale(-12, 38)),
+            "-0.00000000000000000000000000000000000012"
+        );
+    }
+}
