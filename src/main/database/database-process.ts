@@ -2,16 +2,20 @@ import { runProcess } from '@orca/process-host'
 import { app, type IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { DATABASE_DRIVER_CATALOG } from '../../shared/database/database-contract'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { DatabaseDriverInstallation } from './database-driver-installation'
+import {
+  DatabaseConnections,
+  databaseDraftSchema,
+  databaseDriverSchema,
+  databaseProfileIdSchema
+} from './database-connections'
 
-const driverSchema = lazyZodSchema(() => z.enum(DATABASE_DRIVER_CATALOG.map((driver) => driver.id)))
 const connectionSchema = lazyZodSchema(() =>
   z.object({
-    driver: driverSchema,
+    driver: databaseDriverSchema,
     url: z.string().min(1).max(8192)
   })
 )
@@ -105,6 +109,24 @@ export function registerDatabaseHandlers(ipc: IpcHandleRegistrar): void {
   const installation = new DatabaseDriverInstallation(
     join(app.getPath('userData'), 'database-drivers')
   )
+  const connections = new DatabaseConnections(join(app.getPath('userData'), 'database-connections'))
+
+  ipc.handle('database:listConnections', async (event) => {
+    assertMainFrame(event)
+    return connections.list()
+  })
+  ipc.handle('database:readConnection', async (event, input) => {
+    assertMainFrame(event)
+    return connections.readUrl(databaseProfileIdSchema.parse(input))
+  })
+  ipc.handle('database:saveConnection', async (event, input) => {
+    assertMainFrame(event)
+    return connections.save(databaseDraftSchema.parse(input))
+  })
+  ipc.handle('database:removeConnection', async (event, input) => {
+    assertMainFrame(event)
+    return connections.remove(databaseProfileIdSchema.parse(input))
+  })
 
   ipc.handle('database:listDrivers', async (event) => {
     assertMainFrame(event)
@@ -113,7 +135,7 @@ export function registerDatabaseHandlers(ipc: IpcHandleRegistrar): void {
 
   ipc.handle('database:installDriver', async (event, input) => {
     assertMainFrame(event)
-    return installation.install(driverSchema.parse(input))
+    return installation.install(databaseDriverSchema.parse(input))
   })
 
   ipc.handle('database:testConnection', async (event, input) => {

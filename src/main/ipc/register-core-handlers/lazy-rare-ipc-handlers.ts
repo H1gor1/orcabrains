@@ -42,6 +42,10 @@ export const DOCKER_SERVICES_IPC_CHANNELS = [
 
 const DATABASE_IPC_CHANNELS = [
   'database:listDrivers',
+  'database:listConnections',
+  'database:readConnection',
+  'database:saveConnection',
+  'database:removeConnection',
   'database:installDriver',
   'database:testConnection',
   'database:inspectSchema',

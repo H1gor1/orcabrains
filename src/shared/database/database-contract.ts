@@ -26,8 +26,24 @@ export type DatabaseQueryResult = {
   truncated: boolean
 }
 
+export type DatabaseConnectionProfile = {
+  id: string
+  name: string
+  driver: DatabaseDriverId
+  remember: boolean
+}
+
+export type DatabaseConnectionDraft = Omit<DatabaseConnectionProfile, 'id'> & {
+  id?: string
+  url: string
+}
+
 export type DatabaseApi = {
   listDrivers(): Promise<DatabaseDriver[]>
+  listConnections(): Promise<DatabaseConnectionProfile[]>
+  readConnection(id: string): Promise<string>
+  saveConnection(draft: DatabaseConnectionDraft): Promise<DatabaseConnectionProfile>
+  removeConnection(id: string): Promise<void>
   installDriver(driver: DatabaseDriverId): Promise<void>
   testConnection(request: { driver: DatabaseDriverId; url: string }): Promise<{ version: string }>
   inspectSchema(request: { driver: DatabaseDriverId; url: string }): Promise<DatabaseQueryResult>

@@ -27,6 +27,7 @@ export type MavenManifest = {
   incomplete: boolean
   profiles: string[]
   pluginGoals: string[]
+  dependencies: string[]
 }
 
 export function readMavenManifest(text: string): MavenManifest | null {
@@ -48,6 +49,15 @@ export function readMavenManifest(text: string): MavenManifest | null {
     .map((profile) => xmlChild(profile, 'id')?.textContent?.trim() ?? '')
     .filter((id) => /^[\w.-]+$/.test(id) && !id.startsWith('-'))
   const build = xmlChild(root, 'build')
+  const dependencies = [...(xmlChild(root, 'dependencies')?.children ?? [])].flatMap((item) => {
+    if (item.localName !== 'dependency') {
+      return []
+    }
+    const group = xmlChild(item, 'groupId')?.textContent?.trim()
+    const artifact = xmlChild(item, 'artifactId')?.textContent?.trim()
+    const version = xmlChild(item, 'version')?.textContent?.trim()
+    return group && artifact ? [[group, artifact, version].filter(Boolean).join(':')] : []
+  })
   const plugins = build && xmlChild(build, 'plugins')
   const pluginGoals = [...(plugins?.children ?? [])].flatMap((plugin) => {
     const group = xmlChild(plugin, 'groupId')?.textContent?.trim() || 'org.apache.maven.plugins'
@@ -77,7 +87,8 @@ export function readMavenManifest(text: string): MavenManifest | null {
     modules: modules.filter(Boolean),
     incomplete: modules.includes('') || profiles.some((profile) => xmlChild(profile, 'modules')),
     profiles: [...new Set(profileIds)],
-    pluginGoals: [...new Set(pluginGoals)]
+    pluginGoals: [...new Set(pluginGoals)],
+    dependencies: [...new Set(dependencies)]
   }
 }
 

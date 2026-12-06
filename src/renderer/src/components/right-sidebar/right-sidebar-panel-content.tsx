@@ -6,6 +6,8 @@ import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chro
 import { isPluginPanelTabKey } from '../../../../shared/plugins/frames/plugin-tab-key'
 
 const FileExplorer = lazy(() => import('./file-explorer/panel/FileExplorer'))
+const DatabasePanel = lazy(() => import('./database/IdeDatabaseToolWindow'))
+const MavenPanel = lazy(() => import('./maven/IdeMavenToolWindow'))
 const FolderWorkspaceSourceControl = lazy(
   () => import('./folder-workspaces/FolderWorkspaceSourceControlPanel')
 )
@@ -51,6 +53,8 @@ export function RightSidebarPanelContent({
     >
       <Suspense fallback={effectiveTab === 'bot-chats' ? <BotChatsSkeleton toolbar /> : null}>
         {effectiveTab === 'explorer' && <FileExplorer />}
+        {effectiveTab === 'database' && rightSidebarOpen && <DatabasePanel />}
+        {effectiveTab === 'maven' && rightSidebarOpen && <MavenPanel />}
         {effectiveTab === 'source-control' &&
           (isFolderWorkspace ? (
             rightSidebarOpen && <FolderWorkspaceSourceControl />

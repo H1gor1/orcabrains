@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Folder, Play, RefreshCw } from 'lucide-react'
+import { ChevronDown, Folder, Play, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -50,14 +51,14 @@ function MavenWorkspace({
 }): React.JSX.Element {
   const t = useTranslate()
   const [revision, setRevision] = useState(0)
-  const [selected, setSelected] = useState<string>()
+  const [offline, setOffline] = useState(false)
+  const [skipTests, setSkipTests] = useState(false)
   const [scan, setScan] = useState<
     | { revision: number; projects: ProjectModule[]; incomplete: boolean }
     | { revision: number; error: string }
   >()
   const ready = scan?.revision === revision ? scan : undefined
   const projects = ready && 'projects' in ready ? ready.projects : []
-  const project = projects.find((item) => item.directory === selected) ?? projects[0]
 
   useEffect(() => {
     const controller = new AbortController()
@@ -79,8 +80,11 @@ function MavenWorkspace({
   return (
     <>
       <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <span className="min-w-0 truncate text-xs text-muted-foreground" title={workspace.path}>
-          {worktreeLabel || workspace.path}
+        <span
+          className="min-w-0 truncate text-xs font-medium"
+          title={worktreeLabel || workspace.path}
+        >
+          {t('ide.maven.title', 'Maven')}
         </span>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -98,6 +102,16 @@ function MavenWorkspace({
           <TooltipContent>{t('ide.maven.refresh', 'Refresh Maven projects')}</TooltipContent>
         </Tooltip>
       </div>
+      <div className="flex shrink-0 flex-wrap gap-3 border-b border-border px-3 py-2">
+        <label className="flex items-center gap-1.5 text-xs">
+          <Checkbox checked={offline} onCheckedChange={(value) => setOffline(value === true)} />
+          {t('ide.maven.offline', 'Offline')}
+        </label>
+        <label className="flex items-center gap-1.5 text-xs">
+          <Checkbox checked={skipTests} onCheckedChange={(value) => setSkipTests(value === true)} />
+          {t('ide.maven.skipTests', 'Skip tests')}
+        </label>
+      </div>
       {!ready ? (
         <p role="status" className="p-3 text-xs text-muted-foreground">
           {t('ide.maven.scanning', 'Looking for Maven projects…')}
@@ -113,42 +127,40 @@ function MavenWorkspace({
               {t('ide.maven.incomplete', 'Some Maven projects or modules could not be scanned.')}
             </p>
           )}
-          {project ? (
-            <div className="flex min-h-0 min-w-0 flex-1">
-              <nav
-                aria-label={t('ide.maven.projects', 'Maven projects')}
-                className="scrollbar-sleek w-1/4 min-w-0 shrink-0 overflow-auto border-r border-border bg-card/30 p-1"
-              >
-                {projects.map((item) => (
-                  <div
-                    key={item.directory}
-                    data-current={item === project ? 'true' : undefined}
-                    className="rounded-md data-[current=true]:bg-accent"
-                  >
+          {projects.length ? (
+            <nav
+              aria-label={t('ide.maven.projects', 'Maven projects')}
+              className="scrollbar-sleek min-h-0 flex-1 overflow-auto p-1"
+            >
+              {projects.map((project) => (
+                <Collapsible
+                  key={project.directory}
+                  defaultOpen={!project.directory || projects.length === 1}
+                >
+                  <CollapsibleTrigger asChild>
                     <Button
                       type="button"
-                      variant={item === project ? 'ghost-on-accent-inset' : 'ghost-inset'}
+                      variant="ghost"
                       size="sm"
-                      aria-pressed={item === project}
-                      className="min-h-9 w-full justify-start"
-                      onClick={() => setSelected(item.directory)}
+                      className="group w-full min-w-0 justify-start"
+                      title={projectChildPath(project.directory, 'pom.xml')}
                     >
-                      <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 text-left">
-                        <span className="block truncate text-xs">{item.name}</span>
-                        <span
-                          className="block truncate font-mono text-2xs text-muted-foreground"
-                          title={item.directory}
-                        >
-                          {projectChildPath(item.directory, 'pom.xml')}
-                        </span>
-                      </span>
+                      <ChevronDown className="-rotate-90 group-data-[state=open]:rotate-0" />
+                      <Folder />
+                      <span className="truncate">{project.name}</span>
                     </Button>
-                  </div>
-                ))}
-              </nav>
-              <MavenProjectTasks key={project.directory} project={project} workspace={workspace} />
-            </div>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <MavenProjectTasks
+                      project={project}
+                      workspace={workspace}
+                      offline={offline}
+                      skipTests={skipTests}
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
+              ))}
+            </nav>
           ) : (
             <p className="p-3 text-xs text-muted-foreground">
               {t('ide.maven.noProjects', 'No pom.xml was found in this workspace.')}
@@ -162,10 +174,14 @@ function MavenWorkspace({
 
 function MavenProjectTasks({
   project,
-  workspace
+  workspace,
+  offline,
+  skipTests
 }: {
   project: ProjectModule
   workspace: ServiceWorkspace
+  offline: boolean
+  skipTests: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [selectedProfiles, setSelectedProfiles] = useState<string[]>([])
@@ -173,28 +189,32 @@ function MavenProjectTasks({
   const [launching, setLaunching] = useState(false)
   const profiles = project.maven?.profiles ?? []
   const pluginGoals = project.maven?.pluginGoals ?? []
+  const dependencies = project.maven?.dependencies ?? []
   const taskExample = ['clean', 'verify'].join(' ')
   const customTasks = goal.trim().split(/\s+/)
   const validTasks = customTasks.every((task) => /^[\w][\w.:-]*$/.test(task))
 
   async function launch(tasks: string[]): Promise<void> {
     setLaunching(true)
-    await runMavenTask(workspace, project.directory, project.name, tasks, selectedProfiles)
+    await runMavenTask(workspace, project.directory, project.name, tasks, selectedProfiles, {
+      offline,
+      skipTests
+    })
       .catch((error: unknown) => {
         toast.error(error instanceof Error ? error.message : String(error))
       })
       .finally(() => setLaunching(false))
   }
 
-  const taskButton = (goal: string, label = goal) => (
+  const taskButton = (goal: string, label = goal, tasks = [goal], classifier?: 'javadoc') => (
     <Button
       key={goal}
       type="button"
-      variant="outline"
+      variant="ghost"
       size="xs"
       disabled={launching}
-      className="max-w-full"
-      onClick={() => void launch([goal])}
+      className="w-full min-w-0 justify-start"
+      onClick={() => void launch(classifier ? [...tasks, `-Dclassifier=${classifier}`] : tasks)}
     >
       <Play className="size-3 shrink-0" />
       <span className="truncate">{label}</span>
@@ -202,15 +222,15 @@ function MavenProjectTasks({
   )
 
   return (
-    <div className="scrollbar-sleek min-w-0 flex-1 space-y-3 overflow-auto p-3">
+    <div className="min-w-0 space-y-2 px-2 pb-2 pl-6">
       {profiles.length > 0 && (
-        <section className="space-y-1.5">
-          <h3 className="text-2xs font-semibold tracking-wider uppercase text-muted-foreground">
+        <details>
+          <summary className="cursor-pointer py-1 text-xs font-medium">
             {t('ide.maven.profiles', 'Profiles')}
-          </h3>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          </summary>
+          <div className="grid gap-2 py-1 pl-3">
             {profiles.map((profile) => (
-              <label key={profile} className="inline-flex items-center gap-2 font-mono text-xs">
+              <label key={profile} className="flex min-w-0 items-center gap-2 font-mono text-xs">
                 <Checkbox
                   checked={selectedProfiles.includes(profile)}
                   onCheckedChange={(checked) =>
@@ -219,30 +239,49 @@ function MavenProjectTasks({
                     )
                   }
                 />
-                {profile}
+                <span className="truncate" title={profile}>
+                  {profile}
+                </span>
               </label>
             ))}
           </div>
-        </section>
+        </details>
       )}
-      <section className="space-y-1.5">
-        <h3 className="text-2xs font-semibold tracking-wider uppercase text-muted-foreground">
+      <details>
+        <summary className="cursor-pointer py-1 text-xs font-medium">
           {t('ide.maven.lifecycle', 'Lifecycle')}
-        </h3>
-        <div className="flex flex-wrap gap-1.5">
-          {MAVEN_LIFECYCLE_PHASES.map((phase) => taskButton(phase))}
-        </div>
-      </section>
-      <section className="space-y-1.5">
-        <h3 className="text-2xs font-semibold tracking-wider uppercase text-muted-foreground">
+        </summary>
+        <div className="grid pl-2">{MAVEN_LIFECYCLE_PHASES.map((phase) => taskButton(phase))}</div>
+      </details>
+      <details>
+        <summary className="cursor-pointer py-1 text-xs font-medium">
           {t('ide.maven.plugins', 'Plugin goals')}
-        </h3>
-        <div className="flex flex-wrap gap-1.5">
-          {taskButton('dependency:tree', t('ide.maven.dependencyTree', 'Dependency tree'))}
+        </summary>
+        <div className="grid pl-2">
           {taskButton('help:effective-pom', t('ide.maven.effectivePom', 'Effective POM'))}
           {pluginGoals.map((task) => taskButton(task, task.split(':').slice(1).join(':')))}
         </div>
-      </section>
+      </details>
+      <details>
+        <summary className="cursor-pointer py-1 text-xs font-medium">
+          {t('ide.maven.dependencies', 'Dependencies')}
+        </summary>
+        <div className="grid pl-2">
+          {taskButton('dependency:tree', t('ide.maven.dependencyTree', 'Dependency tree'))}
+          {taskButton('dependency:sources', t('ide.maven.downloadSources', 'Download sources'))}
+          {taskButton(
+            'dependency:resolve',
+            t('ide.maven.downloadJavadoc', 'Download Javadocs'),
+            ['dependency:resolve'],
+            'javadoc'
+          )}
+          {dependencies.map((dependency) => (
+            <span key={dependency} className="truncate py-1 text-xs" title={dependency}>
+              {dependency}
+            </span>
+          ))}
+        </div>
+      </details>
       <form
         className="flex max-w-sm items-center gap-2"
         onSubmit={(event) => {

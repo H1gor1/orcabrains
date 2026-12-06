@@ -1,0 +1,180 @@
+import { useState } from 'react'
+import { ChevronDown, Database, Ellipsis, RefreshCw, Table2, Terminal } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { useTranslate } from '@/i18n/use-translate'
+import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
+import type {
+  DatabaseApi,
+  DatabaseConnectionProfile,
+  DatabaseDriver,
+  DatabaseQueryResult
+} from '../../../../../shared/database/database-contract'
+import { DatabasePendingStatus } from './DatabasePendingStatus'
+
+export function DatabaseProfileRow({
+  api,
+  profile,
+  driver,
+  onOpen,
+  onRemove
+}: {
+  api: DatabaseApi
+  profile: DatabaseConnectionProfile
+  driver?: DatabaseDriver
+  onOpen: (profile: DatabaseConnectionProfile, kind: 'edit' | 'console') => Promise<void>
+  onRemove: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState<DatabaseQueryResult>()
+  const [error, setError] = useState<string>()
+  const installed = driver?.status === 'installed'
+  async function refresh(): Promise<void> {
+    setLoading(true)
+    setError(undefined)
+    await api
+      .readConnection(profile.id)
+      .then((url) => api.inspectSchema({ driver: profile.driver, url }))
+      .then(setResult, (failure: unknown) =>
+        setError(
+          readIpcErrorMessage(failure) ??
+            t('ide.database.inspectFailed', 'Could not inspect the database.')
+        )
+      )
+    setLoading(false)
+  }
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(expanded) => {
+        setOpen(expanded)
+        if (expanded && installed && !loading && !result) {
+          void refresh()
+        }
+      }}
+    >
+      <div className="flex min-w-0 items-center gap-1">
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-w-0 flex-1 justify-start"
+            title={profile.name}
+          >
+            <ChevronDown className={open ? 'shrink-0' : '-rotate-90 shrink-0'} />
+            <Database className="shrink-0" />
+            <span className="min-w-0 truncate">{profile.name}</span>
+          </Button>
+        </CollapsibleTrigger>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('ide.database.connectionActions', 'Connection actions')}
+            >
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              disabled={!installed}
+              onSelect={() => void onOpen(profile, 'console')}
+            >
+              <Terminal />
+              {t('ide.database.console', 'Query console')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!installed || loading}
+              onSelect={() => {
+                setOpen(true)
+                void refresh()
+              }}
+            >
+              <RefreshCw />
+              {t('ide.database.refreshObjects', 'Refresh objects')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void onOpen(profile, 'edit')}>
+              {t('ide.database.editConnection', 'Edit connection')}
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+              {t('ide.database.removeConnection', 'Remove connection')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <CollapsibleContent className="ml-6 min-w-0">
+        {!installed && (
+          <Button variant="ghost" size="xs" onClick={() => void onOpen(profile, 'edit')}>
+            {t('ide.database.configureDriver', 'Configure driver')}
+          </Button>
+        )}
+        {loading && (
+          <DatabasePendingStatus>
+            {t('ide.database.inspecting', 'Inspecting database…')}
+          </DatabasePendingStatus>
+        )}
+        {error && (
+          <p role="alert" className="wrap-anywhere text-xs text-destructive">
+            {error}
+          </p>
+        )}
+        {result && <DatabaseObjects result={result} />}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function DatabaseObjects({ result }: { result: DatabaseQueryResult }): React.JSX.Element {
+  const t = useTranslate()
+  const schemas = new Map<string, Map<string, { name: string; type: string }>>()
+  for (const [schema, name, type] of result.rows) {
+    if (schema === null || name === null) {
+      continue
+    }
+    const objects = schemas.get(schema) ?? new Map()
+    objects.set(JSON.stringify([name, type]), { name, type: type ?? '' })
+    schemas.set(schema, objects)
+  }
+  return (
+    <>
+      {Array.from(schemas, ([schema, objects]) => (
+        <details key={schema} className="min-w-0">
+          <summary className="cursor-pointer truncate px-1 py-1 text-xs font-medium" title={schema}>
+            {schema}
+          </summary>
+          <ul className="space-y-1 pl-3">
+            {Array.from(objects, ([key, item]) => (
+              <li
+                key={key}
+                className="flex min-w-0 items-center gap-1.5 px-1 text-xs"
+                title={item.type ? `${item.name} · ${item.type}` : item.name}
+              >
+                <Table2 className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="truncate">{item.name}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      {!schemas.size && (
+        <p className="px-1 py-1 text-xs text-muted-foreground">
+          {t('ide.database.emptyObjects', 'No database objects found.')}
+        </p>
+      )}
+      {result.truncated && (
+        <p className="px-1 py-1 text-xs text-muted-foreground">
+          {t('ide.database.limited', 'limited')}
+        </p>
+      )}
+    </>
+  )
+}

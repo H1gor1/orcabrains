@@ -21,14 +21,35 @@ import {
 
 export const MAVEN_LIFECYCLE_PHASES = [
   'clean',
+  'pre-clean',
+  'post-clean',
   'validate',
+  'initialize',
+  'generate-sources',
+  'process-sources',
+  'generate-resources',
+  'process-resources',
   'compile',
+  'process-classes',
+  'generate-test-sources',
+  'process-test-sources',
+  'generate-test-resources',
+  'process-test-resources',
+  'test-compile',
+  'process-test-classes',
   'test',
+  'prepare-package',
   'package',
+  'pre-integration-test',
+  'integration-test',
+  'post-integration-test',
   'verify',
   'install',
   'deploy',
-  'site'
+  'pre-site',
+  'site',
+  'post-site',
+  'site-deploy'
 ]
 
 async function mavenExecutable(workspace: ServiceWorkspace, directory: string, isWindows: boolean) {
@@ -57,9 +78,13 @@ export async function runMavenTask(
   directory: string,
   projectName: string,
   tasks: string[],
-  profiles: string[]
+  profiles: string[],
+  options: { offline: boolean; skipTests: boolean }
 ): Promise<void> {
-  const key = serviceRunKey(workspace, JSON.stringify(['maven', directory, tasks, profiles]))
+  const key = serviceRunKey(
+    workspace,
+    JSON.stringify(['maven', directory, tasks, profiles, options])
+  )
   if (serviceRunIsActive(useServiceRuns.getState()[key])) {
     return
   }
@@ -67,7 +92,12 @@ export async function runMavenTask(
   try {
     const isWindows = isWindowsWorkspaceTarget(workspace)
     const executable = await mavenExecutable(workspace, directory, isWindows)
-    const args = profiles.length ? ['-P', profiles.join(','), ...tasks] : tasks
+    const args = [
+      ...(options.offline ? ['--offline'] : []),
+      ...(options.skipTests ? ['-DskipTests'] : []),
+      ...(profiles.length ? ['-P', profiles.join(',')] : []),
+      ...tasks
+    ]
     const command = await applyRunToolchain({
       workspace,
       directory,

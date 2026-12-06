@@ -49,6 +49,7 @@ export function useRightSidebarActivityItems({
   rightSidebarOpen: boolean
 }): RightSidebarActivityItems {
   const t = useTranslate()
+  const hasDatabase = Boolean(window.api?.database)
   const languageRevision = useUiLanguageRevision()
   const explorerShortcut = useShortcutLabel('sidebar.explorer.toggle')
   const sourceControlShortcut = useShortcutLabel('sidebar.sourceControl.toggle')
@@ -118,7 +119,7 @@ export function useRightSidebarActivityItems({
       connectorsNeedingOwner
     })
     return [
-      ...builtInItems,
+      ...builtInItems.filter((item) => item.id !== 'database' || hasDatabase),
       // Append plugin tabs to preserve built-in navigation positions. Checked against every built-in
       // label, not only the visible ones, so a plugin tab's name never depends on what is shown.
       ...getPluginPanelActivityItems(
@@ -133,6 +134,7 @@ export function useRightSidebarActivityItems({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
   }, [
     checksShortcut,
+    hasDatabase,
     explorerShortcut,
     pluginPanelErrors,
     visiblePluginPanels,
