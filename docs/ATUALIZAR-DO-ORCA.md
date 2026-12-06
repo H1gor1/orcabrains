@@ -144,13 +144,16 @@ Em cada publicação do fork, exija uma release própria com tag e assets da mes
 
 ### CI do OrcaBrains
 
-Preserve os dois workflows do fork em `.github/workflows/`. Resolva conflitos desse diretório com a versão do fork e remova eventuais workflows novos importados do Orca antes do push. Use `.github/upstream-workflow-fixtures/` para as definições de referência lidas pelas verificações locais.
+Preserve os workflows do fork em `.github/workflows/`. Resolva conflitos desse diretório com a versão do fork e remova eventuais workflows novos importados do Orca antes do push. Use `.github/upstream-workflow-fixtures/` para as definições de referência lidas pelas verificações locais.
 
 ```bash
-test "$(git -C "$integration" ls-files -- .github/workflows)" = "$(printf '%s\n' .github/workflows/orcabrains-packages.yml .github/workflows/orcabrains.yml)"
+test "$(git -C "$integration" ls-files -- .github/workflows)" = "$(printf '%s\n' \
+  .github/workflows/orcabrains-database-drivers.yml \
+  .github/workflows/orcabrains-packages.yml \
+  .github/workflows/orcabrains.yml)"
 ```
 
-O job do OrcaBrains verifica o diff e a lista de workflows em PRs para a `main`. O workflow de publicação roda no envio de tags do OrcaBrains. Rode `pnpm check:changed` localmente antes de preparar a release.
+O job do OrcaBrains verifica o diff e a lista de workflows em PRs para a `main`. Tags `orcabrains-vMAJOR.MINOR.PATCH` publicam o app. Tags `orcabrains-db-v1.MINOR.PATCH` publicam os conectores Database separadamente como pré-releases. Rode `pnpm check:changed` localmente antes de preparar a release.
 
 ### Conexões de agentes
 

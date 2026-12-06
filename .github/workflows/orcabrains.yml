@@ -26,4 +26,7 @@ jobs:
       - name: Validate the PR diff and workflow inventory
         run: |
           git diff --check HEAD^1 HEAD
-          test "$(git ls-tree -r --name-only HEAD -- .github/workflows)" = "$(printf '%s\n' .github/workflows/orcabrains-packages.yml .github/workflows/orcabrains.yml)"
+          test "$(git ls-tree -r --name-only HEAD -- .github/workflows)" = "$(printf '%s\n' \
+            .github/workflows/orcabrains-database-drivers.yml \
+            .github/workflows/orcabrains-packages.yml \
+            .github/workflows/orcabrains.yml)"
