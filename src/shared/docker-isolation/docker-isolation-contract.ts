@@ -28,6 +28,8 @@ export type DockerVolumeSeed = {
   targets: string[]
 }
 
+export type DockerSeedSelection = { id: string; service?: string }
+
 export type DockerSeedCatalog = {
   sources: DockerSeedSource[]
   seeds: DockerVolumeSeed[]
@@ -54,8 +56,7 @@ export type DockerIsolationApi = {
     target: DockerIsolationTarget & {
       file: string
       action: 'up' | 'down'
-      seedId?: string
-      seedService?: string
+      seeds?: DockerSeedSelection[]
     }
   ): Promise<DockerIsolationStatus>
   listSeeds(target: DockerIsolationTarget): Promise<DockerSeedCatalog>

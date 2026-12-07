@@ -32520,7 +32520,8 @@
       "update": "Update seed",
       "generate": "Generate seed",
       "saved": "Saved seeds",
-      "start": "Start {{file}} with seed",
+      "serviceForSeed": "Destination service for {{seed}}",
+      "start": "Start {{file}} with selected seeds",
       "service": "Destination service (optional)",
       "startUnavailable": "Enable isolation and select a stopped Compose stack with fresh volumes to use a seed."
     },

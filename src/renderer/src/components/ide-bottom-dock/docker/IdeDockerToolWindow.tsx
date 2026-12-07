@@ -13,6 +13,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { resolveServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
@@ -25,7 +26,7 @@ type DockerIsolationBridge = NonNullable<typeof window.api.dockerIsolation>
 type DockerOperation = 'refresh' | 'toggle' | 'up' | 'down' | 'cleanup'
 
 function dockerError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return readIpcErrorDetail(error) ?? String(error)
 }
 
 export default function IdeDockerToolWindow(): React.JSX.Element {
@@ -107,14 +108,19 @@ function DockerWorkspace({
 
   async function apply(
     action: DockerOperation,
-    invoke: () => Promise<DockerIsolationStatus>
-  ): Promise<void> {
+    invoke: () => Promise<DockerIsolationStatus>,
+    reportInPanel = true
+  ): Promise<string | undefined> {
+    let message: string | undefined
     setOperation(action)
     setError(undefined)
     try {
       setStatus(await invoke())
     } catch (failure) {
-      setError(dockerError(failure))
+      message = dockerError(failure)
+      if (reportInPanel) {
+        setError(message)
+      }
       if (action !== 'refresh') {
         const refreshed = await api.get(target).catch(() => undefined)
         if (refreshed) {
@@ -123,6 +129,7 @@ function DockerWorkspace({
       }
     }
     setOperation(null)
+    return message
   }
 
   const progress = {
@@ -301,10 +308,8 @@ function DockerWorkspace({
                   file &&
                   status.composeFiles.includes(file) &&
                   !status.activeFiles.includes(file)
-                    ? (seedId, seedService) =>
-                        void apply('up', () =>
-                          api.run({ ...target, file, action: 'up', seedId, seedService })
-                        )
+                    ? (seeds) =>
+                        apply('up', () => api.run({ ...target, file, action: 'up', seeds }), false)
                     : undefined
                 }
               />

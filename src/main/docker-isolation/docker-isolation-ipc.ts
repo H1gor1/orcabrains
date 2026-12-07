@@ -4,7 +4,8 @@ import { app, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import type {
   DockerIsolationStatus,
-  DockerIsolationTarget
+  DockerIsolationTarget,
+  DockerSeedSelection
 } from '../../shared/docker-isolation/docker-isolation-contract'
 import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { COMPOSE_SERVICE_NAME_PATTERN } from '../../shared/docker-services/docker-services-contract'
@@ -17,7 +18,7 @@ import { isTrustedUIRenderer } from '../ipc/ui'
 import type { Store } from '../persistence/loading-store/store'
 import { resolveIsolatedCompose, startIsolatedCompose } from './compose'
 import { seedContainerId } from './docker-seed-sources'
-import { generateVolumeSeed, listVolumeSeeds, restoreVolumeSeed } from './docker-volume-seeds'
+import { generateVolumeSeed, listVolumeSeeds, restoreVolumeSeeds } from './docker-volume-seeds'
 import {
   DOCKER_ISOLATION_BIND_IP,
   inspectIsolationPorts,
@@ -40,17 +41,17 @@ const targetSchema = z.lazy(() =>
   })
 )
 const enabledSchema = z.lazy(() => targetSchema.unwrap().extend({ enabled: z.boolean() }))
-const runSchema = z.lazy(() =>
-  targetSchema.unwrap().extend({
+const runSchema = z.lazy(() => {
+  const id = z.string().regex(/^[a-f0-9]{24}$/)
+  const service = z.string().max(256).regex(COMPOSE_SERVICE_NAME_PATTERN).optional()
+  return targetSchema.unwrap().extend({
     file: z.string().min(1).max(8192),
     action: z.enum(['up', 'down']),
-    seedId: z
-      .string()
-      .regex(/^[a-f0-9]{24}$/)
-      .optional(),
-    seedService: z.string().max(256).regex(COMPOSE_SERVICE_NAME_PATTERN).optional()
+    seeds: z.array(z.object({ id, service })).max(128).optional(),
+    seedId: id.optional(),
+    seedService: service
   })
-)
+})
 const generateSeedSchema = z.lazy(() =>
   targetSchema.unwrap().extend({
     containerId: z.string().regex(seedContainerId),
@@ -160,8 +161,7 @@ async function runStack(
   workspace: IsolationWorkspace,
   file: string,
   action: 'up' | 'down',
-  seedId?: string,
-  seedService?: string
+  seeds: DockerSeedSelection[]
 ): Promise<void> {
   if (workspace.primary && action === 'up') {
     throw new Error('The primary checkout uses the shared Docker environment.')
@@ -208,9 +208,7 @@ async function runStack(
   await startIsolatedCompose(
     docker,
     model,
-    seedId
-      ? () => restoreVolumeSeed(docker, workspace.seeds, seedId, model, seedService)
-      : undefined
+    seeds.length ? () => restoreVolumeSeeds(docker, workspace.seeds, seeds, model) : undefined
   )
 }
 
@@ -239,10 +237,15 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
     })
   })
   ipc.handle('dockerIsolation:run', async (event, input: unknown) => {
-    const { action, file, seedId, seedService, ...target } = runSchema.parse(input)
+    const { action, file, seeds, seedId, seedService, ...target } = runSchema.parse(input)
     const workspace = await authorizeTarget(event, store, target)
     return changeWorkspace(workspace, async () => {
-      await runStack(workspace, file, action, seedId, seedService)
+      await runStack(
+        workspace,
+        file,
+        action,
+        seeds ?? (seedId ? [{ id: seedId, service: seedService }] : [])
+      )
       return readStatus(workspace)
     })
   })

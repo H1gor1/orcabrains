@@ -1,7 +1,7 @@
 import { useState } from 'react'
+import { DockerSavedSeeds } from './DockerSavedSeeds'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,7 @@ import type {
   DockerIsolationApi,
   DockerIsolationTarget,
   DockerSeedCatalog,
+  DockerSeedSelection,
   DockerSeedSource
 } from '../../../../../shared/docker-isolation/docker-isolation-contract'
 
@@ -39,19 +40,17 @@ export function DockerSeedDialog({
   disabled: boolean
   sourceOnly?: boolean
   file?: string
-  onStart?: (seedId: string, service?: string) => void
+  onStart?: (seeds: DockerSeedSelection[]) => Promise<string | undefined>
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const [catalog, setCatalog] = useState<DockerSeedCatalog>()
   const [sourceId, setSourceId] = useState('')
   const [targets, setTargets] = useState<string[]>([])
-  const [seedId, setSeedId] = useState('')
-  const [service, setService] = useState('')
-  const [pending, setPending] = useState<'load' | 'generate'>()
+  const [selections, setSelections] = useState<DockerSeedSelection[]>([])
+  const [pending, setPending] = useState<'load' | 'generate' | 'start'>()
   const [error, setError] = useState<string>()
   const source = catalog?.sources.find(({ id }) => id === sourceId)
-  const selectedSeed = catalog?.seeds.find(({ id }) => id === seedId)
   const busy = !!pending
 
   function selectSource(selected: DockerSeedSource | undefined): void {
@@ -67,8 +66,7 @@ export function DockerSeedDialog({
       const data = await api.listSeeds(target)
       setCatalog(data)
       selectSource(data.sources[0])
-      setSeedId(data.seeds[0]?.id ?? '')
-      setService('')
+      setSelections([])
     } catch (failure) {
       setError(readIpcErrorDetail(failure) ?? String(failure))
     }
@@ -92,18 +90,34 @@ export function DockerSeedDialog({
             seeds: [seed, ...current.seeds.filter(({ id }) => id !== seed.id)]
           }
       )
-      setSeedId(seed.id)
     } catch (failure) {
       setError(readIpcErrorDetail(failure) ?? String(failure))
     }
     setPending(undefined)
   }
 
+  async function start(): Promise<void> {
+    if (!onStart || !selections.length) {
+      return
+    }
+    setPending('start')
+    setError(undefined)
+    const failure = await onStart(
+      selections.map(({ id, service }) => ({ id, service: service?.trim() || undefined }))
+    ).catch((error: unknown) => readIpcErrorDetail(error) ?? String(error))
+    setPending(undefined)
+    if (failure) {
+      setError(failure)
+    } else {
+      setOpen(false)
+    }
+  }
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (pending === 'generate') {
+        if (pending === 'generate' || pending === 'start') {
           return
         }
         setOpen(next)
@@ -122,7 +136,7 @@ export function DockerSeedDialog({
         size="form"
         showCloseButton
         scrollable
-        busy={pending === 'generate'}
+        busy={pending === 'generate' || pending === 'start'}
       >
         <DialogHeader>
           <DialogTitle>{t('ide.dockerSeeds.title', 'Docker volume seeds')}</DialogTitle>
@@ -137,10 +151,12 @@ export function DockerSeedDialog({
           <p role="status" className="text-sm text-muted-foreground">
             {pending === 'load'
               ? t('ide.dockerSeeds.loading', 'Finding local containers and seeds…')
-              : t(
-                  'ide.dockerSeeds.generating',
-                  'Creating seed and restoring the source container’s previous state…'
-                )}
+              : pending === 'start'
+                ? t('ide.dockerIsolation.starting', 'Starting Compose…')
+                : t(
+                    'ide.dockerSeeds.generating',
+                    'Creating seed and restoring the source container’s previous state…'
+                  )}
           </p>
         )}
         {error && (
@@ -150,7 +166,7 @@ export function DockerSeedDialog({
         )}
         {catalog && (
           <>
-            <section className="space-y-2">
+            <section className="min-w-0 space-y-2">
               <h3 className="text-sm font-medium">
                 {t('ide.dockerSeeds.source', 'Source container')}
               </h3>
@@ -162,7 +178,10 @@ export function DockerSeedDialog({
                     selectSource(catalog.sources.find((entry) => entry.id === id))
                   }
                 >
-                  <SelectTrigger aria-label={t('ide.dockerSeeds.source', 'Source container')}>
+                  <SelectTrigger
+                    className="max-w-full"
+                    aria-label={t('ide.dockerSeeds.source', 'Source container')}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -208,7 +227,7 @@ export function DockerSeedDialog({
                       </label>
                     ))}
                   </fieldset>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="wrap-anywhere text-sm text-muted-foreground">
                     {source.running
                       ? t(
                           'ide.dockerSeeds.runningSource',
@@ -235,57 +254,15 @@ export function DockerSeedDialog({
               )}
             </section>
             {catalog.seeds.length > 0 && (
-              <section className="space-y-2 border-t border-border pt-3">
-                <h3 className="text-sm font-medium">{t('ide.dockerSeeds.saved', 'Saved seeds')}</h3>
-                <Select value={seedId} onValueChange={setSeedId} disabled={busy}>
-                  <SelectTrigger aria-label={t('ide.dockerSeeds.saved', 'Saved seeds')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {catalog.seeds.map((seed) => (
-                      <SelectItem key={seed.id} value={seed.id}>
-                        {seed.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedSeed && (
-                  <p className="break-all font-mono text-xs text-muted-foreground">
-                    {selectedSeed.targets.join(', ')}
-                  </p>
-                )}
-                {file && onStart ? (
-                  <>
-                    <label className="block space-y-1 text-xs text-muted-foreground">
-                      <span>{t('ide.dockerSeeds.service', 'Destination service (optional)')}</span>
-                      <Input
-                        value={service}
-                        onChange={(event) => setService(event.target.value)}
-                        disabled={busy}
-                      />
-                    </label>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy || !selectedSeed}
-                      onClick={() => {
-                        setOpen(false)
-                        onStart(seedId, service.trim() || undefined)
-                      }}
-                    >
-                      {t('ide.dockerSeeds.start', 'Start {{file}} with seed', { file })}
-                    </Button>
-                  </>
-                ) : sourceOnly ? null : (
-                  <p className="text-sm text-muted-foreground">
-                    {t(
-                      'ide.dockerSeeds.startUnavailable',
-                      'Enable isolation and select a stopped Compose stack with fresh volumes to use a seed.'
-                    )}
-                  </p>
-                )}
-              </section>
+              <DockerSavedSeeds
+                seeds={catalog.seeds}
+                selections={selections}
+                onChange={setSelections}
+                disabled={busy || disabled}
+                file={file}
+                sourceOnly={sourceOnly}
+                onStart={onStart ? () => void start() : undefined}
+              />
             )}
           </>
         )}

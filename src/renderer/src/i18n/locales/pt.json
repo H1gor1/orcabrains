@@ -32260,7 +32260,8 @@
       "update": "Atualizar seed",
       "generate": "Gerar seed",
       "saved": "Seeds salvos",
-      "start": "Iniciar {{file}} com seed",
+      "serviceForSeed": "Serviço de destino do seed {{seed}}",
+      "start": "Iniciar {{file}} com os seeds selecionados",
       "service": "Serviço de destino (opcional)",
       "startUnavailable": "Ative o isolamento e selecione uma stack Compose parada com volumes novos para usar um seed."
     },
