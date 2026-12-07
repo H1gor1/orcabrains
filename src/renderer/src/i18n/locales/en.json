@@ -32687,6 +32687,8 @@
       "databaseName": "Database",
       "editConnection": "Edit connection",
       "emptyConnections": "Add a connection to browse schemas and run queries.",
+      "connectedDatabase": "Connected database: {{database}}",
+      "emptySchema": "No accessible objects in this schema.",
       "emptyObjects": "No database objects found.",
       "host": "Host",
       "newConnection": "New connection",

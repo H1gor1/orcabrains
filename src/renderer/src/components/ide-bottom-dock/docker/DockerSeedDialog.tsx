@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
   DockerIsolationApi,
@@ -69,7 +70,7 @@ export function DockerSeedDialog({
       setSeedId(data.seeds[0]?.id ?? '')
       setService('')
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(readIpcErrorDetail(failure) ?? String(failure))
     }
     setPending(undefined)
   }
@@ -93,7 +94,7 @@ export function DockerSeedDialog({
       )
       setSeedId(seed.id)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(readIpcErrorDetail(failure) ?? String(failure))
     }
     setPending(undefined)
   }
@@ -143,7 +144,7 @@ export function DockerSeedDialog({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm break-words text-destructive">
+          <p role="alert" className="text-sm wrap-anywhere text-destructive">
             {error}
           </p>
         )}

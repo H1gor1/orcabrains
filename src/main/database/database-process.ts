@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
+import { POSTGRES_SCHEMA_QUERY } from './postgres-schema-query'
 import { DatabaseDriverInstallation } from './database-driver-installation'
 import {
   DatabaseConnections,
@@ -258,6 +259,19 @@ export function registerDatabaseHandlers(ipc: IpcHandleRegistrar): void {
   ipc.handle('database:inspectSchema', async (event, input) => {
     assertMainFrame(event)
     const args = connectionSchema.parse(input)
+    if (args.driver === 'postgres') {
+      const { columns, rows, truncated } = await runDatabaseRequest(
+        installation,
+        { command: 'executeQuery', ...args, query: POSTGRES_SCHEMA_QUERY, maxRows: 10_000 },
+        queryResultSchema
+      )
+      return {
+        database: rows[0]?.[0] ?? undefined,
+        columns: columns.slice(1),
+        rows: rows.map((row) => row.slice(1)),
+        truncated
+      }
+    }
     return runDatabaseRequest(
       installation,
       { command: 'inspectSchema', ...args },

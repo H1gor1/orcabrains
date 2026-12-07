@@ -32168,6 +32168,8 @@
       "databaseName": "Banco de dados",
       "editConnection": "Editar conexão",
       "emptyConnections": "Adicione uma conexão para navegar pelos esquemas e executar consultas.",
+      "connectedDatabase": "Banco conectado: {{database}}",
+      "emptySchema": "Nenhum objeto acessível neste schema.",
       "emptyObjects": "Nenhum objeto encontrado.",
       "host": "Servidor",
       "newConnection": "Nova conexão",
