@@ -214,6 +214,9 @@ export function applyJournalSqlSendAdmission(
           messageId: id,
           body: input.body,
           options: input.options,
+          ...(input.options && eligibility.record
+            ? { optionsAgent: eligibility.record.provider }
+            : {}),
           targetSelection: input.targetSelection,
           deliveryMode: operation.deliveryMode,
           unattended: !operation.fromPerson,
