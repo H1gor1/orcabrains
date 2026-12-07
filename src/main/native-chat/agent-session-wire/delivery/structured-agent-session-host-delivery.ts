@@ -151,6 +151,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     retireOutgrownChild,
     switchForSubmission: switchHooks.switchForSubmission,
     clearProviderHandoff,
+    ...(deps.onMessageAdmitted ? { onMessageAdmitted: deps.onMessageAdmitted } : {}),
     immediatePermission: (sessionId) => {
       const record = deps.store.getRecord(sessionId)
       return record ? structuredAgentSessionImmediatePermission(deps, record) : null
