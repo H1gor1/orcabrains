@@ -1,13 +1,25 @@
-import type { DockerSeedSelection } from '../../shared/docker-isolation/docker-isolation-contract'
+import type {
+  DockerSeedSelection,
+  DockerSeedSource
+} from '../../shared/docker-isolation/docker-isolation-contract'
 import type { ResolvedIsolatedCompose } from './compose'
 import type { VolumeSeedRecord } from './docker-volume-seeds'
 
 function resolveSeedDestinations(
   seed: VolumeSeedRecord,
   resolved: ResolvedIsolatedCompose,
+  sources: DockerSeedSource[],
   serviceName?: string
 ) {
-  const required = new Set(seed.mounts.map(({ target }) => target))
+  const source = sources.find(({ name, image }) => name === seed.name && image === seed.image)
+  const optional = new Set(
+    seed.mounts.flatMap(({ target, anonymous }) =>
+      (anonymous ?? source?.mounts.find((mount) => mount.target === target)?.anonymous)
+        ? [target]
+        : []
+    )
+  )
+  const required = seed.mounts.map(({ target }) => target).filter((target) => !optional.has(target))
   const candidates = Object.entries(resolved.model.services).flatMap(([name, service]) => {
     const named = new Map(
       (service.volumes ?? []).flatMap((mount) => {
@@ -21,7 +33,8 @@ function resolveSeedDestinations(
           : []
       })
     )
-    return [...required].every((target) => named.has(target))
+    return required.every((target) => named.has(target)) &&
+      seed.mounts.some(({ target }) => named.has(target))
       ? [{ name, named, image: service.image }]
       : []
   })
@@ -45,7 +58,7 @@ function resolveSeedDestinations(
   for (const mount of seed.mounts) {
     const destination = selected.named.get(mount.target)
     if (!destination) {
-      throw new Error(`The destination for ${mount.target} is missing.`)
+      continue
     }
     const existing = destinations.get(destination.resource.name)
     if (existing && existing.source !== mount.volume) {
@@ -66,7 +79,8 @@ function resolveSeedDestinations(
 export function planSeedRestore(
   catalog: VolumeSeedRecord[],
   selections: DockerSeedSelection[],
-  resolved: ResolvedIsolatedCompose
+  resolved: ResolvedIsolatedCompose,
+  legacySources: DockerSeedSource[] = []
 ) {
   const records = new Map(catalog.map((seed) => [seed.id, seed]))
   const destinations = new Map<
@@ -78,7 +92,12 @@ export function planSeedRestore(
     if (!record) {
       throw new Error('A selected Docker seed is no longer available. Open the seed list again.')
     }
-    for (const [name, destination] of resolveSeedDestinations(record, resolved, service)) {
+    for (const [name, destination] of resolveSeedDestinations(
+      record,
+      resolved,
+      legacySources,
+      service
+    )) {
       const existing = destinations.get(name)
       if (existing) {
         throw new Error(

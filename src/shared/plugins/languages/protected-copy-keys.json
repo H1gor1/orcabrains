@@ -1558,6 +1558,7 @@
     "ide.dockerIsolation.cleanupTitle",
     "ide.dockerIsolation.confirmCleanup",
     "ide.dockerIsolation.starting",
+    "ide.dockerSeeds.anonymousOptional",
     "ide.dockerSeeds.description",
     "ide.dockerSeeds.generate",
     "ide.dockerSeeds.generating",

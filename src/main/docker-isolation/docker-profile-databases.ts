@@ -88,21 +88,22 @@ export function appendDatabaseEnv(
   ].join('\n')
 }
 
-export async function readDatabaseSelection(storage: string, profileId: string): Promise<string[]> {
+export async function readDatabaseSelection(storage: string, profileId: string) {
   const data = await readProfileFile(join(storage, 'database-selection.json'))
-  const selection: { profileId: string; ids: string[] } | undefined = data
+  const selection: { profileId: string; ids: string[]; override?: boolean } | undefined = data
     ? JSON.parse(data)
     : undefined
-  return selection?.profileId === profileId ? selection.ids : []
+  return selection?.profileId === profileId ? selection : { ids: [], override: false }
 }
 
 export async function saveDatabaseSelection(
   storage: string,
   profileId: string,
-  ids: string[]
+  ids: string[],
+  override = false
 ): Promise<void> {
   await writeDockerProfileFile(
     join(storage, 'database-selection.json'),
-    JSON.stringify({ profileId, ids })
+    JSON.stringify({ profileId, ids, override })
   )
 }

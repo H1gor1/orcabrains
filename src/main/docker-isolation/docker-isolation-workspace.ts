@@ -173,16 +173,24 @@ export async function runStack(
     throw new Error('The primary checkout uses the shared Docker environment.')
   }
   const docker = await resolveLocalIsolationDocker()
-  const project = isolationStackProject(workspace.project, file)
   const containers = await listIsolationContainers(docker, workspace.project)
   if (action === 'down') {
-    await removeIsolationContainers(
-      docker,
-      containers.filter((container) => container.project === project)
+    const defaultProject = isolationStackProject(workspace.project, file)
+    const matching = containers.filter(
+      (container) => container.manifest === file || container.project === defaultProject
     )
-    await removeManagedFiles(workspace.profileStorage, project)
+    await removeIsolationContainers(docker, matching)
+    const projects = new Set([defaultProject, ...matching.map(({ project }) => project)])
     const remaining = await listIsolationContainers(docker, workspace.project)
-    await pruneIsolationNetworks(docker, workspace.project, remaining.length ? project : undefined)
+    for (const project of projects) {
+      await removeManagedFiles(workspace.profileStorage, project)
+      if (remaining.length) {
+        await pruneIsolationNetworks(docker, workspace.project, project)
+      }
+    }
+    if (!remaining.length) {
+      await pruneIsolationNetworks(docker, workspace.project)
+    }
     resetProfileHealth(workspace.project)
     return
   }
@@ -218,6 +226,10 @@ export async function runStack(
   if (file === generated?.manifest) {
     await writeDockerProfileFile(generated.file, JSON.stringify(generated.model))
   }
+  const project = isolationStackProject(
+    workspace.project,
+    file === generated?.manifest ? generated.projectKey : file
+  )
   const model = await resolveIsolatedCompose(
     docker,
     {

@@ -22,7 +22,24 @@ export async function workspaceManifests(
     return { manifests }
   }
   const existing = manifests.find(({ file }) => file === rule.manifest)
-  if (existing) {
+  const preference = await readDatabaseSelection(workspace.profileStorage, profile.id)
+  let selected = !existing || preference.override ? preference.ids : []
+  let generated: ReturnType<typeof buildDatabaseCompose> | undefined
+  if (selected.length) {
+    try {
+      generated = buildDatabaseCompose(rule, selected)
+    } catch {
+      selected = []
+    }
+  }
+  const database = {
+    selected,
+    manifest: rule.manifest,
+    projectFile: existing?.file,
+    override: !!(generated && preference.override),
+    choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
+  }
+  if (existing && !generated) {
     const services = new Set(
       (await Promise.all(existing.files.map(readComposeServiceNames))).flatMap(
         (names) => names ?? []
@@ -32,6 +49,7 @@ export async function workspaceManifests(
     const conflict = new Set(choices.map(({ group }) => group)).size !== choices.length
     return {
       manifests,
+      database: { ...database, selected: conflict ? [] : choices.map(({ id }) => id) },
       detectedDatabases: {
         manifest: existing.file,
         names: choices.map(({ name }) => name),
@@ -42,26 +60,26 @@ export async function workspaceManifests(
       configuration: !conflict && choices.length ? databaseProfileConfiguration(choices) : undefined
     }
   }
-  let selected = await readDatabaseSelection(workspace.profileStorage, profile.id)
-  let generated: ReturnType<typeof buildDatabaseCompose> | undefined
-  if (selected.length) {
-    try {
-      generated = buildDatabaseCompose(rule, selected)
-    } catch {
-      selected = []
-    }
-  }
   const file = join(workspace.profileStorage, 'generated-databases.yml')
   if (generated) {
-    manifests.unshift({ file: rule.manifest, files: [file], cwd: workspace.root })
+    const manifest = { file: rule.manifest, files: [file], cwd: workspace.root }
+    if (existing) {
+      manifests.splice(manifests.indexOf(existing), 1, manifest)
+    } else {
+      manifests.unshift(manifest)
+    }
   }
   return {
     manifests,
-    database: {
-      selected,
-      choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
+    database,
+    generated: generated && {
+      file,
+      manifest: rule.manifest,
+      projectKey: database.override
+        ? JSON.stringify([rule.manifest, profile.id, selected.toSorted()])
+        : rule.manifest,
+      ...generated
     },
-    generated: generated && { file, manifest: rule.manifest, ...generated },
     configuration: generated
   }
 }

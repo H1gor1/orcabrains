@@ -19,17 +19,26 @@ export async function configureDatabases(
     throw new Error('Enable Docker isolation in a secondary workspace first.')
   }
   const { active } = await loadDockerProfiles(workspace.root, workspace.profileSettings)
-  if (!active?.databases || !(await workspaceManifests(workspace, active)).database) {
-    throw new Error(
-      'This workspace already supplies its database Compose file or has no database choices.'
-    )
+  if (!active?.databases) {
+    throw new Error('This workspace has no profile database choices.')
+  }
+  const { database } = await workspaceManifests(workspace, active)
+  if (!ids.length && !database?.projectFile) {
+    throw new Error('This workspace has no project database Compose file.')
   }
   const docker = await resolveLocalIsolationDocker()
   if ((await listIsolationContainers(docker, workspace.project)).length) {
     throw new Error('Remove the isolated environment before changing its database selection.')
   }
-  buildDatabaseCompose(active.databases, ids)
-  await saveDatabaseSelection(workspace.profileStorage, active.id, ids)
+  if (ids.length) {
+    buildDatabaseCompose(active.databases, ids)
+  }
+  await saveDatabaseSelection(
+    workspace.profileStorage,
+    active.id,
+    ids,
+    !!ids.length && !!(database?.projectFile || database?.override)
+  )
   return readStatus(workspace)
 }
 

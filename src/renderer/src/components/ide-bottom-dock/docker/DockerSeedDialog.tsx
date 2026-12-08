@@ -224,6 +224,11 @@ export function DockerSeedDialog({
                           }
                         />
                         <span className="break-all font-mono">{mount.target}</span>
+                        {mount.anonymous && (
+                          <span className="text-xs text-muted-foreground">
+                            {t('ide.dockerSeeds.anonymousOptional', 'Optional on restore')}
+                          </span>
+                        )}
                       </label>
                     ))}
                   </fieldset>

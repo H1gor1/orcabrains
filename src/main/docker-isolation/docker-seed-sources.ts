@@ -86,6 +86,46 @@ function toSource(container: Container, primaryRoot?: string): DockerSeedSource 
   }
 }
 
+export function isAnonymousSeedVolume(
+  name: string,
+  labels: Record<string, string> | null
+): boolean {
+  return (
+    !!(labels && Object.hasOwn(labels, 'com.docker.volume.anonymous')) ||
+    (/^[a-f0-9]{64}$/.test(name) &&
+      !labels?.['com.docker.compose.project'] &&
+      !labels?.['com.docker.compose.volume'])
+  )
+}
+
+async function classifySeedMounts(docker: string, sources: DockerSeedSource[]): Promise<void> {
+  const names = [...new Set(sources.flatMap(({ mounts }) => mounts.map(({ name }) => name)))]
+  const inspected = new Map<string, boolean>()
+  for (let offset = 0; offset < names.length; offset += 32) {
+    const result = await execDocker(docker, [
+      'volume',
+      'inspect',
+      '--format',
+      '{{json .Name}}\t{{json .Labels}}',
+      ...names.slice(offset, offset + 32)
+    ])
+    if (!result.ok && !/no such volume|volume .+ not found/i.test(result.stderr)) {
+      throw new Error('Unable to inspect Docker seed volume labels.')
+    }
+    for (const line of result.stdout.trim().split(/\r?\n/).filter(Boolean)) {
+      const [nameJson, labelsJson] = line.split('\t')
+      const name: string = JSON.parse(nameJson)
+      const labels: Record<string, string> | null = JSON.parse(labelsJson)
+      inspected.set(name, isAnonymousSeedVolume(name, labels))
+    }
+  }
+  for (const source of sources) {
+    source.mounts = source.mounts.flatMap((mount) =>
+      inspected.has(mount.name) ? [{ ...mount, anonymous: inspected.get(mount.name) }] : []
+    )
+  }
+}
+
 export async function listSeedSources(
   docker: string,
   primaryRoot?: string
@@ -113,10 +153,13 @@ export async function listSeedSources(
       }
     }
   }
-  return sources.sort(
-    (left, right) =>
-      Number(right.primary) - Number(left.primary) || left.name.localeCompare(right.name)
-  )
+  await classifySeedMounts(docker, sources)
+  return sources
+    .filter(({ mounts }) => mounts.length > 0)
+    .sort(
+      (left, right) =>
+        Number(right.primary) - Number(left.primary) || left.name.localeCompare(right.name)
+    )
 }
 
 async function inspectContainer(docker: string, id: string): Promise<Container> {
