@@ -5,7 +5,7 @@
 type SelectionChangedListener = (committed: () => boolean) => void
 type Vault = {
   selectedAccountId: string | null
-  accounts: readonly { id: string; email: string | null }[]
+  accounts: readonly { id: string; email: string | null; updatedAt?: number }[]
 }
 type Process = { onExit(listener: () => void): void }
 /** Where a launch's preparation left agy's login: on `key`, prepared for `target`; `failure` says
@@ -21,6 +21,7 @@ export class AgyAccountSelection {
   private selected: string | null | undefined
   private revision = 0
   private emails = new Map<string, string>()
+  private updatedAts = new Map<string, number>()
   private readVault: (() => Promise<unknown>) | null = null
   private readonly listeners = new Set<SelectionChangedListener>()
   private readonly processes = new Map<Process, string>()
@@ -40,6 +41,13 @@ export class AgyAccountSelection {
     this.emails = new Map(
       vault.accounts.flatMap((account) => (account.email ? [[account.id, account.email]] : []))
     )
+    this.updatedAts = new Map(
+      vault.accounts.flatMap((account) =>
+        typeof account.updatedAt === 'number' && Number.isFinite(account.updatedAt)
+          ? [[account.id, account.updatedAt]]
+          : []
+      )
+    )
     const before = this.selected
     this.selected = vault.selectedAccountId
     if (before !== undefined && before !== vault.selectedAccountId) {
@@ -49,6 +57,10 @@ export class AgyAccountSelection {
     }
   }
 
+  /** Saved credential timestamp for `accountId`, when noted from the vault. */
+  updatedAt(accountId: string): number | undefined {
+    return this.updatedAts.get(accountId)
+  }
   /** What a start records: the account it launches on. */
   readonly atLaunch = async (): Promise<string> => {
     if (this.selected === undefined) {
