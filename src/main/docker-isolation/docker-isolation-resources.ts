@@ -1,5 +1,9 @@
+import { isIPv4 } from 'node:net'
 import { z } from 'zod'
-import type { DockerIsolationPort } from '../../shared/docker-isolation/docker-isolation-contract'
+import type {
+  DockerIsolationIngress,
+  DockerIsolationPort
+} from '../../shared/docker-isolation/docker-isolation-contract'
 import {
   describeDockerDaemonError,
   execDocker,
@@ -8,6 +12,7 @@ import {
 
 export const DOCKER_ISOLATION_OWNER_LABEL = 'app.orcabrains.docker-isolation'
 export const DOCKER_ISOLATION_MANIFEST_LABEL = 'app.orcabrains.docker-isolation.manifest'
+export const DOCKER_ISOLATION_INGRESS_LABEL = 'app.orcabrains.docker-isolation.ingress'
 export const DOCKER_ISOLATION_BIND_IP = '127.0.0.1'
 
 type IsolationContainer = {
@@ -33,6 +38,20 @@ const dockerPortBindings = z.lazy(() =>
       z.array(z.object({ HostIp: z.string(), HostPort: z.string().regex(/^\d+$/) })).nullable()
     )
     .nullable()
+)
+
+const dockerIngress = z.lazy(() =>
+  z.object({
+    ip: z.string().refine(isIPv4),
+    network: z.string(),
+    ports: z.array(
+      z.object({
+        target: z.number().int().min(1).max(65535),
+        protocol: z.enum(['tcp', 'udp', 'sctp']),
+        scheme: z.enum(['http', 'https']).optional()
+      })
+    )
+  })
 )
 
 export async function readDocker(
@@ -83,28 +102,47 @@ export async function listIsolationContainers(
   })
 }
 
-export async function inspectIsolationPorts(
+export async function inspectIsolationEndpoints(
   docker: string,
   containers: IsolationContainer[]
-): Promise<DockerIsolationPort[]> {
+): Promise<{ ports: DockerIsolationPort[]; ingress: DockerIsolationIngress[] }> {
   const active = containers.filter(({ state }) => state === 'running')
   if (active.length === 0) {
-    return []
+    return { ports: [], ingress: [] }
   }
   const services = new Map(active.map(({ id, service }) => [id, service]))
   const result = await readDocker(docker, [
     'container',
     'inspect',
     '--format',
-    '{{.Id}}\t{{json .NetworkSettings.Ports}}',
+    [
+      '{{.Id}}',
+      '{{json .NetworkSettings.Ports}}',
+      '{{json .NetworkSettings.Networks}}',
+      `{{index .Config.Labels "${DOCKER_ISOLATION_INGRESS_LABEL}"}}`
+    ].join('\t'),
     ...services.keys()
   ])
   const ports: DockerIsolationPort[] = []
+  const ingress: DockerIsolationIngress[] = []
   for (const line of result.split(/\r?\n/)) {
-    const [id, json] = line.split('\t')
+    const [id, json, networkJson, ingressLabel] = line.split('\t')
     const service = services.get(id)
     if (!service || !json) {
       continue
+    }
+    if (ingressLabel && networkJson) {
+      const configured = parseIngressLabel(ingressLabel)
+      const networks: Record<string, { IPAddress: string }> | null = JSON.parse(networkJson)
+      if (configured && networks?.[configured.network]?.IPAddress === configured.ip) {
+        for (const { target, protocol, scheme } of configured.ports) {
+          const origin =
+            scheme && protocol === 'tcp'
+              ? new URL(`${scheme}://${configured.ip}:${target}`)
+              : undefined
+          ingress.push({ service, ip: configured.ip, target, protocol, url: origin?.href })
+        }
+      }
     }
     const bindings = dockerPortBindings.parse(JSON.parse(json))
     for (const [key, addresses] of Object.entries(bindings ?? {})) {
@@ -121,9 +159,19 @@ export async function inspectIsolationPorts(
       }
     }
   }
-  return ports.sort(
-    (left, right) => left.service.localeCompare(right.service) || left.target - right.target
-  )
+  const compare = (
+    left: { service: string; target: number },
+    right: { service: string; target: number }
+  ) => left.service.localeCompare(right.service) || left.target - right.target
+  return { ports: ports.sort(compare), ingress: ingress.sort(compare) }
+}
+
+function parseIngressLabel(value: string) {
+  try {
+    return dockerIngress.safeParse(JSON.parse(value)).data
+  } catch {
+    return undefined
+  }
 }
 
 export async function removeIsolationContainers(

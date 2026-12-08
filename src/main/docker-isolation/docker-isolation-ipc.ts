@@ -1,38 +1,33 @@
-import { mkdir, realpath, rmdir, stat } from 'node:fs/promises'
-import { join } from 'node:path'
-import { app, type IpcMainInvokeEvent } from 'electron'
+import { mkdir, rmdir } from 'node:fs/promises'
+import { BrowserWindow, dialog } from 'electron'
 import { z } from 'zod'
-import type {
-  DockerIsolationStatus,
-  DockerIsolationTarget,
-  DockerSeedSelection
-} from '../../shared/docker-isolation/docker-isolation-contract'
-import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { COMPOSE_SERVICE_NAME_PATTERN } from '../../shared/docker-services/docker-services-contract'
-import { isGitRepoKind } from '../../shared/repository/repo-kind'
-import { authorizeWorkspaceRoot } from '../docker-services/docker-workspace-authorization'
-import { listWorktreeGraph } from '../git/worktrees/catalog/worktree-scan-cache'
-import { hasRemoteFilesystemOwner } from '../ipc/filesystem/access/remote-filesystem-owner'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
-import { isTrustedUIRenderer } from '../ipc/ui'
 import type { Store } from '../persistence/loading-store/store'
-import { resolveIsolatedCompose, startIsolatedCompose } from './compose'
 import { seedContainerId } from './docker-seed-sources'
-import { generateVolumeSeed, listVolumeSeeds, restoreVolumeSeeds } from './docker-volume-seeds'
+import { generateVolumeSeed, listVolumeSeeds } from './docker-volume-seeds'
 import {
-  DOCKER_ISOLATION_BIND_IP,
-  inspectIsolationPorts,
   listIsolationContainers,
   pruneIsolationNetworks,
-  readDocker,
   removeIsolationContainers,
   resolveLocalIsolationDocker
 } from './docker-isolation-resources'
 import {
-  discoverIsolationManifests,
-  isolationStackProject,
-  isolationWorkspaceProject
-} from './workspace-manifests'
+  authorizeTarget,
+  changeWorkspace,
+  getEnabled,
+  readStatus,
+  refreshProfileArtifacts,
+  runStack
+} from './docker-isolation-workspace'
+import {
+  configureDatabases,
+  invokeDockerProfileAction
+} from './docker-workspace-profile-operations'
+import { removeManagedFiles } from './docker-managed-files'
+import { readProfileFile, writeDockerProfileFile } from './docker-profile-files'
+import { parseDockerProjectProfile } from './docker-profile-schema'
+import { loadDockerProfiles, saveProfileSelection } from './docker-profile-store'
 
 const targetSchema = z.lazy(() =>
   z.object({
@@ -60,158 +55,6 @@ const generateSeedSchema = z.lazy(() =>
   })
 )
 
-async function authorizeTarget(
-  event: IpcMainInvokeEvent,
-  store: Store,
-  target: DockerIsolationTarget
-) {
-  if (!isTrustedUIRenderer(event.sender) || event.senderFrame !== event.sender.mainFrame) {
-    throw new Error('Docker isolation is available from the main Orca window.')
-  }
-  const root = await authorizeWorkspaceRoot(store, target.worktreeId, target.worktreePath)
-  const repoId = splitWorktreeIdForFilesystem(target.worktreeId)?.repoId
-  const repo = store.getRepos().find((candidate) => candidate.id === repoId)
-  const registeredCheckout =
-    repo && !hasRemoteFilesystemOwner(repo)
-      ? await realpath(repo.path).catch(() => undefined)
-      : undefined
-  const gitCheckout = repo && isGitRepoKind(repo) ? registeredCheckout : undefined
-  const main = gitCheckout
-    ? (await listWorktreeGraph(gitCheckout)).find(({ isMainWorktree }) => isMainWorktree)
-    : undefined
-  const primaryCheckout = main
-    ? await realpath(main.path).catch(() => undefined)
-    : registeredCheckout
-  const project = isolationWorkspaceProject(root, target.worktreeId)
-  const storageRoot = join(app.getPath('userData'), 'docker-isolation')
-  return {
-    root,
-    primaryCheckout,
-    primary: !!gitCheckout && primaryCheckout === root,
-    project,
-    marker: join(storageRoot, project),
-    seeds: join(
-      storageRoot,
-      'seeds',
-      isolationWorkspaceProject(registeredCheckout ?? root, repoId ?? target.worktreeId)
-    )
-  }
-}
-
-type IsolationWorkspace = Awaited<ReturnType<typeof authorizeTarget>>
-const inFlight = new Set<string>()
-
-async function changeWorkspace(
-  workspace: IsolationWorkspace,
-  action: () => Promise<DockerIsolationStatus>
-): Promise<DockerIsolationStatus> {
-  if (inFlight.has(workspace.project)) {
-    throw new Error('A Docker operation is already running for this workspace.')
-  }
-  inFlight.add(workspace.project)
-  try {
-    return await action()
-  } finally {
-    inFlight.delete(workspace.project)
-  }
-}
-
-async function getEnabled(workspace: IsolationWorkspace): Promise<boolean> {
-  return (await stat(workspace.marker).catch(() => undefined))?.isDirectory() ?? false
-}
-
-async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolationStatus> {
-  const [enabled, manifests, hal] = await Promise.all([
-    getEnabled(workspace),
-    discoverIsolationManifests(workspace.root, workspace.primaryCheckout),
-    stat(join(workspace.root, '.hal.json')).then(
-      (info) => info.isFile(),
-      () => false
-    )
-  ])
-  const status: DockerIsolationStatus = {
-    primary: workspace.primary,
-    enabled,
-    supported: true,
-    project: workspace.project,
-    bindIp: DOCKER_ISOLATION_BIND_IP,
-    running: false,
-    composeFiles: manifests.map(({ file }) => file),
-    activeFiles: [],
-    hal,
-    ports: []
-  }
-  try {
-    const docker = await resolveLocalIsolationDocker()
-    const [containers] = await Promise.all([
-      listIsolationContainers(docker, workspace.project),
-      readDocker(docker, ['compose', 'version'])
-    ])
-    status.running = containers.some(({ state }) => state === 'running')
-    status.activeFiles = [...new Set(containers.map(({ manifest }) => manifest).filter(Boolean))]
-    status.ports = await inspectIsolationPorts(docker, containers)
-  } catch (error) {
-    status.supported = false
-    status.reason = error instanceof Error ? error.message : String(error)
-  }
-  return status
-}
-
-async function runStack(
-  workspace: IsolationWorkspace,
-  file: string,
-  action: 'up' | 'down',
-  seeds: DockerSeedSelection[]
-): Promise<void> {
-  if (workspace.primary && action === 'up') {
-    throw new Error('The primary checkout uses the shared Docker environment.')
-  }
-  const docker = await resolveLocalIsolationDocker()
-  const project = isolationStackProject(workspace.project, file)
-  const containers = await listIsolationContainers(docker, workspace.project)
-  if (action === 'down') {
-    await removeIsolationContainers(
-      docker,
-      containers.filter((container) => container.project === project)
-    )
-    const remaining = await listIsolationContainers(docker, workspace.project)
-    await pruneIsolationNetworks(docker, workspace.project, remaining.length ? project : undefined)
-    return
-  }
-
-  if (!(await getEnabled(workspace))) {
-    throw new Error('Enable Docker isolation for this workspace first.')
-  }
-  const manifests = await discoverIsolationManifests(workspace.root, workspace.primaryCheckout)
-  const manifest = manifests.find((candidate) => candidate.file === file)
-  if (!manifest) {
-    throw new Error('The Compose manifest was not found in this workspace.')
-  }
-  const paired = /^(.*docker-)(development|project)(\.ya?ml)$/i.exec(file)
-  if (paired) {
-    const counterpart = `${paired[1]}${paired[2].toLowerCase() === 'development' ? 'project' : 'development'}${paired[3]}`
-    if (containers.some((container) => container.manifest === counterpart)) {
-      throw new Error(`Stop ${counterpart} before starting ${file}.`)
-    }
-  }
-  const fallback = join(manifest.cwd, '.variables.env')
-  const envFile = (await stat(fallback).catch(() => undefined))?.isFile() ? fallback : undefined
-  const model = await resolveIsolatedCompose(docker, {
-    cwd: manifest.cwd,
-    workspaceRoot: workspace.root,
-    project,
-    workspaceProject: workspace.project,
-    files: manifest.files,
-    manifest: file,
-    envFile
-  })
-  await startIsolatedCompose(
-    docker,
-    model,
-    seeds.length ? () => restoreVolumeSeeds(docker, workspace.seeds, seeds, model) : undefined
-  )
-}
-
 export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegistrar): void {
   ipc.handle('dockerIsolation:get', async (event, input: unknown) => {
     const target = targetSchema.parse(input)
@@ -236,6 +79,24 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
       return readStatus(workspace)
     })
   })
+  ipc.handle('dockerIsolation:databases', async (event, input: unknown) => {
+    const { ids, ...target } = targetSchema
+      .unwrap()
+      .extend({
+        ids: z.array(z.string().max(40)).min(1).max(24)
+      })
+      .parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, () => configureDatabases(workspace, ids))
+  })
+  ipc.handle('dockerIsolation:action', async (event, input: unknown) => {
+    const { id, ...target } = targetSchema
+      .unwrap()
+      .extend({ id: z.string().max(64) })
+      .parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, () => invokeDockerProfileAction(workspace, id))
+  })
   ipc.handle('dockerIsolation:run', async (event, input: unknown) => {
     const { action, file, seeds, seedId, seedService, ...target } = runSchema.parse(input)
     const workspace = await authorizeTarget(event, store, target)
@@ -246,7 +107,7 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
         action,
         seeds ?? (seedId ? [{ id: seedId, service: seedService }] : [])
       )
-      return readStatus(workspace)
+      return refreshProfileArtifacts(workspace)
     })
   })
   ipc.handle('dockerIsolation:listSeeds', async (event, input: unknown) => {
@@ -275,9 +136,67 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
         docker,
         await listIsolationContainers(docker, workspace.project)
       )
+      await removeManagedFiles(workspace.profileStorage)
       await pruneIsolationNetworks(docker, workspace.project)
       if (workspace.primary && (await getEnabled(workspace))) {
         await rmdir(workspace.marker)
+      }
+      return refreshProfileArtifacts(workspace)
+    })
+  })
+
+  ipc.handle('dockerIsolation:profile', async (event, input: unknown) => {
+    const request = targetSchema
+      .unwrap()
+      .extend({
+        action: z.enum(['select', 'import', 'export', 'restore']),
+        selection: z.string().max(96).optional()
+      })
+      .parse(input)
+    const workspace = await authorizeTarget(event, store, request)
+    return changeWorkspace(workspace, async () => {
+      const profiles = await loadDockerProfiles(workspace.root, workspace.profileSettings)
+      const parent = BrowserWindow.fromWebContents(event.sender)
+      const filters = [{ name: 'JSON', extensions: ['json'] }]
+      if (request.action === 'import') {
+        const settings: Electron.OpenDialogOptions = { filters, properties: ['openFile'] }
+        const dialogResult = parent
+          ? await dialog.showOpenDialog(parent, settings)
+          : await dialog.showOpenDialog(settings)
+        if (!dialogResult.canceled) {
+          const source = await readProfileFile(dialogResult.filePaths[0])
+          if (source === undefined) {
+            throw new Error('The selected Docker profile file no longer exists.')
+          }
+          const profile = parseDockerProjectProfile(source)
+          await saveProfileSelection(workspace.profileSettings, `imported:${profile.id}`, profile)
+        }
+      } else if (request.action === 'export') {
+        const profile = profiles.active
+        if (!profile) {
+          throw new Error('Select a Docker profile to export.')
+        }
+        const options = { filters, defaultPath: `${profile.id}.orca-docker-profile.json` }
+        const dialogResult = parent
+          ? await dialog.showSaveDialog(parent, options)
+          : await dialog.showSaveDialog(options)
+        if (!dialogResult.canceled && dialogResult.filePath) {
+          await writeDockerProfileFile(
+            dialogResult.filePath,
+            `${JSON.stringify(profile, null, 2)}
+`
+          )
+        }
+      } else {
+        const selection = request.action === 'restore' ? 'auto' : request.selection
+        if (
+          selection !== 'auto' &&
+          selection !== 'none' &&
+          !profiles.options.some(({ key }) => key === selection)
+        ) {
+          throw new Error('The Docker profile is not available for this project.')
+        }
+        await saveProfileSelection(workspace.profileSettings, selection ?? 'auto')
       }
       return readStatus(workspace)
     })

@@ -5,11 +5,16 @@ import {
   isDescendantOrEqualExact,
   isPathAbsentError
 } from '../filesystem/local-file-io/filesystem-path-containment'
+import type { BridgeNetworking, FixedSubnet } from './bridge-subnets'
+import { configureComposeIngress } from './compose-ingress'
 import {
   DOCKER_ISOLATION_BIND_IP,
+  DOCKER_ISOLATION_INGRESS_LABEL,
   DOCKER_ISOLATION_MANIFEST_LABEL,
   DOCKER_ISOLATION_OWNER_LABEL
 } from './docker-isolation-resources'
+import type { ManagedBind } from './docker-managed-files'
+import type { ComposeProfileInputs } from './docker-profile-compose'
 
 type Resource = {
   name: string
@@ -17,7 +22,12 @@ type Resource = {
   labels?: Record<string, string>
 }
 type Volume = Resource & { driver?: string; driver_opts?: Record<string, string> }
-type Network = Resource & { driver?: string; driver_opts?: Record<string, string> }
+export type ComposeNetwork = Resource & {
+  driver?: string
+  driver_opts?: Record<string, string>
+  internal?: boolean
+  ipam?: { config?: { subnet: string; gateway: string; ip_range: string }[] }
+}
 type Mount = {
   type: string
   source?: string
@@ -27,7 +37,7 @@ type Mount = {
   bind?: { propagation?: string; create_host_path?: boolean }
 }
 type Port = { target: number; published?: string; host_ip?: string; protocol?: string }
-type Service = {
+export type ComposeService = {
   image?: string
   build?: { tags?: string[] }
   pull_policy?: string
@@ -38,8 +48,14 @@ type Service = {
   ipc?: string
   volumes_from?: string[]
   external_links?: string[]
-  extra_hosts?: string[]
+  environment?: Record<string, string | null>
+  command?: string | string[] | null
+  entrypoint?: string | string[] | null
+  extra_hosts?: string[] | Record<string, string | string[]>
+  networks?: Record<string, { ipv4_address?: string } | null>
   devices?: unknown[]
+  scale?: number
+  deploy?: { replicas?: number }
   ports?: Port[]
   volumes?: Mount[]
   labels?: Record<string, string>
@@ -47,14 +63,12 @@ type Service = {
 
 export type ComposeModel = {
   name: string
-  services: Record<string, Service>
+  services: Record<string, ComposeService>
   volumes?: Record<string, Volume>
-  networks?: Record<string, Network>
+  networks?: Record<string, ComposeNetwork>
   configs?: Record<string, Resource>
   secrets?: Record<string, Resource>
 }
-
-const HAL_CERTIFICATE_DIRECTORIES = new Set(['.certificados', '.letsencrypt'])
 
 function label(resource: Resource, owner: string): void {
   resource.labels = { ...resource.labels, [DOCKER_ISOLATION_OWNER_LABEL]: owner }
@@ -81,7 +95,14 @@ async function canonicalBindSource(path: string): Promise<string> {
   return join(await canonicalBindSource(parent), basename(path))
 }
 
-async function isolateMount(mount: Mount, serviceName: string, cwd: string): Promise<void> {
+async function isolateMount(
+  mount: Mount,
+  serviceName: string,
+  cwd: string,
+  allowedDirs: string[],
+  primaryCheckout: string | undefined,
+  managedBinds: ManagedBind[]
+): Promise<void> {
   if (mount.type === 'volume' || mount.type === 'tmpfs' || mount.type === 'image') {
     return
   }
@@ -93,6 +114,22 @@ async function isolateMount(mount: Mount, serviceName: string, cwd: string): Pro
     throw new Error(`Service ${serviceName} uses bind propagation that crosses isolation.`)
   }
   const canonical = await canonicalBindSource(source)
+  if (
+    managedBinds.some(
+      (bind) =>
+        bind.service === serviceName && bind.target === mount.target && bind.source === source
+    )
+  ) {
+    if (
+      canonical !== source ||
+      !mount.read_only ||
+      mount.bind?.create_host_path !== false ||
+      !(await lstat(source)).isFile()
+    ) {
+      throw new Error(`Service ${serviceName} has an invalid managed Docker file mount.`)
+    }
+    return
+  }
   const scopedSource = isDescendantOrEqualExact(source, cwd)
   const sourceSegments = relative(cwd, source).split(sep)
   const canonicalSegments = relative(cwd, canonical).split(sep)
@@ -100,7 +137,8 @@ async function isolateMount(mount: Mount, serviceName: string, cwd: string): Pro
     throw new Error(`Service ${serviceName} has a bind outside workspace files: ${source}.`)
   }
   if (!isDescendantOrEqualExact(canonical, cwd)) {
-    if (!HAL_CERTIFICATE_DIRECTORIES.has(sourceSegments[0])) {
+    const primarySource = primaryCheckout && join(primaryCheckout, ...sourceSegments)
+    if (!primarySource || canonical !== primarySource || !allowedDirs.includes(sourceSegments[0])) {
       throw new Error(`Service ${serviceName} has a bind symlink outside the workspace: ${source}.`)
     }
     mount.read_only = true
@@ -139,16 +177,59 @@ export async function isolateComposeModel(
     workspaceRoot,
     project,
     workspaceProject: owner,
-    manifest
+    manifest,
+    networking,
+    profile,
+    primaryCheckout,
+    prepareFiles
   }: {
     workspaceRoot: string
     project: string
     workspaceProject: string
     manifest: string
+    networking?: BridgeNetworking
+    profile?: ComposeProfileInputs
+    primaryCheckout?: string
+    prepareFiles?: (model: ComposeModel, entryIp?: string) => Promise<ManagedBind[]>
   }
-): Promise<string[]> {
+): Promise<{ externalNetworks: string[]; subnets: Record<string, FixedSubnet>; entryIp?: string }> {
   const externalNetworks: string[] = []
   model.name = project
+  for (const [serviceName, service] of Object.entries(model.services)) {
+    delete service.container_name
+    service.labels = {
+      ...service.labels,
+      [DOCKER_ISOLATION_OWNER_LABEL]: owner,
+      [DOCKER_ISOLATION_MANIFEST_LABEL]: manifest.replaceAll('$', () => '$$')
+    }
+    if (service.build) {
+      const digest = createHash('sha256').update(serviceName).digest('hex').slice(0, 12)
+      service.image = `${project}:build-${digest}`
+      service.pull_policy = 'build'
+      delete service.build.tags
+    }
+    delete service.labels[DOCKER_ISOLATION_INGRESS_LABEL]
+    if (!networking && Array.isArray(service.extra_hosts)) {
+      const aliases = profile?.profile.hostAddresses?.removeAliasesWithoutIngress ?? []
+      service.extra_hosts = service.extra_hosts.filter((entry) => !aliases.includes(entry))
+    }
+  }
+  const networks = model.networks ?? {}
+  for (const [key, network] of Object.entries(networks)) {
+    if (network.external) {
+      const name = networkName(owner, network.name)
+      networks[key] = { ...network, name, external: true }
+      externalNetworks.push(name)
+    } else {
+      network.name = `${project}_${key}`
+      label(network, owner)
+    }
+  }
+  const ingress = networking
+    ? await configureComposeIngress(model, networking, profile)
+    : { subnets: {} }
+  const managedBinds =
+    (await prepareFiles?.(model, 'entryIp' in ingress ? ingress.entryIp : undefined)) ?? []
   for (const [serviceName, service] of Object.entries(model.services)) {
     if (
       service.privileged ||
@@ -166,26 +247,17 @@ export async function isolateComposeModel(
       throw new Error(`Service ${serviceName} is configured to share host or container resources.`)
     }
     await Promise.all(
-      (service.volumes ?? []).map((mount) => isolateMount(mount, serviceName, workspaceRoot))
+      (service.volumes ?? []).map((mount) =>
+        isolateMount(
+          mount,
+          serviceName,
+          workspaceRoot,
+          profile?.profile.readOnlyBindDirs ?? [],
+          primaryCheckout,
+          managedBinds
+        )
+      )
     )
-    delete service.container_name
-    service.labels = {
-      ...service.labels,
-      [DOCKER_ISOLATION_OWNER_LABEL]: owner,
-      [DOCKER_ISOLATION_MANIFEST_LABEL]: manifest.replaceAll('$', () => '$$')
-    }
-    if (service.build) {
-      const digest = createHash('sha256').update(serviceName).digest('hex').slice(0, 12)
-      service.image = `${project}:build-${digest}`
-      service.pull_policy = 'build'
-      delete service.build.tags
-    }
-    if (service.ports) {
-      service.ports = isolatedPorts(service.ports)
-    }
-    if (service.extra_hosts) {
-      service.extra_hosts = service.extra_hosts.filter((entry) => entry !== 'localhost=172.17.0.1')
-    }
   }
   for (const [key, volume] of Object.entries(model.volumes ?? {})) {
     if (
@@ -198,7 +270,6 @@ export async function isolateComposeModel(
     volume.name = `${project}_${key}`
     label(volume, owner)
   }
-  const networks = model.networks ?? {}
   for (const [key, network] of Object.entries(networks)) {
     if (
       (network.driver && network.driver !== 'bridge') ||
@@ -207,12 +278,7 @@ export async function isolateComposeModel(
       throw new Error(`Network ${key} requires a custom driver or options.`)
     }
     if (network.external) {
-      const name = networkName(owner, network.name)
-      networks[key] = { name, external: true }
-      externalNetworks.push(name)
-    } else {
-      network.name = `${project}_${key}`
-      label(network, owner)
+      networks[key] = { name: network.name, external: true }
     }
   }
   for (const resource of [
@@ -223,5 +289,10 @@ export async function isolateComposeModel(
       throw new Error(`External Compose config or secret ${resource.name} cannot be isolated.`)
     }
   }
-  return [...new Set(externalNetworks)]
+  for (const service of Object.values(model.services)) {
+    if (service.ports) {
+      service.ports = isolatedPorts(service.ports)
+    }
+  }
+  return { externalNetworks: [...new Set(externalNetworks)], ...ingress }
 }
