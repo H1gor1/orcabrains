@@ -1,4 +1,8 @@
-import { parseLineHashFragment, type LineHashLocation } from '../../file-links/file-link-location'
+import {
+  parseLineColumn,
+  parseLineHashFragment,
+  type LineHashLocation
+} from '../../file-links/file-link-location'
 import { fileUriToFilesystemPath } from '../../file-links/file-uri-path'
 
 export type TerminalFileUrlTarget = {
@@ -27,11 +31,7 @@ function parseUrlPathLineSuffix(
   if (!match) {
     return null
   }
-  return {
-    suffixLength: match[1].length,
-    line: Number(match[2]),
-    column: match[3] ? Number(match[3]) : null
-  }
+  return { suffixLength: match[1].length, ...parseLineColumn(match[2], match[3]) }
 }
 
 export function resolveTerminalFileUrlTarget(
