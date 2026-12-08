@@ -32503,6 +32503,8 @@
       "confirmCleanup": "Remove environment",
       "noCompose": "No Compose files were found in this workspace.",
       "unavailable": "Docker isolation is unavailable.",
+      "ingress": "Entry addresses",
+      "loopbackFallback": "Direct container addresses require native Docker on Linux. This environment uses loopback ports.",
       "publishedPorts": "Published ports"
     },
     "dockerSeeds": {

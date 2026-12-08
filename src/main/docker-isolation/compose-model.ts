@@ -5,11 +5,15 @@ import {
   isDescendantOrEqualExact,
   isPathAbsentError
 } from '../filesystem/local-file-io/filesystem-path-containment'
+import type { BridgeNetworking, FixedSubnet } from './bridge-subnets'
+import { configureComposeIngress } from './compose-ingress'
 import {
   DOCKER_ISOLATION_BIND_IP,
+  DOCKER_ISOLATION_INGRESS_LABEL,
   DOCKER_ISOLATION_MANIFEST_LABEL,
   DOCKER_ISOLATION_OWNER_LABEL
 } from './docker-isolation-resources'
+import { removeLegacyHalLoopbackAlias } from './hal-ingress-addresses'
 
 type Resource = {
   name: string
@@ -17,7 +21,12 @@ type Resource = {
   labels?: Record<string, string>
 }
 type Volume = Resource & { driver?: string; driver_opts?: Record<string, string> }
-type Network = Resource & { driver?: string; driver_opts?: Record<string, string> }
+export type ComposeNetwork = Resource & {
+  driver?: string
+  driver_opts?: Record<string, string>
+  internal?: boolean
+  ipam?: { config?: { subnet: string; gateway: string; ip_range: string }[] }
+}
 type Mount = {
   type: string
   source?: string
@@ -27,7 +36,7 @@ type Mount = {
   bind?: { propagation?: string; create_host_path?: boolean }
 }
 type Port = { target: number; published?: string; host_ip?: string; protocol?: string }
-type Service = {
+export type ComposeService = {
   image?: string
   build?: { tags?: string[] }
   pull_policy?: string
@@ -38,8 +47,14 @@ type Service = {
   ipc?: string
   volumes_from?: string[]
   external_links?: string[]
-  extra_hosts?: string[]
+  environment?: Record<string, string | null>
+  command?: string | string[] | null
+  entrypoint?: string | string[] | null
+  extra_hosts?: string[] | Record<string, string | string[]>
+  networks?: Record<string, { ipv4_address?: string } | null>
   devices?: unknown[]
+  scale?: number
+  deploy?: { replicas?: number }
   ports?: Port[]
   volumes?: Mount[]
   labels?: Record<string, string>
@@ -47,9 +62,9 @@ type Service = {
 
 export type ComposeModel = {
   name: string
-  services: Record<string, Service>
+  services: Record<string, ComposeService>
   volumes?: Record<string, Volume>
-  networks?: Record<string, Network>
+  networks?: Record<string, ComposeNetwork>
   configs?: Record<string, Resource>
   secrets?: Record<string, Resource>
 }
@@ -139,14 +154,16 @@ export async function isolateComposeModel(
     workspaceRoot,
     project,
     workspaceProject: owner,
-    manifest
+    manifest,
+    networking
   }: {
     workspaceRoot: string
     project: string
     workspaceProject: string
     manifest: string
+    networking?: BridgeNetworking
   }
-): Promise<string[]> {
+): Promise<{ externalNetworks: string[]; subnets: Record<string, FixedSubnet> }> {
   const externalNetworks: string[] = []
   model.name = project
   for (const [serviceName, service] of Object.entries(model.services)) {
@@ -180,11 +197,9 @@ export async function isolateComposeModel(
       service.pull_policy = 'build'
       delete service.build.tags
     }
-    if (service.ports) {
-      service.ports = isolatedPorts(service.ports)
-    }
-    if (service.extra_hosts) {
-      service.extra_hosts = service.extra_hosts.filter((entry) => entry !== 'localhost=172.17.0.1')
+    delete service.labels[DOCKER_ISOLATION_INGRESS_LABEL]
+    if (!networking) {
+      removeLegacyHalLoopbackAlias(service)
     }
   }
   for (const [key, volume] of Object.entries(model.volumes ?? {})) {
@@ -223,5 +238,11 @@ export async function isolateComposeModel(
       throw new Error(`External Compose config or secret ${resource.name} cannot be isolated.`)
     }
   }
-  return [...new Set(externalNetworks)]
+  const subnets = networking ? await configureComposeIngress(model, networking) : {}
+  for (const service of Object.values(model.services)) {
+    if (service.ports) {
+      service.ports = isolatedPorts(service.ports)
+    }
+  }
+  return { externalNetworks: [...new Set(externalNetworks)], subnets }
 }

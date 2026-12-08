@@ -16,12 +16,13 @@ import { hasRemoteFilesystemOwner } from '../ipc/filesystem/access/remote-filesy
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import type { Store } from '../persistence/loading-store/store'
+import { resolveBridgeNetworking, supportsDirectDockerIngress } from './bridge-subnets'
 import { resolveIsolatedCompose, startIsolatedCompose } from './compose'
 import { seedContainerId } from './docker-seed-sources'
 import { generateVolumeSeed, listVolumeSeeds, restoreVolumeSeeds } from './docker-volume-seeds'
 import {
   DOCKER_ISOLATION_BIND_IP,
-  inspectIsolationPorts,
+  inspectIsolationEndpoints,
   listIsolationContainers,
   pruneIsolationNetworks,
   readDocker,
@@ -88,8 +89,10 @@ async function authorizeTarget(
     root,
     primaryCheckout,
     primary: !!gitCheckout && primaryCheckout === root,
+    hal: (await stat(join(root, '.hal.json')).catch(() => undefined))?.isFile() ?? false,
     project,
     marker: join(storageRoot, project),
+    leases: join(storageRoot, 'bridge-leases.json'),
     seeds: join(
       storageRoot,
       'seeds',
@@ -121,13 +124,9 @@ async function getEnabled(workspace: IsolationWorkspace): Promise<boolean> {
 }
 
 async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolationStatus> {
-  const [enabled, manifests, hal] = await Promise.all([
+  const [enabled, manifests] = await Promise.all([
     getEnabled(workspace),
-    discoverIsolationManifests(workspace.root, workspace.primaryCheckout),
-    stat(join(workspace.root, '.hal.json')).then(
-      (info) => info.isFile(),
-      () => false
-    )
+    discoverIsolationManifests(workspace.root, workspace.primaryCheckout)
   ])
   const status: DockerIsolationStatus = {
     primary: workspace.primary,
@@ -138,18 +137,22 @@ async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolatio
     running: false,
     composeFiles: manifests.map(({ file }) => file),
     activeFiles: [],
-    hal,
-    ports: []
+    hal: workspace.hal,
+    ports: [],
+    ingress: [],
+    usesLoopbackFallback: false
   }
   try {
     const docker = await resolveLocalIsolationDocker()
-    const [containers] = await Promise.all([
+    const [containers, , directIngress] = await Promise.all([
       listIsolationContainers(docker, workspace.project),
-      readDocker(docker, ['compose', 'version'])
+      readDocker(docker, ['compose', 'version']),
+      enabled && !workspace.primary ? supportsDirectDockerIngress(docker) : true
     ])
     status.running = containers.some(({ state }) => state === 'running')
     status.activeFiles = [...new Set(containers.map(({ manifest }) => manifest).filter(Boolean))]
-    status.ports = await inspectIsolationPorts(docker, containers)
+    Object.assign(status, await inspectIsolationEndpoints(docker, containers))
+    status.usesLoopbackFallback = !directIngress
   } catch (error) {
     status.supported = false
     status.reason = error instanceof Error ? error.message : String(error)
@@ -194,17 +197,33 @@ async function runStack(
       throw new Error(`Stop ${counterpart} before starting ${file}.`)
     }
   }
-  const fallback = join(manifest.cwd, '.variables.env')
-  const envFile = (await stat(fallback).catch(() => undefined))?.isFile() ? fallback : undefined
-  const model = await resolveIsolatedCompose(docker, {
-    cwd: manifest.cwd,
-    workspaceRoot: workspace.root,
-    project,
-    workspaceProject: workspace.project,
-    files: manifest.files,
-    manifest: file,
-    envFile
-  })
+  const paths = workspace.hal
+    ? ['variables.env', '.variables.env'].map((name) => join(manifest.cwd, name))
+    : []
+  const [available, networking] = await Promise.all([
+    Promise.all(
+      paths.map((path) =>
+        stat(path).then(
+          (info) => info.isFile(),
+          () => false
+        )
+      )
+    ),
+    resolveBridgeNetworking(docker, workspace.leases)
+  ])
+  const model = await resolveIsolatedCompose(
+    docker,
+    {
+      cwd: manifest.cwd,
+      workspaceRoot: workspace.root,
+      project,
+      workspaceProject: workspace.project,
+      files: manifest.files,
+      manifest: file,
+      envFile: paths[available.indexOf(true)]
+    },
+    networking
+  )
   await startIsolatedCompose(
     docker,
     model,

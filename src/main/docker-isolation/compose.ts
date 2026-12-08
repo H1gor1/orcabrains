@@ -11,6 +11,7 @@ import {
   openLocalRegularFile,
   readLocalFileBounded
 } from '../filesystem/local-file-io/local-regular-file-read'
+import type { BridgeNetworking, FixedSubnet } from './bridge-subnets'
 import { isolateComposeModel, type ComposeModel } from './compose-model'
 import { DOCKER_ISOLATION_OWNER_LABEL } from './docker-isolation-resources'
 
@@ -31,6 +32,7 @@ export type IsolationComposeInput = {
 export type ResolvedIsolatedCompose = IsolationComposeInput & {
   model: ComposeModel
   externalNetworks: string[]
+  subnets: Record<string, FixedSubnet>
 }
 
 function composeBase({ cwd, project }: IsolationComposeInput): string[] {
@@ -94,13 +96,21 @@ function requireSuccess(outcome: DockerExecOutcome, step: string): void {
 
 export async function resolveIsolatedCompose(
   docker: string,
-  input: IsolationComposeInput
+  input: IsolationComposeInput,
+  networking?: BridgeNetworking
 ): Promise<ResolvedIsolatedCompose> {
   const manifest = await halManifestWithEnvFallback(input)
   const files = manifest === undefined ? input.files : ['-']
   const config = await execDocker(
     docker,
-    [...composeBase(input), ...files.flatMap((file) => ['-f', file]), 'config', '--format', 'json'],
+    [
+      ...composeBase(input),
+      ...(input.envFile ? ['--env-file', input.envFile] : []),
+      ...files.flatMap((file) => ['-f', file]),
+      'config',
+      '--format',
+      'json'
+    ],
     { cwd: input.cwd, input: manifest, maxOutputBytes: MAX_COMPOSE_BYTES }
   )
   requireSuccess(config, `Cannot resolve ${input.manifest}`)
@@ -110,8 +120,8 @@ export async function resolveIsolatedCompose(
   } catch {
     throw new Error(`Compose returned an incomplete or invalid model for ${input.manifest}.`)
   }
-  const externalNetworks = await isolateComposeModel(model, input)
-  return { ...input, model, externalNetworks }
+  const networks = await isolateComposeModel(model, { ...input, networking })
+  return { ...input, model, ...networks }
 }
 
 async function inspectOwner(
@@ -143,9 +153,10 @@ async function inspectOwner(
 async function ensureExternalNetwork(
   docker: string,
   network: string,
-  owner: string
+  owner: string,
+  subnet?: FixedSubnet
 ): Promise<void> {
-  if (await inspectOwner(docker, 'network', network, owner)) {
+  if (await inspectNetwork(docker, network, owner, subnet)) {
     return
   }
   const created = await execDocker(docker, [
@@ -153,11 +164,46 @@ async function ensureExternalNetwork(
     'create',
     '--label',
     `${DOCKER_ISOLATION_OWNER_LABEL}=${owner}`,
+    ...(subnet
+      ? ['--subnet', subnet.subnet, '--gateway', subnet.gateway, '--ip-range', subnet.ipRange]
+      : []),
     network
   ])
-  if (!created.ok && !(await inspectOwner(docker, 'network', network, owner))) {
+  if (!created.ok && !(await inspectNetwork(docker, network, owner, subnet))) {
     requireSuccess(created, `Cannot create Docker network ${network}`)
   }
+}
+
+async function inspectNetwork(
+  docker: string,
+  name: string,
+  owner: string,
+  subnet?: FixedSubnet
+): Promise<boolean> {
+  const exists = await inspectOwner(docker, 'network', name, owner)
+  if (!exists || !subnet) {
+    return exists
+  }
+  const result = await execDocker(docker, [
+    'network',
+    'inspect',
+    '--format',
+    '{{json .IPAM.Config}}',
+    name
+  ])
+  requireSuccess(result, `Cannot check Docker network addressing for ${name}`)
+  const configs: { Subnet: string; Gateway: string; IPRange: string }[] = JSON.parse(result.stdout)
+  if (
+    !configs?.some(
+      ({ Subnet, Gateway, IPRange }) =>
+        Subnet === subnet.subnet && Gateway === subnet.gateway && IPRange === subnet.ipRange
+    )
+  ) {
+    throw new Error(
+      `Docker network ${name} has different addressing. Use Remove environment… in the Docker panel, then start it again.`
+    )
+  }
+  return true
 }
 
 async function verifyProjectContainers(docker: string, project: string, owner: string) {
@@ -184,7 +230,7 @@ export async function startIsolatedCompose(
   resolved: ResolvedIsolatedCompose,
   beforeStart?: () => Promise<void>
 ) {
-  const { cwd, project, workspaceProject, model, externalNetworks, manifest } = resolved
+  const { cwd, project, workspaceProject, model, externalNetworks, subnets, manifest } = resolved
   await Promise.all([
     verifyProjectContainers(docker, project, workspaceProject),
     ...Object.values(model.volumes ?? {}).map(({ name }) =>
@@ -192,10 +238,12 @@ export async function startIsolatedCompose(
     ),
     ...Object.values(model.networks ?? {})
       .filter(({ external }) => !external)
-      .map(({ name }) => inspectOwner(docker, 'network', name, workspaceProject))
+      .map(({ name }) => inspectNetwork(docker, name, workspaceProject, subnets[name]))
   ])
   await Promise.all(
-    externalNetworks.map((name) => ensureExternalNetwork(docker, name, workspaceProject))
+    externalNetworks.map((name) =>
+      ensureExternalNetwork(docker, name, workspaceProject, subnets[name])
+    )
   )
   await beforeStart?.()
   const result = await execDocker(docker, [...composeBase(resolved), '-f', '-', 'up', '--detach'], {

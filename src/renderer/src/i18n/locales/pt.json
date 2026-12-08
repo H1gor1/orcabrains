@@ -32243,6 +32243,8 @@
       "confirmCleanup": "Remover ambiente",
       "noCompose": "Nenhum arquivo Compose foi encontrado neste espaço de trabalho.",
       "unavailable": "O isolamento do Docker está indisponível.",
+      "ingress": "Endereços de entrada",
+      "loopbackFallback": "Endereços diretos dos contêineres exigem Docker nativo no Linux. Este ambiente usa portas no loopback.",
       "publishedPorts": "Portas publicadas"
     },
     "dockerSeeds": {

@@ -4,6 +4,7 @@ import { basename, join, relative, sep } from 'node:path'
 import {
   discoverWorkspaceComposeFiles,
   groupDiscoveredComposeStacks,
+  hasComposeServices,
   isComposeManifestName,
   sanitizeComposeProjectName
 } from '../docker-services/compose-discovery'
@@ -35,10 +36,23 @@ export async function discoverIsolationManifests(
   root: string,
   primaryCheckout?: string
 ): Promise<IsolationManifest[]> {
-  const discovered = await discoverWorkspaceComposeFiles(
-    root,
-    (name) => isComposeManifestName(name) || halManifest.test(name)
-  )
+  const candidates = await discoverWorkspaceComposeFiles(root, (name) => /\.ya?ml$/i.test(name))
+  const discovered = (
+    await Promise.all(
+      candidates.map(async (candidate) => {
+        const { dirPath, fileName, filePath } = candidate
+        const knownName = isComposeManifestName(fileName) || halManifest.test(fileName)
+        if (dirPath !== root && !knownName) {
+          return null
+        }
+        // A named override can contain only volumes or other top-level sections.
+        return (knownName && /\.override\.ya?ml$/i.test(fileName)) ||
+          (await hasComposeServices(filePath))
+          ? candidate
+          : null
+      })
+    )
+  ).filter((candidate) => candidate !== null)
   const primaryDatabase = primaryCheckout && join(primaryCheckout, generatedDatabaseManifest)
   const workspaceDatabase = join(root, generatedDatabaseManifest)
   if (primaryDatabase && !discovered.some(({ filePath }) => filePath === workspaceDatabase)) {

@@ -1,6 +1,11 @@
 import type { Dirent } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join, relative, resolve } from 'node:path'
+import { isMap, parseDocument } from 'yaml'
+import {
+  openLocalRegularFile,
+  readLocalFileBounded
+} from '../filesystem/local-file-io/local-regular-file-read'
 import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
 
 const IGNORED_SUBDIRS = new Set(['node_modules', '.git', 'target', 'build', 'dist'])
@@ -179,6 +184,21 @@ export async function discoverWorkspaceComposeFiles(
   }
 
   return results
+}
+
+export async function hasComposeServices(filePath: string): Promise<boolean> {
+  try {
+    const { handle, stats } = await openLocalRegularFile(filePath)
+    try {
+      const source = await readLocalFileBounded(handle, 8 * 1024 * 1024, stats.size)
+      const document = parseDocument(source.toString('utf8'))
+      return document.errors.length === 0 && isMap(document.get('services', true))
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return false
+  }
 }
 
 function uniqueProjectName(base: string, usedProjects: Set<string>): string {

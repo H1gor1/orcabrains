@@ -10,6 +10,14 @@ export type DockerIsolationPort = {
   protocol: string
 }
 
+export type DockerIsolationIngress = {
+  service: string
+  ip: string
+  target: number
+  protocol: string
+  url?: string
+}
+
 export type DockerSeedSource = {
   id: string
   name: string
@@ -47,6 +55,8 @@ export type DockerIsolationStatus = {
   activeFiles: string[]
   hal: boolean
   ports: DockerIsolationPort[]
+  ingress: DockerIsolationIngress[]
+  usesLoopbackFallback: boolean
 }
 
 export type DockerIsolationApi = {
