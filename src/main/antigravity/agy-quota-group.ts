@@ -7,6 +7,7 @@ import type {
 import { accountsAfterInOrder } from '../../shared/agent-accounts/next-account-in-order'
 import { normalizeProviderAccountOrder } from '../../shared/agent-accounts/provider-account-order'
 import { cutCooldownResetAt } from '../../shared/settings/host-owned-settings'
+import { isOnwardSwitchCutEligible } from '../providers/accounts/automatic-switch-onward'
 import { readAgyConversationBackend } from './agy-conversation-backend'
 import type { AntigravityAccountVault, StoredAntigravityAccount } from './native-account-store'
 import type { AntigravityNativeCredential } from './native-credential-codec'
@@ -145,7 +146,13 @@ export function readAgySwitchBackups(
     }
   }
   const noBackupReason = pickAutomaticSwitchSkipReason(flags)
-  return { selectedAccountId: vault.selectedAccountId, backups, noBackupReason }
+  return {
+    selectedAccountId: vault.selectedAccountId,
+    selected: source,
+    accountCount: vault.accounts.length,
+    backups,
+    noBackupReason
+  }
 }
 
 export function pickAgySwitchCandidate(
@@ -168,20 +175,15 @@ export function pickAgySwitchCandidate(
   return undefined
 }
 
-export function parseEligibleAgySwitchCut<
-  T extends {
-    id: string
-    record: Pick<AgentSessionRecord, 'launchedAccount' | 'providerHandleChain' | 'accountHome'>
-    cut: {
-      chain: number
-      turnEndedAt: number
-      fence?: number
-      resetsAt?: number
-      turnItemId: string
-    }
-    home: AgentSessionRecord['accountHome']
-  }
->(
+type AgySwitchCutLike = {
+  id: string
+  record: Pick<AgentSessionRecord, 'launchedAccount' | 'providerHandleChain' | 'accountHome'>
+  cut: { chain: number; turnEndedAt: number; fence?: number; resetsAt?: number; turnItemId: string }
+  home: AgentSessionRecord['accountHome']
+  onward?: { accountId: string; signedOutAt: number }
+}
+
+export function parseEligibleAgySwitchCut<T extends AgySwitchCutLike>(
   trigger: T,
   after: number,
   now: number,
@@ -193,13 +195,16 @@ export function parseEligibleAgySwitchCut<
     sameHome: boolean
   }
 ) {
-  const { cut, record } = trigger
+  const { cut, record, onward } = trigger
+  const handledOk = onward
+    ? isOnwardSwitchCutEligible(handled, deps.cutId, onward.accountId)
+    : !handled.has(deps.cutId)
   if (
     cut.chain !== 0 ||
     cut.turnEndedAt <= after ||
     cut.turnEndedAt > now ||
-    cutCooldownResetAt(cut, now) <= now ||
-    handled.has(deps.cutId) ||
+    (!onward && cutCooldownResetAt(cut, now) <= now) ||
+    !handledOk ||
     !deps.source ||
     !deps.sameHome ||
     !deps.isCurrent(trigger)
@@ -221,19 +226,7 @@ export function parseEligibleAgySwitchCut<
   }
 }
 
-export function collectAgyGroupResets<
-  T extends {
-    id: string
-    record: Pick<AgentSessionRecord, 'launchedAccount' | 'providerHandleChain'>
-    cut: {
-      chain: number
-      turnEndedAt: number
-      fence?: number
-      resetsAt?: number
-      turnItemId: string
-    }
-  }
->(
+export function collectAgyGroupResets<T extends Pick<AgySwitchCutLike, 'id' | 'record' | 'cut'>>(
   cuts: readonly T[],
   source: string,
   group: AgyQuotaGroup,
