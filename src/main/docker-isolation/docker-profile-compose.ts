@@ -2,6 +2,7 @@ import { isIPv4 } from 'node:net'
 import { resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import { isMap, isScalar, isSeq, parseDocument, visit } from 'yaml'
+import { appendDatabaseEnv } from './docker-profile-databases'
 import type { ComposeService } from './compose-model'
 import { readProfileFile, readWorkspaceProfileFile } from './docker-profile-files'
 import type { DockerProjectProfile } from './docker-profile-schema'
@@ -14,15 +15,18 @@ export type ComposeProfileInputs = {
 
 export async function readComposeProfileInputs(
   root: string,
-  profile: DockerProjectProfile
+  profile: DockerProjectProfile,
+  databaseEnv?: Record<string, string>
 ): Promise<ComposeProfileInputs> {
   const sources = [
     ...new Set([...(profile.env?.sources ?? []), ...(profile.env ? [profile.env.composeFile] : [])])
   ]
   const files = await Promise.all(sources.map((file) => readWorkspaceProfileFile(root, file)))
+  const base = files.find((file) => file !== undefined)
   return {
     profile,
-    source: files.find((file) => file !== undefined),
+    source:
+      databaseEnv && Object.keys(databaseEnv).length ? appendDatabaseEnv(base, databaseEnv) : base,
     hostAddresses: profileHosts(
       profile,
       files.flatMap((file) => (file === undefined ? [] : [parseEnv(file)]))

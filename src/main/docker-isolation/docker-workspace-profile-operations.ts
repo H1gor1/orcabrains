@@ -1,15 +1,11 @@
 import type { DockerIsolationStatus } from '../../shared/docker-isolation/docker-isolation-contract'
-import {
-  getEnabled,
-  readStatus,
-  workspaceManifests,
-  type IsolationWorkspace
-} from './docker-isolation-workspace'
+import { getEnabled, readStatus, type IsolationWorkspace } from './docker-isolation-workspace'
 import {
   listIsolationContainers,
   inspectIsolationEndpoints,
   resolveLocalIsolationDocker
 } from './docker-isolation-resources'
+import { workspaceManifests } from './docker-workspace-manifests'
 import { buildDatabaseCompose, saveDatabaseSelection } from './docker-profile-databases'
 import { loadDockerProfiles } from './docker-profile-store'
 import { readComposeProfileInputs } from './docker-profile-compose'

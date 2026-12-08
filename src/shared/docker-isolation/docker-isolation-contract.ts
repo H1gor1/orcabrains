@@ -59,6 +59,7 @@ export type DockerIsolationStatus = {
   profileSelection: string
   activeProfile?: string
   profileActions: { id: string; name: string; available: boolean }[]
+  detectedDatabases?: { manifest: string; names: string[]; error?: string }
   databases?: { selected: string[]; choices: { id: string; name: string; group: string }[] }
   health?: DockerIsolationHealth
   ideEnv?: string

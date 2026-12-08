@@ -32524,6 +32524,8 @@
       "actionCompleted": "{{name}} completed",
       "runProfileAction": "Running profile action…",
       "updateDatabases": "Saving database selection…",
+      "detectedDatabases": "Database options for the next start · {{file}} · {{names}}",
+      "noDetectedDatabases": "No profile databases matched {{file}}",
       "publishedPorts": "Published ports"
     },
     "dockerSeeds": {
