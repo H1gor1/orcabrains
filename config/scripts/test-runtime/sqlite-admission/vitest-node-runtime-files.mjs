@@ -10,6 +10,8 @@ const NODE_RUNTIME_INCLUDE = [
   'src/main/bots/tool-relay/bot-tool-relay.test.ts',
   // A failed write must surface as Node's async stream 'error', as on Electron main's stdio.
   'src/renderer/src/components/terminal-pane/pty-transport/input/pty-input-write-queue.test.ts',
+  // Stubs Node's tcp_wrap binding to fail a dial immediately.
+  'src/main/host/pinned-address-fetch.test.ts',
   // Node ws honors options.agent (matching Electron main and orcad); Bun's built-in ws ignores agent.
   'src/shared/network/websocket/env-proxy-websocket-agent.test.ts',
   // Exercises the packaged Node transport and a blocked Node fs stream close.
