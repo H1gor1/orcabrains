@@ -1,22 +1,21 @@
-import { access } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { isMap, isScalar, isSeq, parseDocument, visit } from 'yaml'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   describeDockerDaemonError,
   execDocker,
   type DockerExecOutcome
 } from '../docker-services/docker-cli'
-import { isPathAbsentError } from '../filesystem/local-file-io/filesystem-path-containment'
-import {
-  openLocalRegularFile,
-  readLocalFileBounded
-} from '../filesystem/local-file-io/local-regular-file-read'
 import type { BridgeNetworking, FixedSubnet } from './bridge-subnets'
 import { isolateComposeModel, type ComposeModel } from './compose-model'
+import {
+  remapComposeEnvFile,
+  renderEffectiveEnv,
+  type ComposeProfileInputs
+} from './docker-profile-compose'
+import { writeDockerProfileFile } from './docker-profile-files'
 import { DOCKER_ISOLATION_OWNER_LABEL } from './docker-isolation-resources'
 
 const MAX_COMPOSE_BYTES = 8 * 1024 * 1024
-const MAX_HAL_MANIFEST_BYTES = 512 * 1024
 const START_TIMEOUT_MS = 300_000
 
 export type IsolationComposeInput = {
@@ -26,61 +25,45 @@ export type IsolationComposeInput = {
   project: string
   manifest: string
   files: readonly string[]
-  envFile?: string
+  profile?: ComposeProfileInputs
+  profileStorage?: string
+  primaryCheckout?: string
 }
 
 export type ResolvedIsolatedCompose = IsolationComposeInput & {
   model: ComposeModel
   externalNetworks: string[]
   subnets: Record<string, FixedSubnet>
+  entryIp?: string
+  effectiveEnv?: string
 }
 
 function composeBase({ cwd, project }: IsolationComposeInput): string[] {
   return ['compose', '--project-directory', cwd, '--project-name', project]
 }
 
-async function halManifestWithEnvFallback({ cwd, files, envFile }: IsolationComposeInput) {
-  if (!envFile || files.length !== 1) {
-    return undefined
+async function prepareComposeInputs(input: IsolationComposeInput, staging?: string) {
+  const { profile, files, cwd } = input
+  const rule = profile?.profile.env
+  if (!staging || profile?.source === undefined || !rule) {
+    return { files }
   }
-  const generated = join(cwd, 'variables.env')
-  try {
-    await access(generated)
-    return undefined
-  } catch (error) {
-    if (!isPathAbsentError(error)) {
-      throw error
-    }
+  const envFile = join(staging, 'source.env')
+  await writeDockerProfileFile(envFile, profile.source)
+  const remapped = await Promise.all(
+    files.map((file) => remapComposeEnvFile(file, cwd, rule.composeFile, envFile))
+  )
+  if (remapped.length === 1) {
+    return { files: ['-'], envFile, stdin: remapped[0] }
   }
-  const { handle, stats } = await openLocalRegularFile(files[0])
-  try {
-    const raw = await readLocalFileBounded(handle, MAX_HAL_MANIFEST_BYTES, stats.size)
-    const document = parseDocument(raw.toString('utf8'))
-    if (document.errors.length) {
-      throw new Error(`Invalid YAML in ${files[0]}: ${document.errors[0].message}`)
-    }
-    visit(document, {
-      Pair(_key, pair) {
-        if (!isScalar(pair.key) || pair.key.value !== 'env_file') {
-          return
-        }
-        const entries = isSeq(pair.value) ? pair.value.items : [pair.value]
-        for (const entry of entries) {
-          const path = isMap(entry) ? entry.get('path', true) : entry
-          if (
-            isScalar(path) &&
-            typeof path.value === 'string' &&
-            resolve(cwd, path.value) === generated
-          ) {
-            path.value = envFile
-          }
-        }
-      }
+  const staged = await Promise.all(
+    remapped.map(async (contents, index) => {
+      const file = join(staging, `compose-${index}.yaml`)
+      await writeDockerProfileFile(file, contents)
+      return file
     })
-    return document.toString()
-  } finally {
-    await handle.close()
-  }
+  )
+  return { files: staged, envFile }
 }
 
 function requireSuccess(outcome: DockerExecOutcome, step: string): void {
@@ -94,25 +77,38 @@ function requireSuccess(outcome: DockerExecOutcome, step: string): void {
   }
 }
 
-export async function resolveIsolatedCompose(
-  docker: string,
-  input: IsolationComposeInput,
-  networking?: BridgeNetworking
-): Promise<ResolvedIsolatedCompose> {
-  const manifest = await halManifestWithEnvFallback(input)
-  const files = manifest === undefined ? input.files : ['-']
-  const config = await execDocker(
+async function readComposeConfig(docker: string, input: IsolationComposeInput, staging?: string) {
+  const { files, envFile, stdin } = await prepareComposeInputs(input, staging)
+  return execDocker(
     docker,
     [
       ...composeBase(input),
-      ...(input.envFile ? ['--env-file', input.envFile] : []),
+      ...(envFile ? ['--env-file', envFile] : []),
       ...files.flatMap((file) => ['-f', file]),
       'config',
       '--format',
       'json'
     ],
-    { cwd: input.cwd, input: manifest, maxOutputBytes: MAX_COMPOSE_BYTES }
+    { cwd: input.cwd, input: stdin, maxOutputBytes: MAX_COMPOSE_BYTES }
   )
+}
+
+export async function resolveIsolatedCompose(
+  docker: string,
+  input: IsolationComposeInput,
+  networking?: BridgeNetworking
+): Promise<ResolvedIsolatedCompose> {
+  const { profile, profileStorage } = input
+  let staging: string | undefined
+  if (profile?.source !== undefined && profileStorage) {
+    await mkdir(profileStorage, { recursive: true, mode: 0o700 })
+    staging = await mkdtemp(join(profileStorage, 'config-'))
+  }
+  const config = await readComposeConfig(docker, input, staging).finally(async () => {
+    if (staging) {
+      await rm(staging, { recursive: true, force: true })
+    }
+  })
   requireSuccess(config, `Cannot resolve ${input.manifest}`)
   let model: ComposeModel
   try {
@@ -121,7 +117,11 @@ export async function resolveIsolatedCompose(
     throw new Error(`Compose returned an incomplete or invalid model for ${input.manifest}.`)
   }
   const networks = await isolateComposeModel(model, { ...input, networking })
-  return { ...input, model, ...networks }
+  const effectiveEnv = input.profile && renderEffectiveEnv(input.profile, networks.entryIp)
+  if (effectiveEnv !== undefined && input.profileStorage) {
+    await writeDockerProfileFile(join(input.profileStorage, 'effective.env'), effectiveEnv)
+  }
+  return { ...input, model, ...networks, effectiveEnv }
 }
 
 async function inspectOwner(

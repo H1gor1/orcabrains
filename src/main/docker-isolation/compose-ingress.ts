@@ -7,7 +7,7 @@ import {
 } from './bridge-subnets'
 import type { ComposeModel, ComposeNetwork, ComposeService } from './compose-model'
 import { DOCKER_ISOLATION_INGRESS_LABEL } from './docker-isolation-resources'
-import { halIngressAddresses } from './hal-ingress-addresses'
+import { applyProfileEnv, profileHosts, type ComposeProfileInputs } from './docker-profile-compose'
 
 type Port = NonNullable<ComposeService['ports']>[number]
 type Ingress = { networkKey: string; name: string; ports: Port[]; service: ComposeService }
@@ -60,8 +60,9 @@ function rewriteHostAddresses(service: ComposeService, hosts: string[], address:
 
 export async function configureComposeIngress(
   model: ComposeModel,
-  networking: BridgeNetworking
-): Promise<Record<string, FixedSubnet>> {
+  networking: BridgeNetworking,
+  profile?: ComposeProfileInputs
+): Promise<{ subnets: Record<string, FixedSubnet>; entryIp?: string }> {
   const networks = model.networks ?? {}
   const requests = new Map<string, BridgeRequest>()
   const ingress: Ingress[] = []
@@ -112,10 +113,12 @@ export async function configureComposeIngress(
     }
   }
   const primary = new Map<string, string>()
+  let entryIp: string | undefined
   for (const { networkKey, name, ports, service } of ingress) {
     const network = networks[networkKey].name
     const lease = leases[network]
     const ip = entryAddress(lease.subnet, lease.entries[`${model.name}/${name}`])
+    entryIp ??= ip
     service.networks = {
       ...(service.networks ?? { default: null }),
       [networkKey]: { ...service.networks?.[networkKey], ipv4_address: ip }
@@ -156,7 +159,13 @@ export async function configureComposeIngress(
     'host-gateway',
     'host.docker.internal',
     ...(networking.hostGateway ? [networking.hostGateway] : []),
-    ...halIngressAddresses(services.map(([, service]) => service))
+    ...(profile?.hostAddresses ?? []),
+    ...(profile
+      ? profileHosts(
+          profile.profile,
+          services.flatMap(([, service]) => (service.environment ? [service.environment] : []))
+        )
+      : [])
   ]
   const uniqueHosts = [...new Set(hosts)]
   for (const [, service] of services) {
@@ -165,7 +174,10 @@ export async function configureComposeIngress(
       .find(Boolean)
     if (address) {
       rewriteHostAddresses(service, uniqueHosts, address)
+      if (profile) {
+        applyProfileEnv(service, profile.profile, address)
+      }
     }
   }
-  return subnets
+  return { subnets, entryIp: entryIp ?? primary.values().next().value }
 }

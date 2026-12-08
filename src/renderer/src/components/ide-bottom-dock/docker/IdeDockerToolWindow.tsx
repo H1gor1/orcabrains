@@ -15,15 +15,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { resolveServiceWorkspace } from '@/components/right-sidebar/services/service-workspace'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useTranslate } from '@/i18n/use-translate'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useAppStore } from '@/store'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { DockerIsolationStatus } from '../../../../../shared/docker-isolation/docker-isolation-contract'
 
 import { DockerCleanupButton } from './DockerCleanupButton'
+import { DockerProfiles } from './DockerProfiles'
 import { DockerSeedDialog } from './DockerSeedDialog'
 
 type DockerIsolationBridge = NonNullable<typeof window.api.dockerIsolation>
-type DockerOperation = 'refresh' | 'toggle' | 'up' | 'down' | 'cleanup'
+type DockerOperation = 'refresh' | 'toggle' | 'up' | 'down' | 'cleanup' | 'profile'
 
 function dockerError(error: unknown): string {
   return readIpcErrorDetail(error) ?? String(error)
@@ -106,6 +108,38 @@ function DockerWorkspace({
     return () => controller.abort()
   }, [api, worktreeId, worktreePath])
 
+  useEffect(() => {
+    if (status?.health !== 'checking' || operation) {
+      return
+    }
+    const controller = new AbortController()
+    let pending = false
+    const stopPolling = installWindowVisibilityInterval({
+      intervalMs: 3000,
+      run() {
+        if (pending) {
+          return
+        }
+        pending = true
+        void api
+          .get({ worktreeId, worktreePath })
+          .then((updated) => {
+            if (!controller.signal.aborted) {
+              setStatus((current) => ({ ...updated, ideEnvError: current?.ideEnvError }))
+            }
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            pending = false
+          })
+      }
+    })
+    return () => {
+      controller.abort()
+      stopPolling()
+    }
+  }, [api, worktreeId, worktreePath, status?.health, operation])
+
   async function apply(
     action: DockerOperation,
     invoke: () => Promise<DockerIsolationStatus>,
@@ -137,6 +171,7 @@ function DockerWorkspace({
     toggle: t('ide.dockerIsolation.updating', 'Updating isolation…'),
     up: t('ide.dockerIsolation.starting', 'Starting Compose…'),
     down: t('ide.dockerIsolation.stopping', 'Stopping Compose…'),
+    profile: t('ide.dockerIsolation.profileUpdating', 'Updating Docker profile…'),
     cleanup: t('ide.dockerIsolation.cleaning', 'Removing isolated containers and networks…')
   }
 
@@ -174,6 +209,15 @@ function DockerWorkspace({
           <p role="alert" className="text-xs break-words whitespace-pre-wrap text-destructive">
             {error}
           </p>
+        )}
+        {status && (
+          <DockerProfiles
+            status={status}
+            busy={busy}
+            onChange={(action, selection) =>
+              void apply('profile', () => api.profile({ ...target, action, selection }))
+            }
+          />
         )}
         {status?.supported && status.primary ? (
           <>
@@ -225,22 +269,6 @@ function DockerWorkspace({
                 <Badge variant="secondary">{t('ide.dockerIsolation.running', 'Running')}</Badge>
               )}
             </div>
-            {status.enabled && status.hal && (
-              <div className="max-w-prose space-y-1 text-xs text-muted-foreground">
-                <p>
-                  {t(
-                    'ide.dockerIsolation.halGuidance',
-                    'Start the database and dependencies here, then development or project. The HAL CLI uses the shared environment.'
-                  )}
-                </p>
-                <p>
-                  {t(
-                    'ide.dockerIsolation.halEnv',
-                    'If a Compose file requires variables.env, configure it in this workspace before starting.'
-                  )}
-                </p>
-              </div>
-            )}
             <div className="flex flex-wrap items-center gap-2">
               {file && (status.enabled || status.activeFiles.length > 0) ? (
                 <>

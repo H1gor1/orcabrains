@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chooseBridgeSubnet, type BridgeNetworking } from './bridge-subnets'
 import { isolateComposeModel, type ComposeModel } from './compose-model'
+import { exampleProfile } from './docker-profile.test-fixture'
 
 const options = {
   workspaceRoot: '/workspace',
@@ -10,7 +11,7 @@ const options = {
 }
 
 const networking: BridgeNetworking = {
-  hostGateway: '172.17.0.1',
+  hostGateway: '192.0.2.10',
   allocate: async (requests) =>
     Object.fromEntries(
       requests.map(({ network, entries }) => [
@@ -24,62 +25,63 @@ const networking: BridgeNetworking = {
 }
 
 describe('isolated Compose ingress', () => {
-  it('transforms the resolved HAL model around the gateway container address', async () => {
+  it('transforms the resolved project model around the gateway container address', async () => {
     const model: ComposeModel = {
       name: 'original',
-      networks: { default: { name: 'siganet', external: true } },
+      networks: { default: { name: 'edge-net', external: true } },
       services: {
-        'hal-gateway': {
+        edge: {
           ports: [
             { published: '80', target: 80 },
             { published: '443', target: 443 }
           ],
           networks: { default: null }
         },
-        'hal-keycloak': {
-          command: ['-Dkeycloak.frontendUrl=http://172.19.0.1/auth'],
+        login: {
+          command: ['-Dservice.url=http://198.51.100.20/auth'],
           ports: [{ published: '8080', target: 8080 }]
         },
-        'setup-admin-api': {
+        api: {
           environment: {
-            DOMAIN: '172.19.0.1',
-            HAL_KEYCLOAK_URL: 'http://172.19.0.1/auth',
-            KEYCLOAK_FRONTEND_URL: 'http://172.19.0.1/auth/',
-            OTHER: 'http://172.19.0.123',
+            PUBLIC_ADDRESS: '198.51.100.20',
+            SERVICE_URL: 'http://198.51.100.20/auth',
+            LOGIN_URL: 'http://198.51.100.20/auth/',
+            OTHER: 'http://198.51.100.201',
             UNSET: null
           },
-          extra_hosts: ['localhost=172.19.0.1', 'engine=host-gateway', 'keep=192.0.2.10'],
-          entrypoint: 'start http://172.17.0.1/auth'
+          extra_hosts: ['localhost=198.51.100.20', 'engine=host-gateway', 'keep=203.0.113.9'],
+          entrypoint: 'start http://192.0.2.10/auth'
         }
       }
     }
     const { externalNetworks, subnets } = await isolateComposeModel(model, {
       ...options,
-      networking
+      networking,
+      profile: { profile: exampleProfile, hostAddresses: [] }
     })
-    expect(externalNetworks).toEqual(['orca-workspace-net-siganet-fafe5e78f5bc'])
+    expect(externalNetworks).toEqual(['orca-workspace-net-edge-net-6c4b67d69a90'])
     expect(subnets[externalNetworks[0]]).toEqual({
       subnet: '10.131.27.0/24',
       gateway: '10.131.27.1',
       ipRange: '10.131.27.128/25'
     })
-    expect(model.services['hal-gateway']).toMatchObject({
+    expect(model.services['edge']).toMatchObject({
       ports: [],
       networks: { default: { ipv4_address: '10.131.27.10' } }
     })
-    expect(model.services['hal-keycloak']).toMatchObject({
-      command: ['-Dkeycloak.frontendUrl=http://10.131.27.10/auth'],
+    expect(model.services['login']).toMatchObject({
+      command: ['-Dservice.url=http://10.131.27.10/auth'],
       ports: [{ published: '0', target: 8080, host_ip: '127.0.0.1' }]
     })
-    expect(model.services['setup-admin-api']).toMatchObject({
+    expect(model.services['api']).toMatchObject({
       environment: {
-        DOMAIN: '10.131.27.10',
-        HAL_KEYCLOAK_URL: 'http://10.131.27.10/auth',
-        KEYCLOAK_FRONTEND_URL: 'http://10.131.27.10/auth/',
-        OTHER: 'http://172.19.0.123',
+        PUBLIC_ADDRESS: '10.131.27.10',
+        SERVICE_URL: 'http://10.131.27.10/api',
+        LOGIN_URL: 'http://10.131.27.10/login/',
+        OTHER: 'http://198.51.100.201',
         UNSET: null
       },
-      extra_hosts: ['localhost=10.131.27.10', 'engine=10.131.27.10', 'keep=192.0.2.10'],
+      extra_hosts: ['localhost=10.131.27.10', 'engine=10.131.27.10', 'keep=203.0.113.9'],
       entrypoint: 'start http://10.131.27.10/auth'
     })
   })

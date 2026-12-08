@@ -43,6 +43,8 @@ export type DockerSeedCatalog = {
   seeds: DockerVolumeSeed[]
 }
 
+export type DockerIsolationHealth = 'checking' | 'up' | 'timeout' | 'unavailable'
+
 export type DockerIsolationStatus = {
   primary: boolean
   enabled: boolean
@@ -53,7 +55,12 @@ export type DockerIsolationStatus = {
   running: boolean
   composeFiles: string[]
   activeFiles: string[]
-  hal: boolean
+  profiles: { key: string; name: string }[]
+  profileSelection: string
+  activeProfile?: string
+  health?: DockerIsolationHealth
+  ideEnv?: string
+  ideEnvError?: string
   ports: DockerIsolationPort[]
   ingress: DockerIsolationIngress[]
   usesLoopbackFallback: boolean
@@ -62,6 +69,12 @@ export type DockerIsolationStatus = {
 export type DockerIsolationApi = {
   get(target: DockerIsolationTarget): Promise<DockerIsolationStatus>
   setEnabled(target: DockerIsolationTarget & { enabled: boolean }): Promise<DockerIsolationStatus>
+  profile(
+    request: DockerIsolationTarget & {
+      action: 'select' | 'import' | 'export' | 'restore'
+      selection?: string
+    }
+  ): Promise<DockerIsolationStatus>
   run(
     target: DockerIsolationTarget & {
       file: string

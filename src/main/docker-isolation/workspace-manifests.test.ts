@@ -10,7 +10,7 @@ it('discovers root Compose YAML by its contents and groups the standard override
     const files = {
       'compose.yml': 'services: {web: {image: nginx}}',
       'compose.override.yaml': 'networks: {default: {}}',
-      'docker-dependencies.yml': 'services: {db: {image: redis}}',
+      'docker-services.yml': 'services: {db: {image: redis}}',
       'services-local.yaml': 'services: {cache: {image: redis}}',
       'other.yml': 'services: [postgres]',
       'ci.yaml': 'jobs: {build: {}}'
@@ -23,7 +23,7 @@ it('discovers root Compose YAML by its contents and groups the standard override
       discovered.map(({ file, files }) => [file, files.map((path) => path.slice(root.length + 1))])
     ).toEqual([
       ['compose.yml', ['compose.yml', 'compose.override.yaml']],
-      ['docker-dependencies.yml', ['docker-dependencies.yml']],
+      ['docker-services.yml', ['docker-services.yml']],
       ['services-local.yaml', ['services-local.yaml']]
     ])
   } finally {
