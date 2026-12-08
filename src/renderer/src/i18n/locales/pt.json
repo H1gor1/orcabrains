@@ -32256,6 +32256,12 @@
       "healthUp": "Verificação de saúde aprovada",
       "healthTimeout": "Tempo limite da verificação de saúde atingido",
       "healthUnavailable": "URL da verificação de saúde indisponível",
+      "databases": "Bancos de dados",
+      "saveDatabases": "Salvar seleção",
+      "profileActions": "Ações do perfil",
+      "actionCompleted": "{{name}} concluído",
+      "runProfileAction": "Executando ação do perfil…",
+      "updateDatabases": "Salvando seleção de bancos…",
       "publishedPorts": "Portas publicadas"
     },
     "dockerSeeds": {

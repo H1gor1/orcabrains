@@ -57,6 +57,8 @@ const DATABASE_IPC_CHANNELS = [
 
 const DOCKER_ISOLATION_IPC_CHANNELS = [
   'dockerIsolation:get',
+  'dockerIsolation:action',
+  'dockerIsolation:databases',
   'dockerIsolation:profile',
   'dockerIsolation:setEnabled',
   'dockerIsolation:run',

@@ -76,10 +76,10 @@ export function renderEffectiveEnv(
   inputs: ComposeProfileInputs,
   address?: string
 ): string | undefined {
-  if (inputs.source === undefined || !inputs.profile.env) {
+  if (inputs.source === undefined) {
     return undefined
   }
-  if (!address) {
+  if (!address || !inputs.profile.env) {
     return inputs.source
   }
   const effective = renderIngressEnv(inputs.profile.env.ingress, address)

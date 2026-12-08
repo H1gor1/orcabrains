@@ -45,11 +45,14 @@ function composeBase({ cwd, project }: IsolationComposeInput): string[] {
 async function prepareComposeInputs(input: IsolationComposeInput, staging?: string) {
   const { profile, files, cwd } = input
   const rule = profile?.profile.env
-  if (!staging || profile?.source === undefined || !rule) {
+  if (!staging || profile?.source === undefined) {
     return { files }
   }
   const envFile = join(staging, 'source.env')
   await writeDockerProfileFile(envFile, profile.source)
+  if (!rule) {
+    return { files, envFile }
+  }
   const remapped = await Promise.all(
     files.map((file) => remapComposeEnvFile(file, cwd, rule.composeFile, envFile))
   )

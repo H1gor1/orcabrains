@@ -163,6 +163,17 @@ async function runDatabaseRequest<T>(
   return schema.parse(response.data)
 }
 
+export function executeInstalledMongoCommand(url: string, query: string) {
+  const installation = new DatabaseDriverInstallation(
+    join(app.getPath('userData'), 'database-drivers')
+  )
+  return runDatabaseRequest(
+    installation,
+    { command: 'executeQuery', driver: 'mongodb', url, query, maxRows: 1 },
+    queryResultSchema
+  )
+}
+
 function assertMainFrame(event: IpcMainInvokeEvent): void {
   if (!isTrustedUIRenderer(event.sender) || event.senderFrame !== event.sender.mainFrame) {
     throw new Error('Database tools are available from the main Orca window.')

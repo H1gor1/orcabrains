@@ -20,6 +20,10 @@ import {
   refreshProfileArtifacts,
   runStack
 } from './docker-isolation-workspace'
+import {
+  configureDatabases,
+  invokeDockerProfileAction
+} from './docker-workspace-profile-operations'
 import { readProfileFile, writeDockerProfileFile } from './docker-profile-files'
 import { parseDockerProjectProfile } from './docker-profile-schema'
 import { loadDockerProfiles, saveProfileSelection } from './docker-profile-store'
@@ -73,6 +77,24 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
       }
       return readStatus(workspace)
     })
+  })
+  ipc.handle('dockerIsolation:databases', async (event, input: unknown) => {
+    const { ids, ...target } = targetSchema
+      .unwrap()
+      .extend({
+        ids: z.array(z.string().max(40)).min(1).max(24)
+      })
+      .parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, () => configureDatabases(workspace, ids))
+  })
+  ipc.handle('dockerIsolation:action', async (event, input: unknown) => {
+    const { id, ...target } = targetSchema
+      .unwrap()
+      .extend({ id: z.string().max(64) })
+      .parse(input)
+    const workspace = await authorizeTarget(event, store, target)
+    return changeWorkspace(workspace, () => invokeDockerProfileAction(workspace, id))
   })
   ipc.handle('dockerIsolation:run', async (event, input: unknown) => {
     const { action, file, seeds, seedId, seedService, ...target } = runSchema.parse(input)

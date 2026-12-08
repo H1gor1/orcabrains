@@ -31,6 +31,14 @@ import {
   isolationWorkspaceProject
 } from './workspace-manifests'
 
+import { availableProfileActions } from './docker-profile-actions'
+import {
+  appendDatabaseEnv,
+  buildDatabaseCompose,
+  readDatabaseSelection
+} from './docker-profile-databases'
+import { writeDockerProfileFile } from './docker-profile-files'
+import type { DockerProjectProfile } from './docker-profile-schema'
 import { readComposeProfileInputs } from './docker-profile-compose'
 import { readProfileHealth, resetProfileHealth } from './docker-profile-health'
 import { readGeneratedIdeEnv, syncIdeEnv } from './docker-profile-ide-env'
@@ -78,7 +86,7 @@ export async function authorizeTarget(
   }
 }
 
-type IsolationWorkspace = Awaited<ReturnType<typeof authorizeTarget>>
+export type IsolationWorkspace = Awaited<ReturnType<typeof authorizeTarget>>
 const inFlight = new Set<string>()
 
 export async function changeWorkspace(
@@ -100,16 +108,48 @@ export async function getEnabled(workspace: IsolationWorkspace): Promise<boolean
   return (await stat(workspace.marker).catch(() => undefined))?.isDirectory() ?? false
 }
 
+export async function workspaceManifests(
+  workspace: IsolationWorkspace,
+  profile?: DockerProjectProfile
+) {
+  const manifests = await discoverIsolationManifests(
+    workspace.root,
+    workspace.primaryCheckout,
+    profile
+  )
+  const rule = profile?.databases
+  if (!profile || !rule || manifests.some(({ file }) => file === rule.manifest)) {
+    return { manifests }
+  }
+  let selected = await readDatabaseSelection(workspace.profileStorage, profile.id)
+  let generated: ReturnType<typeof buildDatabaseCompose> | undefined
+  if (selected.length) {
+    try {
+      generated = buildDatabaseCompose(rule, selected)
+    } catch {
+      selected = []
+    }
+  }
+  const file = join(workspace.profileStorage, 'generated-databases.yml')
+  if (generated) {
+    manifests.unshift({ file: rule.manifest, files: [file], cwd: workspace.root })
+  }
+  return {
+    manifests,
+    database: {
+      selected,
+      choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
+    },
+    generated: generated && { file, manifest: rule.manifest, ...generated }
+  }
+}
+
 export async function readStatus(workspace: IsolationWorkspace): Promise<DockerIsolationStatus> {
   const [enabled, profiles] = await Promise.all([
     getEnabled(workspace),
     loadDockerProfiles(workspace.root, workspace.profileSettings)
   ])
-  const manifests = await discoverIsolationManifests(
-    workspace.root,
-    workspace.primaryCheckout,
-    profiles.active
-  )
+  const { manifests, database, generated } = await workspaceManifests(workspace, profiles.active)
   const status: DockerIsolationStatus = {
     primary: workspace.primary,
     enabled,
@@ -122,11 +162,13 @@ export async function readStatus(workspace: IsolationWorkspace): Promise<DockerI
     profiles: profiles.options.map(({ key, profile }) => ({ key, name: profile.name })),
     profileSelection: profiles.selection,
     activeProfile: profiles.active?.name,
+    databases: database,
+    profileActions: [],
     ports: [],
     ingress: [],
     usesLoopbackFallback: false
   }
-  const ideEnv = profiles.active?.ideEnv
+  const ideEnv = generated?.ideEnv ?? profiles.active?.ideEnv
   if (
     workspace.git &&
     ideEnv &&
@@ -145,6 +187,9 @@ export async function readStatus(workspace: IsolationWorkspace): Promise<DockerI
     status.activeFiles = [...new Set(containers.map(({ manifest }) => manifest).filter(Boolean))]
     Object.assign(status, await inspectIsolationEndpoints(docker, containers))
     status.usesLoopbackFallback = !directIngress
+    if (enabled && !workspace.primary) {
+      status.profileActions = availableProfileActions(profiles.active, status.ports)
+    }
     status.health = await readProfileHealth(
       workspace.project,
       workspace.root,
@@ -186,11 +231,7 @@ export async function runStack(
   }
   const profiles = await loadDockerProfiles(workspace.root, workspace.profileSettings)
   const profile = profiles.active
-  const manifests = await discoverIsolationManifests(
-    workspace.root,
-    workspace.primaryCheckout,
-    profile
-  )
+  const { manifests, generated } = await workspaceManifests(workspace, profile)
   const manifest = manifests.find((candidate) => candidate.file === file)
   if (!manifest) {
     throw new Error('The Compose manifest was not found in this workspace.')
@@ -207,6 +248,12 @@ export async function runStack(
     profile ? readComposeProfileInputs(workspace.root, profile) : undefined,
     resolveBridgeNetworking(docker, workspace.leases)
   ])
+  if (generated && inputs) {
+    inputs.source = appendDatabaseEnv(inputs.source, generated.env)
+    if (file === generated.manifest) {
+      await writeDockerProfileFile(generated.file, JSON.stringify(generated.model))
+    }
+  }
   const model = await resolveIsolatedCompose(
     docker,
     {
@@ -235,17 +282,19 @@ export async function refreshProfileArtifacts(
 ): Promise<DockerIsolationStatus> {
   const status = await readStatus(workspace)
   const { active } = await loadDockerProfiles(workspace.root, workspace.profileSettings)
-  if (workspace.git && !workspace.primary && active?.ideEnv && status.supported) {
+  const { generated } = await workspaceManifests(workspace, active)
+  const ideEnv = generated?.ideEnv ?? active?.ideEnv
+  if (workspace.git && !workspace.primary && ideEnv && status.supported) {
     try {
       const generated = await syncIdeEnv(
         workspace.root,
-        active.ideEnv,
+        ideEnv,
         status.ports,
         (status.ingress.find(({ target }) => target === 80 || target === 443) ?? status.ingress[0])
           ?.ip,
         status.running
       )
-      status.ideEnv = generated ? active.ideEnv.output : undefined
+      status.ideEnv = generated ? ideEnv.output : undefined
     } catch (error) {
       status.ideEnvError = error instanceof Error ? error.message : String(error)
     }

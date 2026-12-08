@@ -58,6 +58,8 @@ export type DockerIsolationStatus = {
   profiles: { key: string; name: string }[]
   profileSelection: string
   activeProfile?: string
+  profileActions: { id: string; name: string; available: boolean }[]
+  databases?: { selected: string[]; choices: { id: string; name: string; group: string }[] }
   health?: DockerIsolationHealth
   ideEnv?: string
   ideEnvError?: string
@@ -75,6 +77,8 @@ export type DockerIsolationApi = {
       selection?: string
     }
   ): Promise<DockerIsolationStatus>
+  action(request: DockerIsolationTarget & { id: string }): Promise<DockerIsolationStatus>
+  databases(request: DockerIsolationTarget & { ids: string[] }): Promise<DockerIsolationStatus>
   run(
     target: DockerIsolationTarget & {
       file: string

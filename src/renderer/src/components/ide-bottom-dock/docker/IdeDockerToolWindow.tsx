@@ -21,11 +21,21 @@ import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-wor
 import type { DockerIsolationStatus } from '../../../../../shared/docker-isolation/docker-isolation-contract'
 
 import { DockerCleanupButton } from './DockerCleanupButton'
+import { DockerDatabaseChoices, DockerProfileActions } from './DockerProfileOperations'
+import { DockerEndpoints } from './DockerEndpoints'
 import { DockerProfiles } from './DockerProfiles'
 import { DockerSeedDialog } from './DockerSeedDialog'
 
 type DockerIsolationBridge = NonNullable<typeof window.api.dockerIsolation>
-type DockerOperation = 'refresh' | 'toggle' | 'up' | 'down' | 'cleanup' | 'profile'
+type DockerOperation =
+  | 'refresh'
+  | 'toggle'
+  | 'up'
+  | 'down'
+  | 'cleanup'
+  | 'profile'
+  | 'action'
+  | 'databases'
 
 function dockerError(error: unknown): string {
   return readIpcErrorDetail(error) ?? String(error)
@@ -171,6 +181,8 @@ function DockerWorkspace({
     toggle: t('ide.dockerIsolation.updating', 'Updating isolation…'),
     up: t('ide.dockerIsolation.starting', 'Starting Compose…'),
     down: t('ide.dockerIsolation.stopping', 'Stopping Compose…'),
+    action: t('ide.dockerIsolation.runProfileAction', 'Running profile action…'),
+    databases: t('ide.dockerIsolation.updateDatabases', 'Saving database selection…'),
     profile: t('ide.dockerIsolation.profileUpdating', 'Updating Docker profile…'),
     cleanup: t('ide.dockerIsolation.cleaning', 'Removing isolated containers and networks…')
   }
@@ -219,6 +231,22 @@ function DockerWorkspace({
             }
           />
         )}
+        {status?.supported && status.enabled && !status.primary && status.databases && (
+          <DockerDatabaseChoices
+            key={JSON.stringify([status.activeProfile, status.databases.selected])}
+            database={status.databases}
+            busy={busy || status.activeFiles.length > 0}
+            onSave={(ids) => void apply('databases', () => api.databases({ ...target, ids }))}
+          />
+        )}
+        {status?.profileActions.length ? (
+          <DockerProfileActions
+            key={status.activeProfile}
+            actions={status.profileActions}
+            busy={busy}
+            onAction={(id) => apply('action', () => api.action({ ...target, id }))}
+          />
+        ) : null}
         {status?.supported && status.primary ? (
           <>
             <div className="space-y-1">
@@ -342,35 +370,7 @@ function DockerWorkspace({
                 }
               />
             </div>
-            {status.usesLoopbackFallback && (
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'ide.dockerIsolation.loopbackFallback',
-                  'Direct container addresses require native Docker on Linux. This environment uses loopback ports.'
-                )}
-              </p>
-            )}
-            {status.ingress.length > 0 && (
-              <section className="space-y-1.5">
-                <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  {t('ide.dockerIsolation.ingress', 'Entry addresses')}
-                </h3>
-                <ul className="max-w-md divide-y divide-border rounded-md border border-border text-xs">
-                  {status.ingress.map(({ service, ip, target, protocol, url }) => (
-                    <li
-                      className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-2 py-1 font-mono"
-                      key={JSON.stringify([service, ip, target, protocol])}
-                    >
-                      <span className="break-all">
-                        {service} · {target}/{protocol}
-                      </span>
-                      <span className="text-muted-foreground">{url ?? `${ip}:${target}`}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {status.ports.length > 0 && <DockerPublishedPorts status={status} />}
+            <DockerEndpoints status={status} />
           </>
         ) : status ? (
           <p className="text-xs text-muted-foreground">
@@ -380,31 +380,5 @@ function DockerWorkspace({
         ) : null}
       </div>
     </>
-  )
-}
-
-function DockerPublishedPorts({ status }: { status: DockerIsolationStatus }): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <section className="space-y-1.5">
-      <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {t('ide.dockerIsolation.publishedPorts', 'Published ports')}
-      </h3>
-      <ul className="max-w-md divide-y divide-border rounded-md border border-border text-xs">
-        {status.ports.map(({ service, target, published, protocol }) => (
-          <li
-            className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-2 py-1 font-mono"
-            key={JSON.stringify([service, target, published, protocol])}
-          >
-            <span className="break-all">
-              {service} · {target}/{protocol}
-            </span>
-            <span className="text-muted-foreground">
-              {status.bindIp}:{published}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }

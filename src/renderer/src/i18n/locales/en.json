@@ -32516,6 +32516,12 @@
       "healthUp": "Health check passed",
       "healthTimeout": "Health check timed out",
       "healthUnavailable": "Health check URL unavailable",
+      "databases": "Databases",
+      "saveDatabases": "Save selection",
+      "profileActions": "Profile actions",
+      "actionCompleted": "{{name}} completed",
+      "runProfileAction": "Running profile action…",
+      "updateDatabases": "Saving database selection…",
       "publishedPorts": "Published ports"
     },
     "dockerSeeds": {

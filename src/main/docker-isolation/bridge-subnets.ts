@@ -164,6 +164,24 @@ async function allocateBridges(
   }
   const leases: BridgeLeases = JSON.parse(saved)
   const routeTable: { dst?: string }[] = JSON.parse(routes.stdout)
+  const { leases: updated, requested } = planBridgeLeases(requests, networks, routeTable, leases)
+  await mkdir(dirname(leasesPath), { recursive: true })
+  const temporaryPath = `${leasesPath}.${randomUUID()}.tmp`
+  try {
+    await writeFile(temporaryPath, JSON.stringify(updated), { mode: 0o600, flag: 'wx' })
+    await rename(temporaryPath, leasesPath)
+  } finally {
+    await unlink(temporaryPath).catch(() => undefined)
+  }
+  return requested
+}
+
+export function planBridgeLeases(
+  requests: BridgeRequest[],
+  networks: DockerNetwork[],
+  routeTable: { dst?: string }[],
+  saved: BridgeLeases
+): { leases: BridgeLeases; requested: BridgeLeases } {
   const hostRoutes = routeTable.flatMap(({ dst }) =>
     dst && dst !== 'default' && dst !== '0.0.0.0/0' ? [dst] : []
   )
@@ -173,6 +191,7 @@ async function allocateBridges(
       (IPAM.Config ?? []).flatMap(({ Subnet }) => (Subnet ? [Subnet] : []))
     )
   ]
+  const leases = { ...saved }
   const result: BridgeLeases = {}
   for (const { network, entries } of requests) {
     const previous = leases[network]
@@ -185,7 +204,7 @@ async function allocateBridges(
       previous && (exists || !overlapsSubnet(previous.subnet, taken))
         ? previous.subnet
         : chooseBridgeSubnet(network, taken)
-    const lease = { subnet, entries: previous?.entries ?? {} }
+    const lease = { subnet, entries: { ...previous?.entries } }
     const used = new Set(Object.values(lease.entries))
     for (const entry of entries) {
       if (lease.entries[entry] === undefined) {
@@ -203,13 +222,5 @@ async function allocateBridges(
     leases[network] = lease
     result[network] = lease
   }
-  await mkdir(dirname(leasesPath), { recursive: true })
-  const temporaryPath = `${leasesPath}.${randomUUID()}.tmp`
-  try {
-    await writeFile(temporaryPath, JSON.stringify(leases), { mode: 0o600, flag: 'wx' })
-    await rename(temporaryPath, leasesPath)
-  } finally {
-    await unlink(temporaryPath).catch(() => undefined)
-  }
-  return result
+  return { leases, requested: result }
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { actionSchema, databaseSchema } from './docker-profile-operations-schema'
 
 const ident = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 const safeSegment = /^(?!\.{1,2}$)(?!\.git$)[a-zA-Z0-9_.-]+$/i
@@ -22,11 +23,33 @@ const dockerProfileSchema = z.lazy(() => {
     .string()
     .max(240)
     .regex(/^(?:\{entryIp\}|https?:\/\/\{entryIp\}(?:\/[a-zA-Z0-9_./-]*)?)$/)
+  const ideEnv = z.strictObject({
+    template: path,
+    output: z.string().regex(/^\.[a-zA-Z0-9_.-]+\.orca\.env$/),
+    ingress: z.record(envKey, ingressValue).optional(),
+    ports: z.record(
+      envKey,
+      z.strictObject({
+        service: z
+          .string()
+          .max(128)
+          .regex(/^[a-zA-Z0-9_.-]+$/),
+        target: z.number().int().min(1).max(65535),
+        value: z
+          .string()
+          .max(240)
+          .regex(/^(?:[a-zA-Z0-9_:/.-]|\{host\}|\{port\})+$/)
+          .optional()
+      })
+    )
+  })
   return z.strictObject({
     $schema: z.literal('urn:orcabrains:docker-profile:1').optional(),
     id: z.string().regex(profileId),
     name: z.string().trim().min(1).max(100),
     version: z.literal(1),
+    actions: actionSchema(path, envKey).optional(),
+    databases: databaseSchema(envKey, ideEnv).optional(),
     detect: z.array(path).min(1).max(16).optional(),
     manifests: z
       .strictObject({
@@ -70,28 +93,7 @@ const dockerProfileSchema = z.lazy(() => {
         timeoutMs: z.number().int().min(1).max(600_000)
       })
       .optional(),
-    ideEnv: z
-      .strictObject({
-        template: path,
-        output: z.string().regex(/^\.[a-zA-Z0-9_.-]+\.orca\.env$/),
-        ingress: z.record(envKey, ingressValue).optional(),
-        ports: z.record(
-          envKey,
-          z.strictObject({
-            service: z
-              .string()
-              .max(128)
-              .regex(/^[a-zA-Z0-9_.-]+$/),
-            target: z.number().int().min(1).max(65535),
-            value: z
-              .string()
-              .max(240)
-              .regex(/^(?:[a-zA-Z0-9_:/.-]|\{host\}|\{port\})+$/)
-              .optional()
-          })
-        )
-      })
-      .optional()
+    ideEnv: ideEnv.optional()
   })
 })
 
@@ -116,6 +118,28 @@ export function validateDockerProjectProfile(input: unknown): DockerProjectProfi
       ({ path, message }) => `${path.join('.') || 'profile'}: ${message}`
     )
     throw new Error(`Invalid Docker profile\n${details.join('\n')}`)
+  }
+  const { actions, databases } = checked.data
+  if (actions && new Set(actions.map(({ id }) => id)).size !== actions.length) {
+    throw new Error('Docker action ids must be unique.')
+  }
+  for (const action of actions ?? []) {
+    if (
+      action.kind === 'mongoSet' &&
+      action.followUp &&
+      !actions?.some((item) => item.id === action.followUp && item.kind === 'http')
+    ) {
+      throw new Error('Docker MongoDB follow-up actions must reference an HTTP action.')
+    }
+    if (action.kind === 'http' && action.method === 'GET' && action.body !== undefined) {
+      throw new Error('Docker HTTP GET actions cannot have a body.')
+    }
+  }
+  if (
+    databases &&
+    new Set(databases.choices.map(({ id }) => id)).size !== databases.choices.length
+  ) {
+    throw new Error('Docker database choice ids must be unique.')
   }
   return checked.data
 }
