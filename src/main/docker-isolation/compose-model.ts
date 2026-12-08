@@ -13,6 +13,7 @@ import {
   DOCKER_ISOLATION_MANIFEST_LABEL,
   DOCKER_ISOLATION_OWNER_LABEL
 } from './docker-isolation-resources'
+import type { ManagedBind } from './docker-managed-files'
 import type { ComposeProfileInputs } from './docker-profile-compose'
 
 type Resource = {
@@ -99,7 +100,8 @@ async function isolateMount(
   serviceName: string,
   cwd: string,
   allowedDirs: string[],
-  primaryCheckout?: string
+  primaryCheckout: string | undefined,
+  managedBinds: ManagedBind[]
 ): Promise<void> {
   if (mount.type === 'volume' || mount.type === 'tmpfs' || mount.type === 'image') {
     return
@@ -112,6 +114,22 @@ async function isolateMount(
     throw new Error(`Service ${serviceName} uses bind propagation that crosses isolation.`)
   }
   const canonical = await canonicalBindSource(source)
+  if (
+    managedBinds.some(
+      (bind) =>
+        bind.service === serviceName && bind.target === mount.target && bind.source === source
+    )
+  ) {
+    if (
+      canonical !== source ||
+      !mount.read_only ||
+      mount.bind?.create_host_path !== false ||
+      !(await lstat(source)).isFile()
+    ) {
+      throw new Error(`Service ${serviceName} has an invalid managed Docker file mount.`)
+    }
+    return
+  }
   const scopedSource = isDescendantOrEqualExact(source, cwd)
   const sourceSegments = relative(cwd, source).split(sep)
   const canonicalSegments = relative(cwd, canonical).split(sep)
@@ -162,7 +180,8 @@ export async function isolateComposeModel(
     manifest,
     networking,
     profile,
-    primaryCheckout
+    primaryCheckout,
+    prepareFiles
   }: {
     workspaceRoot: string
     project: string
@@ -171,6 +190,7 @@ export async function isolateComposeModel(
     networking?: BridgeNetworking
     profile?: ComposeProfileInputs
     primaryCheckout?: string
+    prepareFiles?: (model: ComposeModel, entryIp?: string) => Promise<ManagedBind[]>
   }
 ): Promise<{ externalNetworks: string[]; subnets: Record<string, FixedSubnet>; entryIp?: string }> {
   const externalNetworks: string[] = []
@@ -208,6 +228,8 @@ export async function isolateComposeModel(
   const ingress = networking
     ? await configureComposeIngress(model, networking, profile)
     : { subnets: {} }
+  const managedBinds =
+    (await prepareFiles?.(model, 'entryIp' in ingress ? ingress.entryIp : undefined)) ?? []
   for (const [serviceName, service] of Object.entries(model.services)) {
     if (
       service.privileged ||
@@ -231,7 +253,8 @@ export async function isolateComposeModel(
           serviceName,
           workspaceRoot,
           profile?.profile.readOnlyBindDirs ?? [],
-          primaryCheckout
+          primaryCheckout,
+          managedBinds
         )
       )
     )

@@ -61,7 +61,12 @@ export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[])
       : undefined
   }
   const ideEnv = choices.find((choice) => choice.ideEnv)?.ideEnv
-  return { model, env, ideEnv }
+  const generatedFiles = Object.fromEntries(
+    choices.flatMap(({ service }) =>
+      service.generatedFiles ? [[service.name, service.generatedFiles] as const] : []
+    )
+  )
+  return { model, env, ideEnv, generatedFiles }
 }
 
 export function appendDatabaseEnv(

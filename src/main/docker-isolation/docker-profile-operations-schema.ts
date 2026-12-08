@@ -77,7 +77,11 @@ function port() {
   return z.number().int().min(1).max(65535)
 }
 
-export function databaseSchema<T extends z.ZodType>(envKey: ZodString, ideEnv: T) {
+export function databaseSchema<T extends z.ZodType, F extends z.ZodType>(
+  envKey: ZodString,
+  ideEnv: T,
+  generatedFiles: F
+) {
   const overlayKey = envKey.refine(
     (name) => !/^(?:COMPOSE_|DOCKER_)/i.test(name),
     'Use a service environment variable'
@@ -109,6 +113,7 @@ export function databaseSchema<T extends z.ZodType>(envKey: ZodString, ideEnv: T
               .max(255)
               .regex(/^[a-zA-Z0-9_.:/@-]+$/),
             command: z.array(value).max(32).optional(),
+            generatedFiles: generatedFiles.optional(),
             ports: z.array(port().min(1024)).min(1).max(16),
             environment: z.record(envKey, value).optional(),
             volumes: z

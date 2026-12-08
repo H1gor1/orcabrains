@@ -24,6 +24,7 @@ import {
   configureDatabases,
   invokeDockerProfileAction
 } from './docker-workspace-profile-operations'
+import { removeManagedFiles } from './docker-managed-files'
 import { readProfileFile, writeDockerProfileFile } from './docker-profile-files'
 import { parseDockerProjectProfile } from './docker-profile-schema'
 import { loadDockerProfiles, saveProfileSelection } from './docker-profile-store'
@@ -135,6 +136,7 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
         docker,
         await listIsolationContainers(docker, workspace.project)
       )
+      await removeManagedFiles(workspace.profileStorage)
       await pruneIsolationNetworks(docker, workspace.project)
       if (workspace.primary && (await getEnabled(workspace))) {
         await rmdir(workspace.marker)

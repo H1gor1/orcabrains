@@ -31,6 +31,7 @@ import {
   isolationWorkspaceProject
 } from './workspace-manifests'
 
+import { removeManagedFiles } from './docker-managed-files'
 import { availableProfileActions } from './docker-profile-actions'
 import {
   appendDatabaseEnv,
@@ -220,6 +221,7 @@ export async function runStack(
       docker,
       containers.filter((container) => container.project === project)
     )
+    await removeManagedFiles(workspace.profileStorage, project)
     const remaining = await listIsolationContainers(docker, workspace.project)
     await pruneIsolationNetworks(docker, workspace.project, remaining.length ? project : undefined)
     resetProfileHealth(workspace.project)
@@ -265,7 +267,9 @@ export async function runStack(
       manifest: file,
       profile: inputs,
       primaryCheckout: workspace.primaryCheckout,
-      profileStorage: join(workspace.profileStorage, project)
+      profileStorage: join(workspace.profileStorage, project),
+      managedFilesStorage: workspace.profileStorage,
+      generatedFiles: file === generated?.manifest ? generated.generatedFiles : undefined
     },
     networking
   )

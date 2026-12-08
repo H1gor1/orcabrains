@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { generatedFileSchema, managedServiceName } from './docker-managed-file-schema'
 import { actionSchema, databaseSchema } from './docker-profile-operations-schema'
 
 const ident = /^[a-zA-Z_][a-zA-Z0-9_]*$/
@@ -19,6 +20,8 @@ const dockerProfileSchema = z.lazy(() => {
     )
   const names = z.array(segment).max(32)
   const envKey = z.string().max(128).regex(ident)
+  const generatedFile = generatedFileSchema(path, envKey)
+  const generatedFiles = z.array(generatedFile).min(1).max(32)
   const ingressValue = z
     .string()
     .max(240)
@@ -49,7 +52,8 @@ const dockerProfileSchema = z.lazy(() => {
     name: z.string().trim().min(1).max(100),
     version: z.literal(1),
     actions: actionSchema(path, envKey).optional(),
-    databases: databaseSchema(envKey, ideEnv).optional(),
+    databases: databaseSchema(envKey, ideEnv, generatedFiles).optional(),
+    generatedFiles: z.record(z.string().regex(managedServiceName), generatedFiles).optional(),
     detect: z.array(path).min(1).max(16).optional(),
     manifests: z
       .strictObject({
@@ -143,3 +147,7 @@ export function validateDockerProjectProfile(input: unknown): DockerProjectProfi
   }
   return checked.data
 }
+
+export type DockerProfileGeneratedFile = NonNullable<
+  DockerProjectProfile['generatedFiles']
+>[string][number]

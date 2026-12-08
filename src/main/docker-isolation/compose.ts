@@ -12,6 +12,8 @@ import {
   renderEffectiveEnv,
   type ComposeProfileInputs
 } from './docker-profile-compose'
+import { resolveFileVariables } from './docker-managed-file-env'
+import { prepareManagedFiles, type ProfileGeneratedFiles } from './docker-managed-files'
 import { writeDockerProfileFile } from './docker-profile-files'
 import { DOCKER_ISOLATION_OWNER_LABEL } from './docker-isolation-resources'
 
@@ -27,6 +29,8 @@ export type IsolationComposeInput = {
   files: readonly string[]
   profile?: ComposeProfileInputs
   profileStorage?: string
+  managedFilesStorage?: string
+  generatedFiles?: ProfileGeneratedFiles
   primaryCheckout?: string
 }
 
@@ -96,35 +100,76 @@ async function readComposeConfig(docker: string, input: IsolationComposeInput, s
   )
 }
 
+function modelFromConfig(config: DockerExecOutcome, manifest: string): ComposeModel {
+  requireSuccess(config, `Cannot resolve ${manifest}`)
+  try {
+    return JSON.parse(config.stdout)
+  } catch {
+    throw new Error(`Compose returned an incomplete or invalid model for ${manifest}.`)
+  }
+}
+
+function composeGeneratedFiles(input: IsolationComposeInput): ProfileGeneratedFiles {
+  const files = new Map(Object.entries(input.profile?.profile.generatedFiles ?? {}))
+  for (const [service, entries] of Object.entries(input.generatedFiles ?? {})) {
+    files.set(service, [...(files.get(service) ?? []), ...entries])
+  }
+  return Object.fromEntries(files)
+}
+
 export async function resolveIsolatedCompose(
   docker: string,
   input: IsolationComposeInput,
   networking?: BridgeNetworking
 ): Promise<ResolvedIsolatedCompose> {
   const { profile, profileStorage } = input
+  const definitions = composeGeneratedFiles(input)
+  const hasGeneratedFiles = !!Object.keys(definitions).length
+  const storage = input.managedFilesStorage ?? profileStorage
+  if (hasGeneratedFiles && !profileStorage) {
+    throw new Error('Docker profile files require private workspace storage.')
+  }
   let staging: string | undefined
-  if (profile?.source !== undefined && profileStorage) {
+  if (profileStorage && (profile?.source !== undefined || hasGeneratedFiles)) {
     await mkdir(profileStorage, { recursive: true, mode: 0o700 })
     staging = await mkdtemp(join(profileStorage, 'config-'))
   }
-  const config = await readComposeConfig(docker, input, staging).finally(async () => {
+  let generation: string | undefined
+  try {
+    const model = modelFromConfig(await readComposeConfig(docker, input, staging), input.manifest)
+    const prepareFiles =
+      hasGeneratedFiles && staging && storage
+        ? async (resolved: ComposeModel, entryIp?: string) => {
+            const env = profile && renderEffectiveEnv(profile, entryIp)
+            const result = await prepareManagedFiles(
+              resolved,
+              input.workspaceRoot,
+              storage,
+              input.project,
+              definitions,
+              (keys) =>
+                resolveFileVariables(docker, composeBase(input), input.cwd, staging, env, keys)
+            )
+            generation = result.directory
+            return result.binds
+          }
+        : undefined
+    const networks = await isolateComposeModel(model, { ...input, networking, prepareFiles })
+    const effectiveEnv = profile && renderEffectiveEnv(profile, networks.entryIp)
+    if (effectiveEnv !== undefined && profileStorage) {
+      await writeDockerProfileFile(join(profileStorage, 'effective.env'), effectiveEnv)
+    }
+    return { ...input, model, ...networks, effectiveEnv }
+  } catch (error) {
+    if (generation) {
+      await rm(generation, { recursive: true, force: true })
+    }
+    throw error
+  } finally {
     if (staging) {
       await rm(staging, { recursive: true, force: true })
     }
-  })
-  requireSuccess(config, `Cannot resolve ${input.manifest}`)
-  let model: ComposeModel
-  try {
-    model = JSON.parse(config.stdout)
-  } catch {
-    throw new Error(`Compose returned an incomplete or invalid model for ${input.manifest}.`)
   }
-  const networks = await isolateComposeModel(model, { ...input, networking })
-  const effectiveEnv = input.profile && renderEffectiveEnv(input.profile, networks.entryIp)
-  if (effectiveEnv !== undefined && input.profileStorage) {
-    await writeDockerProfileFile(join(input.profileStorage, 'effective.env'), effectiveEnv)
-  }
-  return { ...input, model, ...networks, effectiveEnv }
 }
 
 async function inspectOwner(
