@@ -232,6 +232,7 @@ async function performRuntimeLocalWorktreeCreate<T>(
       worktreePath: candidate.worktreePath,
       created: git.created,
       addResult: git.addResult,
+      ...(git.staleBaseWarning ? { staleBaseWarning: git.staleBaseWarning } : {}),
       ...(base.baseFallback ? { baseFallback: base.baseFallback } : {})
     }
   } finally {

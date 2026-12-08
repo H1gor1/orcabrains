@@ -1,3 +1,6 @@
+// @protected-copy
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import { showNestedWorktreePreservedBranchesToast } from '@/components/sidebar/workspace-actions/deletion/nested-worktree-preserved-branches-toast'
 import {
   parseExecutionHostId,
@@ -30,6 +33,15 @@ export async function dispatchWorktreeRemoval(args: {
   try {
     const result = await requestWorktreeRemoval(args)
     showNestedWorktreePreservedBranchesToast(result?.nestedPreservedBranches)
+    if (result?.savedDetachedBranch) {
+      toast.info(translate('workspaceDeletion.detachedCommitsSaved', 'Detached commits saved'), {
+        description: translate(
+          'workspaceDeletion.detachedCommitsBranch',
+          'The unpushed commits are on the new local branch "{{branch}}".',
+          { branch: result.savedDetachedBranch }
+        )
+      })
+    }
     return result
   } catch (error) {
     if (args.options?.mode === 'forget-local' || !isWorktreeRemovalReplyLost(error)) {

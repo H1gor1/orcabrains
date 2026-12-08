@@ -37,6 +37,13 @@ const GIT_OUTPUT_LOCALE_ENV_ARGS = Object.entries(UNTRANSLATED_GIT_OUTPUT_ENV).m
   ([key, value]) => `${key}=${value}`
 )
 
+function wslOfflineGitPrefix(env: NodeJS.ProcessEnv | undefined): string {
+  return Object.entries(OFFLINE_GIT_ENV)
+    .filter(([key, value]) => env?.[key] === value)
+    .map(([key, value]) => `${key}=${quotePosixShell(value)} `)
+    .join('')
+}
+
 // Override object-store values after login profiles run, appending profile alternates.
 function wslGitObjectStorePrefix(env: NodeJS.ProcessEnv | undefined): string {
   const objectDirectory = env?.GIT_OBJECT_DIRECTORY
@@ -146,7 +153,7 @@ export function resolveCommand(
   // WSL does not inherit unlisted Windows env vars; carry locale pins in the command.
   const localePrefix =
     command === 'git'
-      ? `${GIT_OUTPUT_LOCALE_SHELL_PREFIX} ${wslGitObjectStorePrefix(options.env)}`
+      ? `${GIT_OUTPUT_LOCALE_SHELL_PREFIX} ${wslOfflineGitPrefix(options.env)}${wslGitObjectStorePrefix(options.env)}`
       : ''
   const editorPrefix =
     command === 'git' && options.env?.GIT_EDITOR !== undefined

@@ -26410,7 +26410,9 @@
     "moreActions": "More force delete options",
     "moreBranchActions": "More branch delete options",
     "alwaysForceDeleteBranches": "Always delete preserved branches",
-    "alwaysForceDeleteBranchesDescription": "Applies to branches kept after future workspace deletions."
+    "alwaysForceDeleteBranchesDescription": "Applies to branches kept after future workspace deletions.",
+    "detachedCommitsSaved": "Detached commits saved",
+    "detachedCommitsBranch": "The unpushed commits are on the new local branch \"{{branch}}\"."
   },
   "worktree": {
     "setupTrust": {

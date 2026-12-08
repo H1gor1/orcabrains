@@ -9,6 +9,7 @@ import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import { runWithGitReadCacheInvalidation } from '../../source-control/git-read-cache-invalidation'
 import { deleteBranchAfterWorktreeRemoval } from './worktree-branch-removal'
+import { preserveDetachedHeadBeforeWorktreeRemoval } from './detached-worktree-head-preservation'
 import { invalidateWslLinkedWorktreeGitRouting } from '../../command-runner/host-routing/wsl-linked-worktree-git-routing'
 
 import {
@@ -105,9 +106,16 @@ async function performRemoveWorktree(
     args.push('--force')
   }
   args.push(worktreePath)
-  await runUnderWorktreeDeleteLimit(async () => {
+  const savedDetachedBranch = await runUnderWorktreeDeleteLimit(async () => {
     // Inside the slot: a checkout swapped in while this request queued must still be refused.
     await options.beforeCheckoutDelete?.()
+    // Save the ref before Git can deregister the checkout, including interrupted deletes.
+    const savedBranch =
+      !branchName && branchHead && !options.forceBranchDelete
+        ? await runKeyedSerializedOperation(branchCleanupQueueByRepo, repoPath, () =>
+            preserveDetachedHeadBeforeWorktreeRemoval(repoPath, worktreePath, branchHead, options)
+          )
+        : undefined
     if (usesNativeWindowsRemoval(worktreePath, options)) {
       await removeWindowsCheckout(repoPath, worktreePath, force, {
         ...options,
@@ -126,10 +134,11 @@ async function performRemoveWorktree(
       await gitExecFileAsync(args, execOptions)
       await removeCheckoutLeftByGit(worktreePath, options)
     }
+    return savedBranch
   })
 
   if (!branchName) {
-    return {}
+    return savedDetachedBranch ? { savedDetachedBranch } : {}
   }
   if (options.deleteBranch === false) {
     return {}
