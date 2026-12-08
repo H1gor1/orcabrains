@@ -89,6 +89,10 @@ Em projetos HAL, suba primeiro `docker-database.yml`, depois `docker-dependencie
 
 Use **Remover ambiente…** antes de excluir a worktree para remover seus containers e redes. Os volumes nomeados começam vazios e são preservados entre execuções. O painel requer Docker Compose v2 e um daemon acessível pelo socket local do desktop.
 
+Com um perfil Docker ativo, o Orca usa o primeiro arquivo disponível em `env.sources` como base. Quando a lista não fornece um arquivo, usa `env.composeFile` se ele existir. Os demais arquivos ajudam a reconhecer endereços legados, sem mesclar seus valores com a base. Em seguida, o Orca aplica a configuração de banco do perfil em todas as stacks da worktree e, por último, os valores de entrada isolada. As variáveis explícitas de cada serviço mantêm a precedência do Docker Compose sobre seu env file.
+
+Se a worktree já fornece um manifesto de banco ou um alias declarado no perfil, o painel lista os bancos detectados pelos nomes de serviço para a próxima inicialização. Sem esse manifesto, vale a seleção salva no painel. Clique em **Iniciar** na stack para que o Compose aplique alterações de configuração aos contêineres afetados.
+
 Em **Seeds de volumes…**, escolha um container local e marque os volumes que quer copiar. **Gerar seed** e **Atualizar seed** param temporariamente o container se ele estiver rodando. O painel tenta religá-lo mesmo se a cópia falhar. O seed anterior só é substituído depois de copiar todos os volumes e religar a origem, quando necessário.
 
 Na worktree, selecione o arquivo Compose e use **Iniciar com seed**. O serviço de destino deve declarar volumes nomeados nos mesmos caminhos de montagem e os volumes da worktree devem ser novos. Isso vale para bancos e para outros serviços. Para bancos, selecione juntos os volumes de dados e logs e use a mesma versão da imagem entre origem e destino. A cópia usa volumes do driver local padrão em modo de containers Linux. Cada worktree mantém seus dados quando o seed é atualizado.

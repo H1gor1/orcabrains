@@ -4,6 +4,15 @@ import { readProfileFile, writeDockerProfileFile } from './docker-profile-files'
 
 export type DatabaseProfile = NonNullable<DockerProjectProfile['databases']>
 
+type DatabaseChoice = DatabaseProfile['choices'][number]
+
+export function databaseProfileConfiguration(choices: DatabaseChoice[]) {
+  return {
+    env: Object.fromEntries(choices.flatMap(({ env }) => Object.entries(env ?? {}))),
+    ideEnv: choices.find((choice) => choice.ideEnv)?.ideEnv
+  }
+}
+
 export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[]) {
   if (!selection.length || new Set(selection).size !== selection.length) {
     throw new Error('Select at least one database without duplicates.')
@@ -20,13 +29,11 @@ export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[])
     throw new Error('Select only one database from each group.')
   }
   const volumes = new Map<string, null>()
-  const env: Record<string, string> = {}
   const services = Object.fromEntries(
-    choices.map(({ service, requiresGroup, env: values }) => {
+    choices.map(({ service, requiresGroup }) => {
       if (requiresGroup && !groups.has(requiresGroup)) {
         throw new Error(`Select a database from ${requiresGroup} with ${service.name}.`)
       }
-      Object.assign(env, values)
       const mounts = service.volumes.map(({ name, target }) => {
         const source = name.replace(/\{([a-z][a-z0-9_-]*)\}/g, (_, group: string) => {
           const id = groups.get(group)
@@ -60,13 +67,12 @@ export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[])
       ? { default: { name: rule.externalNetwork, external: true } }
       : undefined
   }
-  const ideEnv = choices.find((choice) => choice.ideEnv)?.ideEnv
   const generatedFiles = Object.fromEntries(
     choices.flatMap(({ service }) =>
       service.generatedFiles ? [[service.name, service.generatedFiles] as const] : []
     )
   )
-  return { model, env, ideEnv, generatedFiles }
+  return { model, ...databaseProfileConfiguration(choices), generatedFiles }
 }
 
 export function appendDatabaseEnv(
