@@ -72,6 +72,7 @@ export function nativeChatWriteMountAdapters(
             mountFixture<Parameters<typeof persist>[0]>({
               client,
               agent: 'claude',
+              sessionId: 'chat-1',
               picks: name === 'empty' ? [] : [{ modelId: 'opus', optionId: 'model', value: 'opus' }]
             })
           ).then((value: unknown) => {
