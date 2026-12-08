@@ -5,12 +5,14 @@ import { z } from 'zod'
 import type {
   DockerSeedCatalog,
   DockerSeedSource,
+  DockerSeedSelection,
   DockerVolumeSeed
 } from '../../shared/docker-isolation/docker-isolation-contract'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 import type { ResolvedIsolatedCompose } from './compose'
 import { readDocker } from './docker-isolation-resources'
+import { planSeedRestore } from './docker-seed-destinations'
 import { listSeedSources, withSeedSourceStopped } from './docker-seed-sources'
 import {
   assertVolumeAvailable,
@@ -35,7 +37,7 @@ const seedSchema = z.lazy(() =>
   })
 )
 const catalogSchema = z.lazy(() => z.array(seedSchema))
-type VolumeSeedRecord = z.infer<typeof seedSchema>
+export type VolumeSeedRecord = z.infer<typeof seedSchema>
 
 async function seedCatalogPath(docker: string, directory: string): Promise<string> {
   const engine = await readDocker(docker, ['info', '--format', '{{.ID}}/{{.OSType}}'])
@@ -181,85 +183,18 @@ export async function generateVolumeSeed(
   )
 }
 
-function resolveSeedDestinations(
-  seed: VolumeSeedRecord,
-  resolved: ResolvedIsolatedCompose,
-  serviceName?: string
-) {
-  const required = new Set(seed.mounts.map(({ target }) => target))
-  const candidates = Object.entries(resolved.model.services).flatMap(([name, service]) => {
-    const named = new Map(
-      (service.volumes ?? []).flatMap((mount) => {
-        const resource = mount.source && resolved.model.volumes?.[mount.source]
-        return mount.target &&
-          mount.type === 'volume' &&
-          mount.source &&
-          resource &&
-          !mount.volume?.subpath
-          ? [[mount.target, { key: mount.source, resource }] as const]
-          : []
-      })
-    )
-    return [...required].every((target) => named.has(target))
-      ? [{ name, named, image: service.image }]
-      : []
-  })
-  const matchingService = candidates.find(
-    ({ name }) => name === (serviceName ?? seed.service ?? seed.name)
-  )
-  const matchingImages = candidates.filter(({ image }) => image === seed.image)
-  const selected = serviceName
-    ? matchingService
-    : (matchingService ??
-      (matchingImages.length === 1 ? matchingImages[0] : undefined) ??
-      (candidates.length === 1 ? candidates[0] : undefined))
-  if (!selected) {
-    throw new Error(
-      candidates.length && !serviceName
-        ? `Choose the destination Compose service: ${candidates.map(({ name }) => name).join(', ')}.`
-        : 'This Compose file has no service with matching named volume mounts for the seed.'
-    )
-  }
-  const destinations = new Map<string, { source: string; labels: Record<string, string> }>()
-  for (const mount of seed.mounts) {
-    const destination = selected.named.get(mount.target)
-    if (!destination) {
-      throw new Error(`The destination for ${mount.target} is missing.`)
-    }
-    const existing = destinations.get(destination.resource.name)
-    if (existing && existing.source !== mount.volume) {
-      throw new Error('Several seed volumes would write to the same destination volume.')
-    }
-    destinations.set(destination.resource.name, {
-      source: mount.volume,
-      labels: {
-        ...destination.resource.labels,
-        'com.docker.compose.project': resolved.project,
-        'com.docker.compose.volume': destination.key
-      }
-    })
-  }
-  return destinations
-}
-
-export async function restoreVolumeSeed(
+export async function restoreVolumeSeeds(
   docker: string,
   directory: string,
-  id: string,
-  resolved: ResolvedIsolatedCompose,
-  serviceName?: string
+  selections: DockerSeedSelection[],
+  resolved: ResolvedIsolatedCompose
 ): Promise<void> {
   const path = await seedCatalogPath(docker, directory)
   await withFileTransactionLock(path, async () => {
-    const record = (await readCatalog(path)).find((seed) => seed.id === id)
-    if (!record) {
-      throw new Error('The selected Docker seed is no longer available.')
-    }
-    const destinations = resolveSeedDestinations(record, resolved, serviceName)
-    for (const [name, { source }] of destinations) {
+    const destinations = planSeedRestore(await readCatalog(path), selections, resolved)
+    for (const [name, { source, generation }] of destinations) {
       if (
-        (await inspectSeedVolume(docker, source))?.Labels?.[DOCKER_SEED_VOLUME_LABEL] !==
-        record.generation
+        (await inspectSeedVolume(docker, source))?.Labels?.[DOCKER_SEED_VOLUME_LABEL] !== generation
       ) {
         throw new Error('A volume belonging to the selected Docker seed is missing.')
       }
@@ -272,13 +207,13 @@ export async function restoreVolumeSeed(
     const restoredBy = randomUUID()
     const created: string[] = []
     try {
-      for (const [name, { source, labels }] of destinations) {
+      for (const [name, { source, labels, generation }] of destinations) {
         await createCopyVolume(docker, name, { ...labels, [DOCKER_SEED_VOLUME_LABEL]: restoredBy })
         created.push(name)
         await copyDockerVolume(docker, source, name)
         if (
           (await inspectSeedVolume(docker, source))?.Labels?.[DOCKER_SEED_VOLUME_LABEL] !==
-          record.generation
+          generation
         ) {
           throw new Error(
             'A volume belonging to the selected Docker seed disappeared during the copy.'

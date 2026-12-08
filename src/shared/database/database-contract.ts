@@ -27,6 +27,8 @@ export type DatabaseQueryResult = {
   truncated: boolean
 }
 
+export type DatabaseSchemaResult = DatabaseQueryResult & { database?: string }
+
 export type DatabaseConnectionProfile = {
   id: string
   name: string
@@ -76,7 +78,7 @@ export type DatabaseApi = {
     request: DatabaseGridTarget & { changes: DatabaseGridChange[]; revision: string }
   ): Promise<{ changed: number }>
   testConnection(request: { driver: DatabaseDriverId; url: string }): Promise<{ version: string }>
-  inspectSchema(request: { driver: DatabaseDriverId; url: string }): Promise<DatabaseQueryResult>
+  inspectSchema(request: { driver: DatabaseDriverId; url: string }): Promise<DatabaseSchemaResult>
   executeQuery(request: {
     driver: DatabaseDriverId
     url: string

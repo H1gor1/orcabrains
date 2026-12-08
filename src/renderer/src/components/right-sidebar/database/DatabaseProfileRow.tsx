@@ -15,7 +15,7 @@ import type {
   DatabaseConnectionProfile,
   DatabaseDriver,
   DatabaseGridRelation,
-  DatabaseQueryResult
+  DatabaseSchemaResult
 } from '../../../../../shared/database/database-contract'
 import { DatabasePendingStatus } from './DatabasePendingStatus'
 
@@ -37,7 +37,7 @@ export function DatabaseProfileRow({
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<DatabaseQueryResult>()
+  const [result, setResult] = useState<DatabaseSchemaResult>()
   const [error, setError] = useState<string>()
   const installed = driver?.status === 'installed'
   async function refresh(): Promise<void> {
@@ -130,7 +130,13 @@ export function DatabaseProfileRow({
             {error}
           </p>
         )}
-        {result && <DatabaseObjects result={result} onBrowse={onBrowse} />}
+        {result && (
+          <DatabaseObjects
+            result={result}
+            onBrowse={onBrowse}
+            onEdit={() => void onOpen(profile, 'edit')}
+          />
+        )}
       </CollapsibleContent>
     </Collapsible>
   )
@@ -138,32 +144,48 @@ export function DatabaseProfileRow({
 
 function DatabaseObjects({
   result,
-  onBrowse
+  onBrowse,
+  onEdit
 }: {
-  result: DatabaseQueryResult
+  result: DatabaseSchemaResult
   onBrowse: (relation: DatabaseGridRelation) => void
+  onEdit: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const schemas = new Map<string, Map<string, { name: string; type: string; identity?: string }>>()
   for (const [schema, name, type, identity] of result.rows) {
-    if (schema === null || name === null) {
+    if (schema === null) {
       continue
     }
     const objects = schemas.get(schema) ?? new Map()
-    objects.set(JSON.stringify([name, type, identity]), {
-      name,
-      type: type ?? '',
-      identity: identity ?? undefined
-    })
+    if (name !== null) {
+      objects.set(JSON.stringify([name, type, identity]), {
+        name,
+        type: type ?? '',
+        identity: identity ?? undefined
+      })
+    }
     schemas.set(schema, objects)
   }
   return (
     <>
+      {result.database && (
+        <p className="truncate px-1 py-1 text-xs text-muted-foreground" title={result.database}>
+          {t('ide.database.connectedDatabase', 'Connected database: {{database}}', {
+            database: result.database
+          })}
+        </p>
+      )}
       {Array.from(schemas, ([schema, objects]) => (
         <details key={schema} className="min-w-0">
           <summary className="cursor-pointer truncate px-1 py-1 text-xs font-medium" title={schema}>
             {schema}
           </summary>
+          {!objects.size && (
+            <p className="px-1 py-1 pl-3 text-xs text-muted-foreground">
+              {t('ide.database.emptySchema', 'No accessible objects in this schema.')}
+            </p>
+          )}
           <ul className="space-y-1 pl-3">
             {Array.from(objects, ([key, item]) => (
               <li key={key}>
@@ -186,6 +208,11 @@ function DatabaseObjects({
         <p className="px-1 py-1 text-xs text-muted-foreground">
           {t('ide.database.emptyObjects', 'No database objects found.')}
         </p>
+      )}
+      {result.database && !result.rows.some(([, name]) => name !== null) && (
+        <Button variant="ghost" size="xs" onClick={onEdit}>
+          {t('ide.database.editConnection', 'Edit connection')}
+        </Button>
       )}
       {result.truncated && (
         <p className="px-1 py-1 text-xs text-muted-foreground">

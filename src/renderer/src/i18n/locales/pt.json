@@ -32168,6 +32168,8 @@
       "databaseName": "Banco de dados",
       "editConnection": "Editar conexão",
       "emptyConnections": "Adicione uma conexão para navegar pelos esquemas e executar consultas.",
+      "connectedDatabase": "Banco conectado: {{database}}",
+      "emptySchema": "Nenhum objeto acessível neste schema.",
       "emptyObjects": "Nenhum objeto encontrado.",
       "host": "Servidor",
       "newConnection": "Nova conexão",
@@ -32258,7 +32260,8 @@
       "update": "Atualizar seed",
       "generate": "Gerar seed",
       "saved": "Seeds salvos",
-      "start": "Iniciar {{file}} com seed",
+      "serviceForSeed": "Serviço de destino do seed {{seed}}",
+      "start": "Iniciar {{file}} com os seeds selecionados",
       "service": "Serviço de destino (opcional)",
       "startUnavailable": "Ative o isolamento e selecione uma stack Compose parada com volumes novos para usar um seed."
     },

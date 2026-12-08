@@ -32520,7 +32520,8 @@
       "update": "Update seed",
       "generate": "Generate seed",
       "saved": "Saved seeds",
-      "start": "Start {{file}} with seed",
+      "serviceForSeed": "Destination service for {{seed}}",
+      "start": "Start {{file}} with selected seeds",
       "service": "Destination service (optional)",
       "startUnavailable": "Enable isolation and select a stopped Compose stack with fresh volumes to use a seed."
     },
@@ -32687,6 +32688,8 @@
       "databaseName": "Database",
       "editConnection": "Edit connection",
       "emptyConnections": "Add a connection to browse schemas and run queries.",
+      "connectedDatabase": "Connected database: {{database}}",
+      "emptySchema": "No accessible objects in this schema.",
       "emptyObjects": "No database objects found.",
       "host": "Host",
       "newConnection": "New connection",

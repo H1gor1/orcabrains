@@ -7,13 +7,14 @@ import { readDocker } from './docker-isolation-resources'
 
 export const seedContainerId = /^[a-f0-9]{64}$/
 
-const sourceFormat = `{"Id":{{json .Id}},"Name":{{json .Name}},"Image":{{json .Config.Image}},"State":{{json .State}},"Mounts":{{json .Mounts}},"HostMounts":{{json (index .HostConfig "Mounts")}},"AutoRemove":{{json .HostConfig.AutoRemove}},"StopTimeout":{{json (index .Config "StopTimeout")}},"Service":{{json (index .Config.Labels "com.docker.compose.service")}},"WorkingDir":{{json (index .Config.Labels "com.docker.compose.project.working_dir")}},"Helper":{{json (index .Config.Labels "${DOCKER_SEED_VOLUME_LABEL}")}}}`
+const sourceFormat = `{"Id":{{json .Id}},"Name":{{json .Name}},"Image":{{json .Config.Image}},"Command":{{json .Config.Cmd}},"State":{{json .State}},"Mounts":{{json .Mounts}},"HostMounts":{{json (index .HostConfig "Mounts")}},"AutoRemove":{{json .HostConfig.AutoRemove}},"StopTimeout":{{json (index .Config "StopTimeout")}},"Service":{{json (index .Config.Labels "com.docker.compose.service")}},"WorkingDir":{{json (index .Config.Labels "com.docker.compose.project.working_dir")}},"Helper":{{json (index .Config.Labels "${DOCKER_SEED_VOLUME_LABEL}")}}}`
 
 const sourceSchema = z.lazy(() =>
   z.object({
     Id: z.string().regex(seedContainerId),
     Name: z.string(),
     Image: z.string(),
+    Command: z.array(z.string()).nullable(),
     State: z.object({ Status: z.string(), ExitCode: z.number(), OOMKilled: z.boolean() }),
     Mounts: z
       .array(
@@ -124,6 +125,47 @@ async function inspectContainer(docker: string, id: string): Promise<Container> 
   )
 }
 
+function wrapsMongod(container: Container): boolean {
+  const [shell, option, script] = container.Command ?? []
+  return Boolean(
+    shell &&
+    /(?:^|\/)(?:ba)?sh$/.test(shell) &&
+    option === '-c' &&
+    script &&
+    /\bdocker-entrypoint\.sh\s+mongod\b/.test(script) &&
+    listMounts(container).some(({ target }) => target === '/data/db')
+  )
+}
+
+async function stopSeedSource(
+  docker: string,
+  container: Container,
+  wrappedMongo: boolean
+): Promise<void> {
+  const grace = Math.max(120, container.StopTimeout ?? 0)
+  const timeout = (grace + 30) * 1000
+  if (wrappedMongo) {
+    // A shell wrapper can swallow Docker's stop signal before it reaches mongod.
+    await readDocker(docker, [
+      'container',
+      'exec',
+      container.Id,
+      'sh',
+      '-c',
+      `pid=$(pgrep -x mongod) || exit 1
+case "$pid" in ''|*[!0-9]*) echo 'Expected exactly one mongod process.' >&2; exit 1;; esac
+if tr '\\000' '\\n' < "/proc/$pid/cmdline" | grep -Fxq -- --fork; then
+  echo 'MongoDB is still initializing. Try again after it starts.' >&2
+  exit 1
+fi
+kill -TERM "$pid"`
+    ])
+    await readDocker(docker, ['container', 'wait', container.Id], timeout)
+    return
+  }
+  await readDocker(docker, ['container', 'stop', '--time', String(grace), container.Id], timeout)
+}
+
 export async function withSeedSourceStopped(
   docker: string,
   source: DockerSeedSource,
@@ -137,22 +179,21 @@ export async function withSeedSourceStopped(
     )
   }
   let failure: { error: unknown } | undefined
+  const wrappedMongo = wrapsMongod(current)
   try {
     if (source.running) {
-      const grace = Math.max(120, current.StopTimeout ?? 0)
-      await readDocker(
-        docker,
-        ['container', 'stop', '--time', String(grace), source.id],
-        (grace + 30) * 1000
-      )
+      await stopSeedSource(docker, current, wrappedMongo)
     }
-    const stopped = await inspectContainer(docker, source.id)
-    if (
-      !['exited', 'created'].includes(stopped.State.Status) ||
-      stopped.State.OOMKilled ||
-      ![0, 143].includes(stopped.State.ExitCode)
-    ) {
-      throw new Error(`Container ${source.name} did not shut down cleanly.`)
+    const { State: state } = await inspectContainer(docker, source.id)
+    const cleanExit = state.ExitCode === 0 || (!wrappedMongo && state.ExitCode === 143)
+    if (!['exited', 'created'].includes(state.Status) || state.OOMKilled || !cleanExit) {
+      const reason = state.OOMKilled
+        ? 'out of memory'
+        : `state ${state.Status}, exit code ${state.ExitCode}`
+      const retry = source.running
+        ? ''
+        : ' Start the source, wait for it to be ready, then generate the seed again.'
+      throw new Error(`Container ${source.name} did not shut down cleanly (${reason}).${retry}`)
     }
     await capture()
   } catch (error) {
