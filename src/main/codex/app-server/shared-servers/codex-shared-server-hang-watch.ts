@@ -9,7 +9,8 @@ export const CODEX_SHARED_SERVER_HUNG_MS = 120_000
  *  outstanding while no frame arrives. Its chats end as an unexpected exit and each reconnects
  *  to a fresh server on its next message. */
 export function retiringHungCodexServers(
-  connect: typeof spawnCodexAppServerConnection
+  connect: typeof spawnCodexAppServerConnection,
+  retire: (method: string) => void
 ): typeof spawnCodexAppServerConnection {
   return async (launch, handlers = {}, spawnImpl) => {
     let frames = 0
@@ -34,10 +35,7 @@ export function retiringHungCodexServers(
       const framesBefore = frames
       const timer = setTimeout(() => {
         if (frames === framesBefore && !connection.closed) {
-          console.warn(
-            `[codex-shared-server] pid ${connection.pid ?? '?'} answered nothing for ${CODEX_SHARED_SERVER_HUNG_MS} ms after ${method}; retiring it`
-          )
-          void connection.close()
+          retire(method)
         }
       }, CODEX_SHARED_SERVER_HUNG_MS)
       timer.unref?.()

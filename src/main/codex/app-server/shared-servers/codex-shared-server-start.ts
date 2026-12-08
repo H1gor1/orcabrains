@@ -4,6 +4,8 @@ import type { KeptProviderRelay } from '../../../provider-relay/app-provider-rel
 import type { CodexSharedServer } from './codex-shared-server'
 import { codexFrameThreadId } from './codex-shared-server-frames'
 import { readProcessStartTimeMs } from '../../../runtime/agent-session/ownership/agent-session-process-identity-probe'
+import { retiringHungCodexServers } from './codex-shared-server-hang-watch'
+import { retireUnansweredCodexServer } from './codex-shared-server-unanswered'
 
 const INITIALIZE_TIMEOUT_MS = 15_000
 
@@ -35,24 +37,42 @@ export const REBUILT_BY_RESUME: ReadonlySet<string> = new Set([
  */
 export async function startCodexSharedServer(
   server: CodexSharedServer,
-  connect: typeof spawnCodexAppServerConnection,
+  open: typeof spawnCodexAppServerConnection,
   relayed: CodexSharedServerRelayed | undefined
 ): Promise<void> {
+  const connect = retiringHungCodexServers(open, (method) =>
+    retireUnansweredCodexServer(server, method)
+  )
   const connection = await connect(server.spec.launch, {
     onNotification: (method, params) => {
+      const replay = replayed(server)
+      if (!replay && server.unanswered.hasThreadWatches) {
+        const threadId = codexFrameThreadId(params)
+        if (threadId) {
+          server.unanswered.heard(threadId)
+        }
+      }
       server.turns.observe(method, params)
-      if (method === 'thread/closed' && !replayed(server)) {
+      if (method === 'thread/closed' && !replay) {
         const threadId = codexFrameThreadId(params)
         if (threadId) {
           server.threadClosings.closed(threadId)
         }
       }
-      if (REBUILT_BY_RESUME.has(method) && replayed(server)) {
+      if (REBUILT_BY_RESUME.has(method) && replay) {
         return
       }
       server.router.onNotification(method, params)
     },
-    onServerRequest: (request) => server.router.onServerRequest(request),
+    onServerRequest: (request) => {
+      if (server.unanswered.hasThreadWatches && !replayed(server)) {
+        const threadId = codexFrameThreadId(request.params)
+        if (threadId) {
+          server.unanswered.heard(threadId)
+        }
+      }
+      server.router.onServerRequest(request)
+    },
     onUnhandledFrame: (kind, payload) => {
       if (!server.router.onUnhandledFrame(kind, payload)) {
         console.warn(`[codex-shared-server] ${kind}`, server.pid ?? '')
@@ -61,6 +81,7 @@ export async function startCodexSharedServer(
     onClose: (error) => {
       // Unusable from here even before its exit is proven; new chats must not pick it.
       server.draining = true
+      server.unanswered.dispose()
       for (const lease of server.leases) {
         lease.serverClosing(error)
       }
