@@ -1,7 +1,7 @@
 import type { Dirent } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join, relative, resolve } from 'node:path'
-import { isMap, parseDocument } from 'yaml'
+import { isMap, isScalar, parseDocument } from 'yaml'
 import {
   openLocalRegularFile,
   readLocalFileBounded
@@ -186,19 +186,29 @@ export async function discoverWorkspaceComposeFiles(
   return results
 }
 
-export async function hasComposeServices(filePath: string): Promise<boolean> {
+export async function readComposeServiceNames(filePath: string): Promise<string[] | undefined> {
   try {
     const { handle, stats } = await openLocalRegularFile(filePath)
     try {
       const source = await readLocalFileBounded(handle, 8 * 1024 * 1024, stats.size)
       const document = parseDocument(source.toString('utf8'))
-      return document.errors.length === 0 && isMap(document.get('services', true))
+      const services = document.get('services', true)
+      if (!document.errors.length && isMap(services)) {
+        return services.items.flatMap(({ key }) =>
+          isScalar(key) && typeof key.value === 'string' ? [key.value] : []
+        )
+      }
+      return undefined
     } finally {
       await handle.close()
     }
   } catch {
-    return false
+    return undefined
   }
+}
+
+export async function hasComposeServices(filePath: string): Promise<boolean> {
+  return (await readComposeServiceNames(filePath)) !== undefined
 }
 
 function uniqueProjectName(base: string, usedProjects: Set<string>): string {

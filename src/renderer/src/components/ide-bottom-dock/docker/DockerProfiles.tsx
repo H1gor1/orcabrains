@@ -83,6 +83,31 @@ export function DockerProfiles({
           {t('ide.dockerIsolation.profileRestore', 'Restore default')}
         </Button>
       </div>
+      {status.enabled && !status.primary && status.detectedDatabases && (
+        <p className="text-xs text-muted-foreground">
+          {status.detectedDatabases.names.length
+            ? t(
+                'ide.dockerIsolation.detectedDatabases',
+                'Database options for the next start · {{file}} · {{names}}',
+                {
+                  file: status.detectedDatabases.manifest,
+                  names: status.detectedDatabases.names.join(', ')
+                }
+              )
+            : t(
+                'ide.dockerIsolation.noDetectedDatabases',
+                'No profile databases matched {{file}}',
+                {
+                  file: status.detectedDatabases.manifest
+                }
+              )}
+        </p>
+      )}
+      {status.enabled && !status.primary && status.detectedDatabases?.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {status.detectedDatabases.error}
+        </p>
+      )}
       {status.health && (
         <p role="status" className="text-xs text-muted-foreground">
           {health[status.health]}
