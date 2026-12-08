@@ -230,6 +230,8 @@ export type RemoveWorktreeResult = {
   /** The catalog this removal produced; additive, older hosts omit it. */
   catalogVersion?: WorktreeCatalogVersion
   preservedBranch?: PreservedWorktreeBranch
+  /** A new branch protecting detached commits, separate from branches eligible for forced deletion. */
+  savedDetachedBranch?: string
   nestedPreservedBranches?: (PreservedWorktreeBranch & { worktreeId: string })[]
   /** Present only when an explicit waiver allowed removal despite an archive-hook failure (#19334). */
   archiveHookOverride?: ArchiveHookOverride

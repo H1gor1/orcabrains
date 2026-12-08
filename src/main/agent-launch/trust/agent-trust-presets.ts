@@ -81,8 +81,7 @@ export function markAntigravityWorkspaceTrusted(
   let config: Record<string, unknown> = {}
   try {
     if (existsSync(configPath)) {
-      const raw = readFileSync(configPath, 'utf-8')
-      const parsed = JSON.parse(raw)
+      const parsed = JSON.parse(new TextDecoder().decode(readFileSync(configPath)))
       if (parsed && typeof parsed === 'object') {
         config = parsed as Record<string, unknown>
       }

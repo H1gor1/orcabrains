@@ -29,7 +29,7 @@ export function removeOrcaCreatedAntigravityTrust(ledgerPath: string, workspaceP
 }
 
 function removeEntry(settingsPath: string, entry: string): void {
-  const parsed: unknown = JSON.parse(readFileSync(settingsPath, 'utf-8'))
+  const parsed = JSON.parse(new TextDecoder().decode(readFileSync(settingsPath)))
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return
   }

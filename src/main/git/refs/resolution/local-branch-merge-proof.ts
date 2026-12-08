@@ -4,6 +4,7 @@ import {
   getBranchCleanupTargetRefs,
   type GitBranchCleanupExecOptions
 } from '../../../../shared/git/branches/git-branch-cleanup'
+import { findGitSubcommandIndex } from '../../../../shared/git/commands/git-command-classification'
 import { withLocalGitCapabilityCacheForExecution } from '../../command-runner/host-routing/git-capability-state'
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import { offlineGitEnv } from '../../command-runner/git-environment/git-process-env'
@@ -29,12 +30,22 @@ export async function localBranchHasNoUnmergedChanges(args: {
   const options = routeLocalGitOptions({ ...args.options, cwd })
   const quarantine = createLocalGitObjectQuarantine(cwd, options)
   const runGit = (argv: string[], execOptions?: GitBranchCleanupExecOptions) => {
-    const run = (quarantineEnv: NodeJS.ProcessEnv | undefined) => {
-      const env = refreshRemoteTargets ? quarantineEnv : offlineGitEnv(quarantineEnv)
+    const run = (
+      quarantineEnv: NodeJS.ProcessEnv | undefined,
+      observeQuarantinedTermination?: (terminated: Promise<void>) => void
+    ) => {
+      const fetchesTargets = refreshRemoteTargets && argv[findGitSubcommandIndex(argv)] === 'fetch'
+      const env = quarantineEnv ?? (fetchesTargets ? undefined : offlineGitEnv())
       return gitExecFileAsync(argv, {
         ...gitExecOptions(cwd, options),
         ...(execOptions?.stdin !== undefined ? { stdin: execOptions.stdin } : {}),
-        ...(env ? { env } : {})
+        ...(env ? { env } : {}),
+        ...(observeQuarantinedTermination
+          ? {
+              terminationBarrier: true,
+              observeTreeTermination: observeQuarantinedTermination
+            }
+          : {})
       })
     }
     return execOptions?.discardWrittenObjects ? quarantine.run(run) : run(undefined)

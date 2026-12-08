@@ -1960,6 +1960,8 @@
     "workspaceDeletion.alwaysForceDeleteBranches",
     "workspaceDeletion.alwaysForceDeleteBranchesDescription",
     "workspaceDeletion.alwaysForceDeleteDescription",
+    "workspaceDeletion.detachedCommitsBranch",
+    "workspaceDeletion.detachedCommitsSaved",
     "workspaceDeletion.moreActions",
     "workspaceDeletion.moreBranchActions",
     "workspaceDeletion.preferenceSaveFailed",

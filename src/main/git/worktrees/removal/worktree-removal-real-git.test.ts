@@ -88,6 +88,30 @@ afterEach(async () => {
 })
 
 describe('worktree removal against the real Git binary', () => {
+  it('saves the final detached commit before removing its checkout', async () => {
+    await git(['checkout', '--detach'], worktreePath)
+    const listed = (await listWorktreesStrict(repoPath)).find((row) =>
+      areWorktreePathsEqual(row.path, worktreePath)
+    )!
+    let head = ''
+    const result = await removeWorktree(repoPath, worktreePath, false, {
+      knownRemovedWorktree: listed,
+      beforeCheckoutDelete: async () => {
+        await git(
+          ['-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'late commit'],
+          worktreePath
+        )
+        head = (await git(['rev-parse', 'HEAD'], worktreePath)).trim()
+        // The other detached checkout is not a durable ref.
+        await git(['checkout', '--detach', head], repoPath)
+      }
+    })
+    const branch = `detached-feature-${head.slice(0, 7)}`
+    expect(result).toEqual({ savedDetachedBranch: branch })
+    expect((await git(['rev-parse', `refs/heads/${branch}`], repoPath)).trim()).toBe(head)
+    expect(await isRegistered(worktreePath)).toBe(false)
+  })
+
   it.runIf(process.platform === 'win32')(
     'keeps a checkout recreated after the Windows removal absence check',
     async () => {

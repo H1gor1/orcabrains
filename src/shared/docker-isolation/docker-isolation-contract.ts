@@ -10,6 +10,14 @@ export type DockerIsolationPort = {
   protocol: string
 }
 
+export type DockerIsolationIngress = {
+  service: string
+  ip: string
+  target: number
+  protocol: string
+  url?: string
+}
+
 export type DockerSeedSource = {
   id: string
   name: string
@@ -35,6 +43,8 @@ export type DockerSeedCatalog = {
   seeds: DockerVolumeSeed[]
 }
 
+export type DockerIsolationHealth = 'checking' | 'up' | 'timeout' | 'unavailable'
+
 export type DockerIsolationStatus = {
   primary: boolean
   enabled: boolean
@@ -45,13 +55,30 @@ export type DockerIsolationStatus = {
   running: boolean
   composeFiles: string[]
   activeFiles: string[]
-  hal: boolean
+  profiles: { key: string; name: string }[]
+  profileSelection: string
+  activeProfile?: string
+  profileActions: { id: string; name: string; available: boolean }[]
+  databases?: { selected: string[]; choices: { id: string; name: string; group: string }[] }
+  health?: DockerIsolationHealth
+  ideEnv?: string
+  ideEnvError?: string
   ports: DockerIsolationPort[]
+  ingress: DockerIsolationIngress[]
+  usesLoopbackFallback: boolean
 }
 
 export type DockerIsolationApi = {
   get(target: DockerIsolationTarget): Promise<DockerIsolationStatus>
   setEnabled(target: DockerIsolationTarget & { enabled: boolean }): Promise<DockerIsolationStatus>
+  profile(
+    request: DockerIsolationTarget & {
+      action: 'select' | 'import' | 'export' | 'restore'
+      selection?: string
+    }
+  ): Promise<DockerIsolationStatus>
+  action(request: DockerIsolationTarget & { id: string }): Promise<DockerIsolationStatus>
+  databases(request: DockerIsolationTarget & { ids: string[] }): Promise<DockerIsolationStatus>
   run(
     target: DockerIsolationTarget & {
       file: string
