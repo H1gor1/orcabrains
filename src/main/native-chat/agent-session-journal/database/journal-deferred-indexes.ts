@@ -1,12 +1,16 @@
 import type Database from '../../../sqlite/sync-database'
-import { QUEUE_CARD_SENDER_KIND_SQL } from './journal-submission-window-indexes'
+import {
+  JOURNAL_SUBMISSION_ACCEPTED_FENCE_INDEX,
+  QUEUE_CARD_SENDER_KIND_SQL
+} from './journal-submission-window-indexes'
 
 // Built after startup when the writer is between drains: a sync build over a large profile's
 // queue cards would hold the first open (#53792). Until it exists, queries keep their old plan.
 const JOURNAL_DEFERRED_INDEXES = `
 CREATE INDEX IF NOT EXISTS journal_queue_agent_cards
   ON journal_queue_cards(session_id, epoch, position, message_id)
-  WHERE state IN ('waiting','returned') AND ${QUEUE_CARD_SENDER_KIND_SQL}='agent';`
+  WHERE state IN ('waiting','returned') AND ${QUEUE_CARD_SENDER_KIND_SQL}='agent';
+${JOURNAL_SUBMISSION_ACCEPTED_FENCE_INDEX}`
 
 const FIRST_TRY_MS = 30_000
 const MAX_WAIT_MS = 5 * 60_000

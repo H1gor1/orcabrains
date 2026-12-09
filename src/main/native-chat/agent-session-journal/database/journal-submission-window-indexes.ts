@@ -20,6 +20,12 @@ export const SEND_ANSWERED_TURN_SQL = `(CASE WHEN json_valid(payload_json) THEN 
 /** Matches a status row's usage-limit failure kind without indexing non-usage-limit statuses. */
 export const JOURNAL_USAGE_LIMIT_STATUS_FAILURE_SQL = `(CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.body.failure.kind') END)='usageLimitReached'`
 
+/** The fence a send was handed over at, or settled at when it never was: a late acceptance keeps its old one. */
+export const SEND_EFFECTIVE_FENCE_SQL = `COALESCE(handover_fence, dispatch_fence)`
+export const JOURNAL_SUBMISSION_ACCEPTED_FENCE_INDEX = `CREATE INDEX IF NOT EXISTS journal_submission_accepted_fence
+  ON journal_submission_attempts(session_id, epoch, ${SEND_EFFECTIVE_FENCE_SQL})
+  WHERE dispatch_state='accepted' AND accepted_sequence IS NOT NULL;`
+
 // No user_version change: older builds never name these indexes, and SQLite keeps them current on
 // every write. They let a window through one turn find its sends without visiting every send.
 const JOURNAL_BASELINE_LOOKUP_INDEXES = `
@@ -39,6 +45,7 @@ CREATE INDEX IF NOT EXISTS journal_items_send_place
 // Additive journal_items indexes added after v1.4.286: only created on brand-new databases,
 // never synchronously over an existing populated journal_items table at startup.
 const JOURNAL_NEW_DB_ITEMS_INDEXES = `
+${JOURNAL_SUBMISSION_ACCEPTED_FENCE_INDEX}
 CREATE INDEX IF NOT EXISTS journal_items_usage_limit_status
   ON journal_items(session_id, epoch, turn_item_id, sequence, sequence_index, ordinal, item_id)
   WHERE hidden=0 AND root=1 AND kind='status' AND turn_item_id IS NOT NULL AND ${JOURNAL_USAGE_LIMIT_STATUS_FAILURE_SQL};
