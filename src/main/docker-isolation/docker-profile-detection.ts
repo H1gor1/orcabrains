@@ -1,4 +1,5 @@
 import type { DatabaseProfile } from './docker-profile-databases'
+import type { DockerProjectProfile } from './docker-profile-schema'
 
 type DatabaseChoice = DatabaseProfile['choices'][number]
 
@@ -12,9 +13,10 @@ function imageRepository(image: string): string {
 
 export function detectDatabaseChoices(
   choices: DatabaseChoice[],
-  services: { name: string; image?: string }[]
+  services: { name: string; image?: string }[],
+  fallbackIdeEnv?: DockerProjectProfile['ideEnv']
 ): DatabaseChoice[] {
-  return services.flatMap(({ name, image }) => {
+  const detected = services.flatMap(({ name, image }) => {
     const named = choices.find(({ service }) => service.name === name)
     const candidates = named
       ? [named]
@@ -29,26 +31,40 @@ export function detectDatabaseChoices(
     }
     const original = choice.service.name
     const replaceHost = (value: string) =>
-      value.replace(new RegExp(`(?<![a-zA-Z0-9_.-])${original}(?![a-zA-Z0-9_.-])`, 'g'), name)
+      value.replace(new RegExp(`(^|//|@)${original}(?=[:/?#]|$)`, 'g'), `$1${name}`)
     return [
       {
         ...choice,
+        service: { ...choice.service, name },
         env: Object.fromEntries(
           Object.entries(choice.env ?? {}).map(([key, value]) => [key, replaceHost(value)])
-        ),
-        ideEnv: choice.ideEnv && {
-          ...choice.ideEnv,
-          ports: Object.fromEntries(
-            Object.entries(choice.ideEnv.ports).map(([key, port]) => [
-              key,
-              {
-                ...port,
-                service: port.service === original ? name : port.service
-              }
-            ])
-          )
-        }
+        )
       }
     ]
+  })
+  const names = new Map(
+    detected.map((choice) => [
+      choices.find(({ id }) => id === choice.id)!.service.name,
+      choice.service.name
+    ])
+  )
+  const selectedIdeEnv = detected.find((choice) => choice.ideEnv)?.ideEnv ?? fallbackIdeEnv
+  return detected.map((choice) => {
+    const ideEnv = choice.ideEnv ?? selectedIdeEnv
+    return {
+      ...choice,
+      ideEnv: ideEnv && {
+        ...ideEnv,
+        ports: Object.fromEntries(
+          Object.entries(ideEnv.ports).map(([key, port]) => [
+            key,
+            {
+              ...port,
+              service: names.get(port.service) ?? port.service
+            }
+          ])
+        )
+      }
+    }
   })
 }

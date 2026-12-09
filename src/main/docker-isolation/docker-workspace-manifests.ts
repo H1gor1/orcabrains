@@ -44,7 +44,7 @@ export async function workspaceManifests(
     const services = (await Promise.all(existing.files.map(readComposeServices))).flatMap(
       (entries) => entries ?? []
     )
-    const choices = detectDatabaseChoices(rule.choices, services)
+    const choices = detectDatabaseChoices(rule.choices, services, profile.ideEnv)
     const conflict = new Set(choices.map(({ group }) => group)).size !== choices.length
     return {
       manifests,
