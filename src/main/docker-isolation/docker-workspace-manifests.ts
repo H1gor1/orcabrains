@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { readComposeServiceNames } from '../docker-services/compose-discovery'
+import { readComposeServices } from '../docker-services/compose-discovery'
 import {
   buildDatabaseCompose,
   databaseProfileConfiguration,
   readDatabaseSelection
 } from './docker-profile-databases'
+import { detectDatabaseChoices } from './docker-profile-detection'
 import type { DockerProjectProfile } from './docker-profile-schema'
 import { discoverIsolationManifests } from './workspace-manifests'
 
@@ -40,12 +41,10 @@ export async function workspaceManifests(
     choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
   }
   if (existing && !generated) {
-    const services = new Set(
-      (await Promise.all(existing.files.map(readComposeServiceNames))).flatMap(
-        (names) => names ?? []
-      )
+    const services = (await Promise.all(existing.files.map(readComposeServices))).flatMap(
+      (entries) => entries ?? []
     )
-    const choices = rule.choices.filter(({ service }) => services.has(service.name))
+    const choices = detectDatabaseChoices(rule.choices, services)
     const conflict = new Set(choices.map(({ group }) => group)).size !== choices.length
     return {
       manifests,
