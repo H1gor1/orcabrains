@@ -28,7 +28,7 @@ export async function workspaceManifests(
   let generated: ReturnType<typeof buildDatabaseCompose> | undefined
   if (selected.length) {
     try {
-      generated = buildDatabaseCompose(rule, selected)
+      generated = buildDatabaseCompose(rule, selected, profile.env?.composeFile)
     } catch {
       selected = []
     }

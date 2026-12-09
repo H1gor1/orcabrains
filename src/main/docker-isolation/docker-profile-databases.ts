@@ -13,7 +13,7 @@ export function databaseProfileConfiguration(choices: DatabaseChoice[]) {
   }
 }
 
-export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[]) {
+export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[], envFile?: string) {
   if (!selection.length || new Set(selection).size !== selection.length) {
     throw new Error('Select at least one database without duplicates.')
   }
@@ -52,6 +52,7 @@ export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[])
           command: service.command,
           ports: service.ports.map((port) => `${port}:${port}`),
           environment: service.environment,
+          env_file: envFile ? [envFile] : undefined,
           volumes: mounts
         }
       ]
