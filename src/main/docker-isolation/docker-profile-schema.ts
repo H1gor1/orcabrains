@@ -28,6 +28,7 @@ const dockerProfileSchema = z.lazy(() => {
     .regex(/^(?:\{entryIp\}|https?:\/\/\{entryIp\}(?:\/[a-zA-Z0-9_./-]*)?)$/)
   const ideEnv = z.strictObject({
     template: path,
+    required: z.boolean().optional(),
     output: z.string().regex(/^\.[a-zA-Z0-9_.-]+\.orca\.env$/),
     ingress: z.record(envKey, ingressValue).optional(),
     ports: z.record(

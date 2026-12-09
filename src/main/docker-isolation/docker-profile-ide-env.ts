@@ -79,9 +79,12 @@ export async function previewIdeEnv(
   rule: IdeEnv,
   ports: DockerIsolationPort[],
   entryIp?: string
-): Promise<string> {
+): Promise<string | undefined> {
   const template = await readWorkspaceProfileFile(root, rule.template)
   if (template === undefined) {
+    if (!rule.required) {
+      return undefined
+    }
     throw new Error(`IDE environment template is missing: ${rule.template}.`)
   }
   return renderIdeEnv(template, rule, ports, entryIp)
@@ -121,10 +124,16 @@ export async function syncIdeEnv(
     }
     return false
   }
+  const output = await previewIdeEnv(root, rule, ports, entryIp)
+  if (output === undefined) {
+    if (generated) {
+      await unlink(destination)
+    }
+    return false
+  }
   if (existing && !generated) {
     throw new Error(`The existing IDE env file is not managed by Orca: ${rule.output}.`)
   }
-  const output = await previewIdeEnv(root, rule, ports, entryIp)
   const { stdout } = await gitExecFileAsync(['rev-parse', '--git-path', 'info/exclude'], {
     cwd: root
   })
