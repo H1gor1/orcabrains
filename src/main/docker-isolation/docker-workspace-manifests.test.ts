@@ -115,3 +115,30 @@ it('applies profile database options from an existing manifest after the base en
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('detects a renamed database by its base image when a Compose override omits the image', async () => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'docker-database-override-'))
+  try {
+    await Promise.all([
+      writeFile(join(root, 'compose.yaml'), 'services: {database: {image: "postgres:18"}}'),
+      writeFile(
+        join(root, 'compose.override.yaml'),
+        'services: {database: {environment: {TZ: UTC}}}'
+      )
+    ])
+    const composeProfile = {
+      ...profile,
+      databases: { ...profile.databases!, manifest: 'compose.yaml' }
+    }
+    const discovered = await workspaceManifests(
+      { root, profileStorage: join(root, 'storage') },
+      composeProfile
+    )
+    expect(discovered.configuration?.env).toEqual({
+      DATABASE_HOST: 'database',
+      DATABASE_URL: 'jdbc:postgresql://database:5432/demo'
+    })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

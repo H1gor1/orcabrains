@@ -16,8 +16,11 @@ export function detectDatabaseChoices(
   services: { name: string; image?: string }[],
   fallbackIdeEnv?: DockerProjectProfile['ideEnv']
 ): DatabaseChoice[] {
-  const effective = new Map(services.map((service) => [service.name, service]))
-  const detected = [...effective.values()].flatMap(({ name, image }) => {
+  const effectiveImages = new Map<string, string | undefined>()
+  for (const { name, image } of services) {
+    effectiveImages.set(name, image ?? effectiveImages.get(name))
+  }
+  const detected = [...effectiveImages].flatMap(([name, image]) => {
     const named = choices.find(({ service }) => service.name === name)
     const candidates = named
       ? [named]
