@@ -98,6 +98,8 @@ function DockerWorkspace({
   const files = [...new Set([...(status?.composeFiles ?? []), ...(status?.activeFiles ?? [])])]
   const file = files.includes(selectedFile) ? selectedFile : files[0]
   const busy = operation !== null
+  const databaseSelectionRequired =
+    !!status?.databases && !status.databases.projectFile && !status.databases.selected.length
 
   useEffect(() => {
     const controller = new AbortController()
@@ -331,7 +333,12 @@ function DockerWorkspace({
                   <Button
                     type="button"
                     size="xs"
-                    disabled={busy || !status.enabled || !status.composeFiles.includes(file)}
+                    disabled={
+                      busy ||
+                      databaseSelectionRequired ||
+                      !status.enabled ||
+                      !status.composeFiles.includes(file)
+                    }
                     onClick={() =>
                       void apply('up', () => api.run({ ...target, file, action: 'up' }))
                     }
@@ -370,8 +377,9 @@ function DockerWorkspace({
                 api={api}
                 target={target}
                 file={file}
-                disabled={busy}
+                disabled={busy || databaseSelectionRequired}
                 onStart={
+                  !databaseSelectionRequired &&
                   status.enabled &&
                   file &&
                   status.composeFiles.includes(file) &&

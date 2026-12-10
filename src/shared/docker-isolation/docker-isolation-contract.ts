@@ -65,7 +65,7 @@ export type DockerIsolationStatus = {
     manifest: string
     projectFile?: string
     override: boolean
-    choices: { id: string; name: string; group: string }[]
+    choices: { id: string; name: string; group: string; requiresGroup?: string }[]
   }
   health?: DockerIsolationHealth
   ideEnv?: string

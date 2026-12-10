@@ -32529,6 +32529,7 @@
       "savedDatabases": "Database selection · {{names}}",
       "changeDatabases": "Change databases",
       "useProjectDatabases": "Use project file",
+      "selectDatabasesFirst": "Select a valid database combination to start the isolated environment or restore volume seeds.",
       "databaseSeedHint": "A new database combination starts with empty volumes. To reuse data, choose Volume seeds… before starting the database stack.",
       "stopBeforeDatabaseChange": "Stop the isolated stacks before saving a database change.",
       "publishedPorts": "Published ports"
