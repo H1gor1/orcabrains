@@ -32267,7 +32267,7 @@
       "savedDatabases": "Bancos selecionados · {{names}}",
       "changeDatabases": "Trocar bancos",
       "useProjectDatabases": "Usar arquivo do projeto",
-      "saveDatabaseSelectionFirst": "Salve a seleção de bancos antes de iniciar o ambiente isolado ou restaurar seeds de volumes.",
+      "selectDatabasesFirst": "Selecione uma combinação válida de bancos para iniciar o ambiente isolado ou restaurar seeds de volumes.",
       "databaseSeedHint": "Uma nova combinação de bancos começa com volumes vazios. Para reutilizar dados, use Seeds de volumes… antes de iniciar a stack de banco.",
       "stopBeforeDatabaseChange": "Pare as stacks isoladas antes de salvar uma troca de bancos.",
       "publishedPorts": "Portas publicadas"

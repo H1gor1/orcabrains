@@ -38,7 +38,12 @@ export async function workspaceManifests(
     manifest: rule.manifest,
     projectFile: existing?.file,
     override: !!(generated && preference.override),
-    choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
+    choices: rule.choices.map(({ id, name, group, requiresGroup }) => ({
+      id,
+      name,
+      group,
+      requiresGroup
+    }))
   }
   if (existing && !generated) {
     const services = (await Promise.all(existing.files.map(readComposeServices))).flatMap(

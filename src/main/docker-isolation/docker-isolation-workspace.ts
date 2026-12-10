@@ -206,7 +206,7 @@ export async function runStack(
     throw new Error(detectedDatabases.error)
   }
   if (seeds.length && database && !database.projectFile && !database.selected.length) {
-    throw new Error('Save a database selection before starting with volume seeds.')
+    throw new Error('Select a valid database combination before starting with volume seeds.')
   }
   const manifest = manifests.find((candidate) => candidate.file === file)
   if (!manifest) {

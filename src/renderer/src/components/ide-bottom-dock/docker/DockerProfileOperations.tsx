@@ -17,6 +17,23 @@ function DockerDatabaseChoices({
   const t = useTranslate()
   const [selection, setSelection] = useState(database.selected)
   const selected = new Set(selection)
+  const autoSave = !database.projectFile
+
+  function selectDatabase(id: string, group: string): void {
+    const groupIds = database.choices.filter((item) => item.group === group).map((item) => item.id)
+    const others = selection.filter((item) => !groupIds.includes(item))
+    const next = selection.includes(id) ? others : [...others, id]
+    setSelection(next)
+    const choices = database.choices.filter((item) => next.includes(item.id))
+    const groups = new Set(choices.map((item) => item.group))
+    if (
+      autoSave &&
+      choices.length &&
+      choices.every((item) => !item.requiresGroup || groups.has(item.requiresGroup))
+    ) {
+      onSave(next)
+    }
+  }
   return (
     <section className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -28,27 +45,21 @@ function DockerDatabaseChoices({
             variant={selected.has(id) ? 'secondary' : 'outline'}
             aria-pressed={selected.has(id)}
             disabled={busy}
-            onClick={() =>
-              setSelection((previous) => {
-                const groupIds = database.choices
-                  .filter((item) => item.group === group)
-                  .map((item) => item.id)
-                const others = previous.filter((item) => !groupIds.includes(item))
-                return previous.includes(id) ? others : [...others, id]
-              })
-            }
+            onClick={() => selectDatabase(id, group)}
           >
             {name}
           </Button>
         ))}
-        <Button
-          type="button"
-          size="xs"
-          disabled={busy || !selection.length}
-          onClick={() => onSave(selection)}
-        >
-          {t('ide.dockerIsolation.saveDatabases', 'Save selection')}
-        </Button>
+        {!autoSave && (
+          <Button
+            type="button"
+            size="xs"
+            disabled={busy || !selection.length}
+            onClick={() => onSave(selection)}
+          >
+            {t('ide.dockerIsolation.saveDatabases', 'Save selection')}
+          </Button>
+        )}
       </div>
     </section>
   )
@@ -130,8 +141,8 @@ export function DockerDatabaseSettings({
       {!database.projectFile && !database.selected.length && (
         <p className="text-xs text-muted-foreground">
           {t(
-            'ide.dockerIsolation.saveDatabaseSelectionFirst',
-            'Save the database selection before starting the isolated environment or restoring volume seeds.'
+            'ide.dockerIsolation.selectDatabasesFirst',
+            'Select a valid database combination to start the isolated environment or restore volume seeds.'
           )}
         </p>
       )}
