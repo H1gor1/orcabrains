@@ -200,12 +200,13 @@ export async function runStack(
   }
   const profiles = await loadDockerProfiles(workspace.root, workspace.profileSettings)
   const profile = profiles.active
-  const { manifests, generated, detectedDatabases, configuration } = await workspaceManifests(
-    workspace,
-    profile
-  )
+  const { manifests, generated, database, detectedDatabases, configuration } =
+    await workspaceManifests(workspace, profile)
   if (detectedDatabases?.error) {
     throw new Error(detectedDatabases.error)
+  }
+  if (seeds.length && database && !database.projectFile && !database.selected.length) {
+    throw new Error('Save a database selection before starting with volume seeds.')
   }
   const manifest = manifests.find((candidate) => candidate.file === file)
   if (!manifest) {

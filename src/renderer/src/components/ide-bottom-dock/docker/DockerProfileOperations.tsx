@@ -127,6 +127,14 @@ export function DockerDatabaseSettings({
           {detected.error}
         </p>
       )}
+      {!database.projectFile && !database.selected.length && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'ide.dockerIsolation.saveDatabaseSelectionFirst',
+            'Save the database selection before starting the isolated environment or restoring volume seeds.'
+          )}
+        </p>
+      )}
       {(open || database.override) && (
         <p className="text-xs text-muted-foreground">
           {t(
