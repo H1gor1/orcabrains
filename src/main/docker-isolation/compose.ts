@@ -7,6 +7,7 @@ import {
 } from '../docker-services/docker-cli'
 import type { BridgeNetworking, FixedSubnet } from './bridge-subnets'
 import { isolateComposeModel, type ComposeModel } from './compose-model'
+import { prepareBindDirectories, type relativeDirectoryBinds } from './compose-bind-mounts'
 import {
   remapComposeEnvFile,
   renderEffectiveEnv,
@@ -40,6 +41,7 @@ export type ResolvedIsolatedCompose = IsolationComposeInput & {
   subnets: Record<string, FixedSubnet>
   entryIp?: string
   effectiveEnv?: string
+  directoryBinds?: ReturnType<typeof relativeDirectoryBinds>
 }
 
 function composeBase({ cwd, project }: IsolationComposeInput): string[] {
@@ -93,6 +95,7 @@ async function readComposeConfig(docker: string, input: IsolationComposeInput, s
       ...(envFile ? ['--env-file', envFile] : []),
       ...files.flatMap((file) => ['-f', file]),
       'config',
+      '--no-path-resolution',
       '--format',
       'json'
     ],
@@ -293,6 +296,7 @@ export async function startIsolatedCompose(
       ensureExternalNetwork(docker, name, workspaceProject, subnets[name])
     )
   )
+  await prepareBindDirectories(resolved.workspaceRoot, resolved.directoryBinds ?? [])
   await beforeStart?.()
   const result = await execDocker(docker, [...composeBase(resolved), '-f', '-', 'up', '--detach'], {
     cwd,
