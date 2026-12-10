@@ -83,7 +83,7 @@ export function registerDockerIsolationHandlers(store: Store, ipc: IpcHandleRegi
     const { ids, ...target } = targetSchema
       .unwrap()
       .extend({
-        ids: z.array(z.string().max(40)).min(1).max(24)
+        ids: z.array(z.string().max(40)).max(24)
       })
       .parse(input)
     const workspace = await authorizeTarget(event, store, target)

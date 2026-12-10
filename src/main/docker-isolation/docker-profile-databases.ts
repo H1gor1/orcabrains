@@ -13,7 +13,7 @@ export function databaseProfileConfiguration(choices: DatabaseChoice[]) {
   }
 }
 
-export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[]) {
+export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[], envFile?: string) {
   if (!selection.length || new Set(selection).size !== selection.length) {
     throw new Error('Select at least one database without duplicates.')
   }
@@ -52,6 +52,7 @@ export function buildDatabaseCompose(rule: DatabaseProfile, selection: string[])
           command: service.command,
           ports: service.ports.map((port) => `${port}:${port}`),
           environment: service.environment,
+          env_file: envFile ? [envFile] : undefined,
           volumes: mounts
         }
       ]
@@ -88,21 +89,22 @@ export function appendDatabaseEnv(
   ].join('\n')
 }
 
-export async function readDatabaseSelection(storage: string, profileId: string): Promise<string[]> {
+export async function readDatabaseSelection(storage: string, profileId: string) {
   const data = await readProfileFile(join(storage, 'database-selection.json'))
-  const selection: { profileId: string; ids: string[] } | undefined = data
+  const selection: { profileId: string; ids: string[]; override?: boolean } | undefined = data
     ? JSON.parse(data)
     : undefined
-  return selection?.profileId === profileId ? selection.ids : []
+  return selection?.profileId === profileId ? selection : { ids: [], override: false }
 }
 
 export async function saveDatabaseSelection(
   storage: string,
   profileId: string,
-  ids: string[]
+  ids: string[],
+  override = false
 ): Promise<void> {
   await writeDockerProfileFile(
     join(storage, 'database-selection.json'),
-    JSON.stringify({ profileId, ids })
+    JSON.stringify({ profileId, ids, override })
   )
 }

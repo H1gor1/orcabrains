@@ -5,7 +5,7 @@ import type { DockerIsolationStatus } from '../../../../../shared/docker-isolati
 
 type DatabaseChoices = NonNullable<DockerIsolationStatus['databases']>
 
-export function DockerDatabaseChoices({
+function DockerDatabaseChoices({
   database,
   busy,
   onSave
@@ -19,7 +19,6 @@ export function DockerDatabaseChoices({
   const selected = new Set(selection)
   return (
     <section className="space-y-1.5">
-      <h3 className="text-xs font-medium">{t('ide.dockerIsolation.databases', 'Databases')}</h3>
       <div className="flex flex-wrap items-center gap-2">
         {database.choices.map(({ id, name, group }) => (
           <Button
@@ -51,6 +50,102 @@ export function DockerDatabaseChoices({
           {t('ide.dockerIsolation.saveDatabases', 'Save selection')}
         </Button>
       </div>
+    </section>
+  )
+}
+
+export function DockerDatabaseSettings({
+  database,
+  detected,
+  busy,
+  stacksPresent,
+  onSave
+}: {
+  database: DatabaseChoices
+  detected?: DockerIsolationStatus['detectedDatabases']
+  busy: boolean
+  stacksPresent: boolean
+  onSave: (ids: string[]) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [open, setOpen] = useState(!database.projectFile)
+  const databases = t('ide.dockerIsolation.databases', 'Databases')
+  const selected = database.choices
+    .filter(({ id }) => database.selected.includes(id))
+    .map(({ name }) => name)
+  return (
+    <section className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-xs text-muted-foreground">
+          {detected
+            ? detected.names.length
+              ? t(
+                  'ide.dockerIsolation.detectedDatabases',
+                  'Database options for the next start · {{file}} · {{names}}',
+                  {
+                    file: detected.manifest,
+                    names: detected.names.join(', ')
+                  }
+                )
+              : t(
+                  'ide.dockerIsolation.noDetectedDatabases',
+                  'No profile databases matched {{file}}',
+                  { file: detected.manifest }
+                )
+            : selected.length
+              ? t('ide.dockerIsolation.savedDatabases', 'Database selection · {{names}}', {
+                  names: selected.join(', ')
+                })
+              : databases}
+        </p>
+        {database.projectFile && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {t('ide.dockerIsolation.changeDatabases', 'Change databases')}
+          </Button>
+        )}
+        {database.override && database.projectFile && (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={busy || stacksPresent}
+            onClick={() => onSave([])}
+          >
+            {t('ide.dockerIsolation.useProjectDatabases', 'Use project file')}
+          </Button>
+        )}
+      </div>
+      {detected?.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {detected.error}
+        </p>
+      )}
+      {(open || database.override) && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'ide.dockerIsolation.databaseSeedHint',
+            'A new database combination starts with empty volumes. To reuse data, choose Volume seeds… before starting the database stack.'
+          )}
+        </p>
+      )}
+      {stacksPresent && (open || database.override) && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'ide.dockerIsolation.stopBeforeDatabaseChange',
+            'Stop the isolated stacks before saving a database change.'
+          )}
+        </p>
+      )}
+      {open && (
+        <DockerDatabaseChoices database={database} busy={busy || stacksPresent} onSave={onSave} />
+      )}
     </section>
   )
 }

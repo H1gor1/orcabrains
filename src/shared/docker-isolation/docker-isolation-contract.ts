@@ -25,7 +25,7 @@ export type DockerSeedSource = {
   service?: string
   primary: boolean
   running: boolean
-  mounts: { name: string; target: string }[]
+  mounts: { name: string; target: string; anonymous?: boolean }[]
 }
 
 export type DockerVolumeSeed = {
@@ -60,7 +60,13 @@ export type DockerIsolationStatus = {
   activeProfile?: string
   profileActions: { id: string; name: string; available: boolean }[]
   detectedDatabases?: { manifest: string; names: string[]; error?: string }
-  databases?: { selected: string[]; choices: { id: string; name: string; group: string }[] }
+  databases?: {
+    selected: string[]
+    manifest: string
+    projectFile?: string
+    override: boolean
+    choices: { id: string; name: string; group: string }[]
+  }
   health?: DockerIsolationHealth
   ideEnv?: string
   ideEnvError?: string

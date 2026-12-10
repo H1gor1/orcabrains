@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { readComposeServiceNames } from '../docker-services/compose-discovery'
+import { readComposeServices } from '../docker-services/compose-discovery'
 import {
   buildDatabaseCompose,
   databaseProfileConfiguration,
   readDatabaseSelection
 } from './docker-profile-databases'
+import { detectDatabaseChoices } from './docker-profile-detection'
 import type { DockerProjectProfile } from './docker-profile-schema'
 import { discoverIsolationManifests } from './workspace-manifests'
 
@@ -22,16 +23,32 @@ export async function workspaceManifests(
     return { manifests }
   }
   const existing = manifests.find(({ file }) => file === rule.manifest)
-  if (existing) {
-    const services = new Set(
-      (await Promise.all(existing.files.map(readComposeServiceNames))).flatMap(
-        (names) => names ?? []
-      )
+  const preference = await readDatabaseSelection(workspace.profileStorage, profile.id)
+  let selected = !existing || preference.override ? preference.ids : []
+  let generated: ReturnType<typeof buildDatabaseCompose> | undefined
+  if (selected.length) {
+    try {
+      generated = buildDatabaseCompose(rule, selected, profile.env?.composeFile)
+    } catch {
+      selected = []
+    }
+  }
+  const database = {
+    selected,
+    manifest: rule.manifest,
+    projectFile: existing?.file,
+    override: !!(generated && preference.override),
+    choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
+  }
+  if (existing && !generated) {
+    const services = (await Promise.all(existing.files.map(readComposeServices))).flatMap(
+      (entries) => entries ?? []
     )
-    const choices = rule.choices.filter(({ service }) => services.has(service.name))
+    const choices = detectDatabaseChoices(rule.choices, services, profile.ideEnv)
     const conflict = new Set(choices.map(({ group }) => group)).size !== choices.length
     return {
       manifests,
+      database: { ...database, selected: conflict ? [] : choices.map(({ id }) => id) },
       detectedDatabases: {
         manifest: existing.file,
         names: choices.map(({ name }) => name),
@@ -42,26 +59,26 @@ export async function workspaceManifests(
       configuration: !conflict && choices.length ? databaseProfileConfiguration(choices) : undefined
     }
   }
-  let selected = await readDatabaseSelection(workspace.profileStorage, profile.id)
-  let generated: ReturnType<typeof buildDatabaseCompose> | undefined
-  if (selected.length) {
-    try {
-      generated = buildDatabaseCompose(rule, selected)
-    } catch {
-      selected = []
-    }
-  }
   const file = join(workspace.profileStorage, 'generated-databases.yml')
   if (generated) {
-    manifests.unshift({ file: rule.manifest, files: [file], cwd: workspace.root })
+    const manifest = { file: rule.manifest, files: [file], cwd: workspace.root }
+    if (existing) {
+      manifests.splice(manifests.indexOf(existing), 1, manifest)
+    } else {
+      manifests.unshift(manifest)
+    }
   }
   return {
     manifests,
-    database: {
-      selected,
-      choices: rule.choices.map(({ id, name, group }) => ({ id, name, group }))
+    database,
+    generated: generated && {
+      file,
+      manifest: rule.manifest,
+      projectKey: database.override
+        ? JSON.stringify([rule.manifest, profile.id, selected.toSorted()])
+        : rule.manifest,
+      ...generated
     },
-    generated: generated && { file, manifest: rule.manifest, ...generated },
     configuration: generated
   }
 }

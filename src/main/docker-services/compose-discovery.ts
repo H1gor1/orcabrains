@@ -186,7 +186,9 @@ export async function discoverWorkspaceComposeFiles(
   return results
 }
 
-export async function readComposeServiceNames(filePath: string): Promise<string[] | undefined> {
+export async function readComposeServices(
+  filePath: string
+): Promise<{ name: string; image?: string }[] | undefined> {
   try {
     const { handle, stats } = await openLocalRegularFile(filePath)
     try {
@@ -194,9 +196,13 @@ export async function readComposeServiceNames(filePath: string): Promise<string[
       const document = parseDocument(source.toString('utf8'))
       const services = document.get('services', true)
       if (!document.errors.length && isMap(services)) {
-        return services.items.flatMap(({ key }) =>
-          isScalar(key) && typeof key.value === 'string' ? [key.value] : []
-        )
+        return services.items.flatMap(({ key, value }) => {
+          if (!isScalar(key) || typeof key.value !== 'string') {
+            return []
+          }
+          const image = isMap(value) ? value.get('image') : undefined
+          return [{ name: key.value, image: typeof image === 'string' ? image : undefined }]
+        })
       }
       return undefined
     } finally {
@@ -205,6 +211,10 @@ export async function readComposeServiceNames(filePath: string): Promise<string[
   } catch {
     return undefined
   }
+}
+
+export async function readComposeServiceNames(filePath: string): Promise<string[] | undefined> {
+  return (await readComposeServices(filePath))?.map(({ name }) => name)
 }
 
 export async function hasComposeServices(filePath: string): Promise<boolean> {

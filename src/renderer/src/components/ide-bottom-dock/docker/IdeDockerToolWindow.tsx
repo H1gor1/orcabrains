@@ -21,7 +21,7 @@ import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-wor
 import type { DockerIsolationStatus } from '../../../../../shared/docker-isolation/docker-isolation-contract'
 
 import { DockerCleanupButton } from './DockerCleanupButton'
-import { DockerDatabaseChoices, DockerProfileActions } from './DockerProfileOperations'
+import { DockerDatabaseSettings, DockerProfileActions } from './DockerProfileOperations'
 import { DockerEndpoints } from './DockerEndpoints'
 import { DockerProfiles } from './DockerProfiles'
 import { DockerSeedDialog } from './DockerSeedDialog'
@@ -232,11 +232,23 @@ function DockerWorkspace({
           />
         )}
         {status?.supported && status.enabled && !status.primary && status.databases && (
-          <DockerDatabaseChoices
-            key={JSON.stringify([status.activeProfile, status.databases.selected])}
+          <DockerDatabaseSettings
+            key={JSON.stringify([
+              status.activeProfile,
+              status.databases.override,
+              status.databases.selected
+            ])}
             database={status.databases}
-            busy={busy || status.activeFiles.length > 0}
-            onSave={(ids) => void apply('databases', () => api.databases({ ...target, ids }))}
+            detected={status.detectedDatabases}
+            busy={busy}
+            stacksPresent={status.activeFiles.length > 0}
+            onSave={(ids) => {
+              void apply('databases', () => api.databases({ ...target, ids })).then((failure) => {
+                if (!failure) {
+                  setSelectedFile(status.databases?.manifest ?? '')
+                }
+              })
+            }}
           />
         )}
         {status?.profileActions.length ? (

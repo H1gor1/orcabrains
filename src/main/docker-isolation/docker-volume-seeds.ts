@@ -33,7 +33,13 @@ const seedSchema = z.lazy(() =>
     service: z.string().optional(),
     generation: z.uuid(),
     createdAt: z.number(),
-    mounts: z.array(z.object({ target: z.string(), volume: z.string().regex(dockerVolumeName) }))
+    mounts: z.array(
+      z.object({
+        target: z.string(),
+        volume: z.string().regex(dockerVolumeName),
+        anonymous: z.boolean().optional()
+      })
+    )
   })
 )
 const catalogSchema = z.lazy(() => z.array(seedSchema))
@@ -163,7 +169,11 @@ export async function generateVolumeSeed(
           service: source.service,
           generation,
           createdAt: Date.now(),
-          mounts: mounts.map(({ target, name }) => ({ target, volume: copies.get(name) }))
+          mounts: mounts.map(({ target, name, anonymous }) => ({
+            target,
+            volume: copies.get(name),
+            anonymous
+          }))
         })
         await publishCatalog(path, [record, ...previous.filter(({ id }) => id !== record.id)])
       } catch (error) {
@@ -191,7 +201,14 @@ export async function restoreVolumeSeeds(
 ): Promise<void> {
   const path = await seedCatalogPath(docker, directory)
   await withFileTransactionLock(path, async () => {
-    const destinations = planSeedRestore(await readCatalog(path), selections, resolved)
+    const catalog = await readCatalog(path)
+    const selected = new Set(selections.map(({ id }) => id))
+    const legacy = catalog.some(
+      ({ id, mounts }) =>
+        selected.has(id) && mounts.some(({ anonymous }) => anonymous === undefined)
+    )
+    const sources = legacy ? await listSeedSources(docker) : []
+    const destinations = planSeedRestore(catalog, selections, resolved, sources)
     for (const [name, { source, generation }] of destinations) {
       if (
         (await inspectSeedVolume(docker, source))?.Labels?.[DOCKER_SEED_VOLUME_LABEL] !== generation
