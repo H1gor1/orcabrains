@@ -1,9 +1,13 @@
 import {
+  finalizeResults,
+  retainTopResult,
+  type QuickOpenRankedResult
+} from './quick-open-ranked-results'
+import {
   filenameContainsSeparatorVariant,
   matchQuickOpenSeparatorAlternatives
 } from './quick-open-separator-match'
 import { isClipboardTextByteLengthOverLimit } from '../clipboard/clipboard-text'
-import { compareFileNames } from '../file-listing/file-name-sort'
 import {
   asciiIdentifierBoundaries,
   unicodeIdentifierBoundaries
@@ -19,6 +23,7 @@ export type QuickOpenIndexedFile = {
   lowerPath: string
   lowerFilename: string
   inputIndex: number
+  compiled: boolean
 }
 
 export type QuickOpenSearchResult = {
@@ -26,8 +31,15 @@ export type QuickOpenSearchResult = {
   score: number
 }
 
-export function prepareQuickOpenFiles(files: readonly string[]): QuickOpenIndexedFile[] {
-  return files.map((path, inputIndex) => prepareQuickOpenFile(path, inputIndex))
+export function prepareQuickOpenFiles(
+  files: readonly string[],
+  searchName?: (path: string) => string
+): QuickOpenIndexedFile[] {
+  return files.map((path, inputIndex) => prepareQuickOpenFile(path, inputIndex, searchName?.(path)))
+}
+
+export function isCompiledQuickOpenFile(path: string): boolean {
+  return /[.]class$/i.test(path)
 }
 
 const identifierBoundaries = new WeakMap<QuickOpenIndexedFile, ReadonlySet<number>>()
@@ -83,9 +95,17 @@ export function rankQuickOpenFiles(
     const score = scoreQuickOpenTerms(normalizedQuery, file)
     if (score !== null) {
       matches.push(file)
-      // A full heap keeps only better scores; skip building a candidate it would drop.
-      if (results.length < limit || score <= results[0].score) {
-        retainTopResult(results, { path: file.path, score, inputIndex: file.inputIndex }, limit)
+      // The candidate can outrank the heap root by file type even with a worse score.
+      if (
+        results.length < limit ||
+        Number(file.compiled) < Number(results[0].compiled) ||
+        (file.compiled === results[0].compiled && score <= results[0].score)
+      ) {
+        retainTopResult(
+          results,
+          { path: file.path, score, inputIndex: file.inputIndex, compiled: file.compiled },
+          limit
+        )
       }
     }
   }
@@ -127,7 +147,7 @@ export class QuickOpenPathRanker {
     this.matchCount++
     retainTopResult(
       this.retained,
-      { path: file.path, score, inputIndex: file.inputIndex },
+      { path: file.path, score, inputIndex: file.inputIndex, compiled: file.compiled },
       this.limit
     )
   }
@@ -191,10 +211,14 @@ function scoreQuickOpenTerms(
   return score
 }
 
-function prepareQuickOpenFile(path: string, inputIndex: number): QuickOpenIndexedFile {
+function prepareQuickOpenFile(
+  path: string,
+  inputIndex: number,
+  searchName = path
+): QuickOpenIndexedFile {
   // Listings run this per path on every open; ASCII paths (nearly all) skip Unicode work.
-  const ascii = !NON_ASCII.test(path)
-  const slashed = path.includes('\\') ? path.replace(/\\/g, '/') : path
+  const ascii = !NON_ASCII.test(searchName)
+  const slashed = searchName.includes('\\') ? searchName.replace(/\\/g, '/') : searchName
   const searchPath = ascii ? slashed : composeQuickOpenText(slashed)
   const lowerPath = ascii
     ? searchPath.toLowerCase()
@@ -205,7 +229,8 @@ function prepareQuickOpenFile(path: string, inputIndex: number): QuickOpenIndexe
     path,
     lowerPath,
     lowerFilename: lowerPath.slice(lowerPath.lastIndexOf('/', nameEnd - 1) + 1, nameEnd),
-    inputIndex
+    inputIndex,
+    compiled: isCompiledQuickOpenFile(path)
   }
   if (/[A-Z]/.test(searchPath)) {
     const boundaries = ascii
@@ -274,67 +299,4 @@ function fuzzyMatchIndexedFile(
     score -= 100
   }
   return score
-}
-
-type QuickOpenRankedResult = QuickOpenSearchResult & {
-  inputIndex: number
-}
-
-function retainTopResult(
-  heap: QuickOpenRankedResult[],
-  candidate: QuickOpenRankedResult,
-  limit: number
-): void {
-  if (heap.length === limit && compareRankedResult(candidate, heap[0]) >= 0) {
-    return
-  }
-  if (heap.length < limit) {
-    heap.push(candidate)
-    siftResultUp(heap, heap.length - 1)
-    return
-  }
-  heap[0] = candidate
-  siftResultDown(heap)
-}
-
-function siftResultUp(heap: QuickOpenRankedResult[], startIndex: number): void {
-  let index = startIndex
-  while (index > 0) {
-    const parentIndex = Math.floor((index - 1) / 2)
-    if (compareRankedResult(heap[index], heap[parentIndex]) <= 0) {
-      return
-    }
-    ;[heap[index], heap[parentIndex]] = [heap[parentIndex], heap[index]]
-    index = parentIndex
-  }
-}
-
-function siftResultDown(heap: QuickOpenRankedResult[]): void {
-  let index = 0
-  while (true) {
-    const leftIndex = index * 2 + 1
-    if (leftIndex >= heap.length) {
-      return
-    }
-    const rightIndex = leftIndex + 1
-    const worseChildIndex =
-      rightIndex < heap.length && compareRankedResult(heap[rightIndex], heap[leftIndex]) > 0
-        ? rightIndex
-        : leftIndex
-    if (compareRankedResult(heap[worseChildIndex], heap[index]) <= 0) {
-      return
-    }
-    ;[heap[index], heap[worseChildIndex]] = [heap[worseChildIndex], heap[index]]
-    index = worseChildIndex
-  }
-}
-
-function finalizeResults(results: QuickOpenRankedResult[]): QuickOpenSearchResult[] {
-  return results
-    .sort(compareRankedResult)
-    .map(({ path, score }): QuickOpenSearchResult => ({ path, score }))
-}
-
-function compareRankedResult(a: QuickOpenRankedResult, b: QuickOpenRankedResult): number {
-  return a.score - b.score || compareFileNames(a.path, b.path) || a.inputIndex - b.inputIndex
 }

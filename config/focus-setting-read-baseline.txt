@@ -21,7 +21,6 @@
 1 src/renderer/src/components/bots/BotSidebarOptionsMenu.tsx # Hosts reuses the projects' host list, which names the default host
 1 src/renderer/src/components/browser-pane/stream-remote/use-remote-browser-page-stream.ts
 1 src/renderer/src/components/browser-pane/stream-remote/use-remote-browser-stream-activation.ts
-2 src/renderer/src/components/cmd-j/quick-action-context.ts
 2 src/renderer/src/components/editor/EditorContent.tsx
 1 src/renderer/src/components/editor/csv/csv-link-routing.ts
 2 src/renderer/src/components/editor/external-changes/watching/editor-external-watch-targets.ts
@@ -183,9 +182,8 @@
 2 src/renderer/src/components/worktree-jump/results/use-worktree-jump-palette-filter.ts
 2 src/renderer/src/components/worktree-jump/state/use-worktree-jump-palette-store-state.ts
 4 src/renderer/src/components/worktree-jump/tasks/use-worktree-jump-palette-task-url.ts
-3 src/renderer/src/components/worktree-jump/use-worktree-jump-palette-controller.ts
+2 src/renderer/src/components/worktree-jump/use-worktree-jump-palette-controller.ts
 1 src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-create-action.ts
-3 src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-quick-actions.ts
 1 src/renderer/src/components/worktree-jump/workspaces/worktree-jump-palette-create-worktree.ts
 1 src/renderer/src/hooks/app-commands/settings-sidebar-ipc-bridge.ts
 1 src/renderer/src/hooks/composer-state/card-projection/composer-navigation-actions.ts

@@ -5,6 +5,8 @@ export type GitBlameCommit = {
   /** Unix epoch milliseconds. */
   authorTime: number
   summary: string
+  /** Full commit message, when supplied by the host. */
+  message?: string
 }
 
 /**

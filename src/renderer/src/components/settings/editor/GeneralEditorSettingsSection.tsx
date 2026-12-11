@@ -189,7 +189,7 @@ export function GeneralEditorSettingsSection({
           title={t('settings.general.inlineBlameTitle', 'Inline git blame')}
           description={t(
             'settings.general.inlineBlameDescription',
-            'Show who last changed the cursor line, and when, at the end of the line.'
+            'Show the author, relative time, and commit subject at the end of the cursor line.'
           )}
           keywords={['blame', 'git', 'author', 'annotation']}
         >
@@ -197,7 +197,7 @@ export function GeneralEditorSettingsSection({
             label={t('settings.general.inlineBlameTitle', 'Inline git blame')}
             description={t(
               'settings.general.inlineBlameDescription',
-              'Show who last changed the cursor line, and when, at the end of the line.'
+              'Show the author, relative time, and commit subject at the end of the cursor line.'
             )}
             checked={settings.editorInlineBlame}
             onChange={() => updateSettings({ editorInlineBlame: !settings.editorInlineBlame })}

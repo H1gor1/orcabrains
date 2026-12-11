@@ -84,23 +84,27 @@ export function toModifierDoubleTapEvent(event: ModifierKeyEventLike): ModifierD
 
 type DetectorState =
   | { phase: 'idle' }
-  | { phase: 'down1'; modifier: PhysicalModifierToken }
+  | { phase: 'down1'; modifier: PhysicalModifierToken; startedMs: number }
   | { phase: 'armed'; modifier: PhysicalModifierToken; deadlineMs: number }
+  | { phase: 'down2'; modifier: PhysicalModifierToken; deadlineMs: number }
 
 export class ModifierDoubleTapDetector {
   private state: DetectorState = { phase: 'idle' }
 
-  process(event: ModifierDoubleTapEvent, timestampMs: number): DetectedDoubleTap | null {
+  process(
+    event: ModifierDoubleTapEvent,
+    timestampMs: number,
+    confirmOnRelease = false
+  ): DetectedDoubleTap | null {
     // Other keys/modifier chords break the gesture; a non-bare keyUp means its chord already reset at keyDown.
     if (event.modifier === null || !event.isModifierOnly) {
       this.state = { phase: 'idle' }
       return null
     }
     if (event.type === 'keyUp') {
-      this.onModifierUp(event.modifier, timestampMs)
-      return null
+      return this.onModifierUp(event.modifier, timestampMs, confirmOnRelease)
     }
-    return this.onModifierDown(event.modifier, event.isAutoRepeat, timestampMs)
+    return this.onModifierDown(event.modifier, event.isAutoRepeat, timestampMs, confirmOnRelease)
   }
 
   reset(): void {
@@ -110,7 +114,8 @@ export class ModifierDoubleTapDetector {
   private onModifierDown(
     modifier: PhysicalModifierToken,
     isAutoRepeat: boolean,
-    timestampMs: number
+    timestampMs: number,
+    confirmOnRelease: boolean
   ): DetectedDoubleTap | null {
     if (
       this.state.phase === 'armed' &&
@@ -118,27 +123,44 @@ export class ModifierDoubleTapDetector {
       !isAutoRepeat &&
       timestampMs <= this.state.deadlineMs
     ) {
+      if (confirmOnRelease) {
+        this.state = { phase: 'down2', modifier, deadlineMs: timestampMs + DOUBLE_TAP_WINDOW_MS }
+        return null
+      }
       this.state = { phase: 'idle' }
       return { modifier }
     }
     // Auto-repeat means the key is being held, not tapped.
-    if (isAutoRepeat) {
+    if (
+      isAutoRepeat ||
+      (confirmOnRelease && (this.state.phase === 'down1' || this.state.phase === 'down2'))
+    ) {
       this.state = { phase: 'idle' }
       return null
     }
     // Any other fresh bare-modifier press (re)starts from the first tap.
-    this.state = { phase: 'down1', modifier }
+    this.state = { phase: 'down1', modifier, startedMs: timestampMs }
     return null
   }
 
-  private onModifierUp(modifier: PhysicalModifierToken, timestampMs: number): void {
-    if (this.state.phase === 'down1' && this.state.modifier === modifier) {
+  private onModifierUp(
+    modifier: PhysicalModifierToken,
+    timestampMs: number,
+    confirmOnRelease: boolean
+  ): DetectedDoubleTap | null {
+    if (
+      this.state.phase === 'down1' &&
+      this.state.modifier === modifier &&
+      (!confirmOnRelease || timestampMs - this.state.startedMs <= DOUBLE_TAP_WINDOW_MS)
+    ) {
       this.state = { phase: 'armed', modifier, deadlineMs: timestampMs + DOUBLE_TAP_WINDOW_MS }
-      return
+      return null
     }
-    // An armed modifier’s keyUp without second keyDown means main consumed that press; clear it so a later lone press cannot complete a phantom double-tap.
-    if (this.state.phase === 'armed' && this.state.modifier === modifier) {
-      this.state = { phase: 'idle' }
-    }
+    const completed =
+      this.state.phase === 'down2' &&
+      this.state.modifier === modifier &&
+      timestampMs <= this.state.deadlineMs
+    this.reset()
+    return completed ? { modifier } : null
   }
 }

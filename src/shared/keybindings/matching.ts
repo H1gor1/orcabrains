@@ -2,7 +2,8 @@ import type {
   KeybindingActionId,
   KeybindingInput,
   KeybindingOverrides,
-  KeybindingMatchOptions
+  KeybindingMatchOptions,
+  PhysicalModifierToken
 } from './types'
 import { DEFINITIONS_BY_ID, DIGIT_INDEX_KEY_PATTERN } from './definitions'
 import { canonicalizeParsedKeybinding, parseKeybinding } from './parser'
@@ -98,4 +99,21 @@ export function matchKeybindingDigitIndex(
     }
   }
   return null
+}
+
+export function confirmsWindowDoubleTapOnRelease(
+  modifier: PhysicalModifierToken | null,
+  platform: NodeJS.Platform,
+  keybindings?: KeybindingOverrides
+): boolean {
+  // Wait for the second release so a letter pressed with Shift cancels Quick Open.
+  return (
+    modifier !== null &&
+    keybindingMatchesAction(
+      'worktree.quickOpen',
+      { doubleTapModifier: modifier },
+      platform,
+      keybindings
+    )
+  )
 }

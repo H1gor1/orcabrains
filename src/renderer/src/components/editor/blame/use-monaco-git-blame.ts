@@ -9,10 +9,12 @@ import {
   releaseFocusedLineBlame,
   getFocusedLineBlame,
   publishFocusedLineBlame,
+  subscribeFocusedLineBlame,
   type LineBlame
 } from './git-blame-line-store'
-import { blameHoverMarkdown, formatLineBlameSummary } from './git-blame-presentation'
+import { blameHoverMarkdown, formatInlineBlame } from './git-blame-presentation'
 import { openFileById, resolveGitBlameTarget, type GitBlameTarget } from './git-blame-target'
+import './git-blame-inline.css'
 
 type ReadyBlame = Extract<GitBlameResult, { kind: 'ready' }>
 type LoadedBlame = { blame: ReadyBlame; headLines: string[]; target: GitBlameTarget }
@@ -140,7 +142,12 @@ export function useMonacoGitBlame(params: {
       }
       const position = ed.getPosition()
       const line = typing ? null : lineBlameAtCursor()
-      if (!line || !position || !inlineEnabled) {
+      if (
+        line?.kind !== 'commit' ||
+        !position ||
+        !inlineEnabled ||
+        !isFrontFile(useAppStore.getState())
+      ) {
         decorations.clear()
       } else {
         const column = ed.getModel()?.getLineMaxColumn(position.lineNumber) ?? 1
@@ -155,10 +162,10 @@ export function useMonacoGitBlame(params: {
             options: {
               showIfCollapsed: true,
               after: {
-                content: formatLineBlameSummary(line),
+                content: formatInlineBlame(line),
                 inlineClassName: 'orca-git-blame-inline'
               },
-              ...(line.kind === 'commit' ? { hoverMessage: blameHoverMarkdown(line.commit) } : {})
+              hoverMessage: blameHoverMarkdown(line.commit)
             }
           }
         ])
@@ -257,7 +264,15 @@ export function useMonacoGitBlame(params: {
         load(loadOwed ? 'status' : 'focus')
       })
     ]
+    const unsubscribeFocus = subscribeFocusedLineBlame((current, previous) => {
+      if (previous?.ownerId === ownerId && current?.ownerId !== ownerId) {
+        decorations.clear()
+      }
+    })
     const unsubscribeHead = useAppStore.subscribe((state, previous) => {
+      if (!isFrontFile(state) && isFrontFile(previous)) {
+        decorations.clear()
+      }
       if (isFrontFile(state) && !isFrontFile(previous)) {
         if (loadOwed) {
           load('status')
@@ -282,6 +297,7 @@ export function useMonacoGitBlame(params: {
         disposable.dispose()
       }
       unsubscribeHead()
+      unsubscribeFocus()
       decorations.clear()
       // Dimmed, not cleared: the next active editor takes it over without the status bar shifting.
       releaseFocusedLineBlame(ownerId)

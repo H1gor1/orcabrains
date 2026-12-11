@@ -16,6 +16,11 @@ export function formatLineBlameSummary(line: LineBlame, now = Date.now()): strin
   return `${author}, ${formatUiCoarseRelativeTime(authorTime - now)}`
 }
 
+export function formatInlineBlame(line: Extract<LineBlame, { kind: 'commit' }>): string {
+  const summary = formatLineBlameSummary(line)
+  return line.commit.summary ? `${summary} • ${line.commit.summary}` : summary
+}
+
 export function formatBlameCommitDetails(commit: GitBlameCommit): {
   heading: string
   date: string
@@ -39,8 +44,8 @@ export function blameHoverMarkdown(commit: GitBlameCommit): IMarkdownString {
   return {
     value: [
       `**${escapeMarkdown(details.heading)}**`,
-      `${escapeMarkdown(details.date)} · \`${details.shortOid}\``,
-      escapeMarkdown(details.summary)
+      `${escapeMarkdown(details.date)} · \`${commit.oid}\``,
+      escapeMarkdown(commit.message ?? details.summary).replace(/([^\n])\n(?=[^\n])/g, '$1  \n')
     ].join('\n\n')
   }
 }

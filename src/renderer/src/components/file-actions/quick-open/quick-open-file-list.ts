@@ -34,6 +34,7 @@ import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-
 
 export type RuntimeFileListState = {
   files: string[]
+  inventory: string[]
   loading: boolean
   loadError: string | null
   recentError?: string | null
@@ -61,11 +62,13 @@ export function useRuntimeFileListForWorktree({
   worktreeId,
   query,
   hostFilterWhenCapped = false,
+  useInventory = false,
   recentPaths
 }: {
   enabled: boolean
   worktreeId: string | null
   query?: string
+  useInventory?: boolean
   recentPaths?: readonly string[]
   /** When a local listing hits its cap, re-list with `query` applied as the Explorer name filter on the host. */
   hostFilterWhenCapped?: boolean
@@ -75,6 +78,7 @@ export function useRuntimeFileListForWorktree({
   const worktreePath = worktree?.path ?? null
   const repoWorktrees = useWorktreesForRepo(worktree?.repoId ?? null)
   const [listing, setListing] = useState(NO_LISTING)
+  const [inventory, setInventory] = useState(NO_LISTING)
   const [loadingRequest, setLoadingRequest] = useState({ requestKey: '', loading: false })
   const [loadError, setLoadError] = useState<string | null>(null)
   const [cappedLocalListing, setCappedLocalListing] = useState<CappedLocalListing | null>(null)
@@ -105,7 +109,9 @@ export function useRuntimeFileListForWorktree({
     activeTargetStatus === 'deploying-relay' ||
     activeTargetStatus === 'reconnecting'
   const usesRuntimePathSearch =
-    (runtimeEnvironmentId !== null || connectionId !== undefined) && query !== undefined
+    !useInventory &&
+    (runtimeEnvironmentId !== null || connectionId !== undefined) &&
+    query !== undefined
   const remoteQuery = usesRuntimePathSearch ? query.trim() : ''
   const remoteQueryTooLarge = usesRuntimePathSearch && isQuickOpenRemoteQueryTooLarge(remoteQuery)
   const includeIgnored = useAppStore((state) => state.settings?.showGitIgnoredFiles ?? true)
@@ -123,7 +129,10 @@ export function useRuntimeFileListForWorktree({
       : ''
   const eligibilityKey = `${listingKey}\n${recentKey}`
   const eligibleRecentCache = useQuickOpenRecentCache(enabled, eligibilityKey)
-  const requestKey = `${listingKey}\n${recentKey}${usesRuntimePathSearch ? `\n${remoteQuery}` : ''}${hostNameFilter ? `\nname-filter\n${hostNameFilter}` : ''}`
+  const inventoryRequest = !remoteQuery && !hostNameFilter
+  const requestKey = inventoryRequest
+    ? eligibilityKey
+    : `${eligibilityKey}${usesRuntimePathSearch ? `\n${remoteQuery}` : `\nname-filter\n${hostNameFilter}`}`
   // Hide results immediately on request-key changes, before passive effects start the replacement request.
   const currentListing = listing.requestKey === requestKey ? listing : NO_LISTING
   const startsRequest =
@@ -216,7 +225,11 @@ export function useRuntimeFileListForWorktree({
         }
         const publish = (next: typeof result & { recentError?: string }): void => {
           if (!cancelled) {
-            setListing({ requestKey, ...next })
+            const resolved = { requestKey, ...next }
+            setListing(resolved)
+            if (inventoryRequest) {
+              setInventory(resolved)
+            }
             setListedOperationOwner(requestOperationOwner)
           }
         }
@@ -284,6 +297,7 @@ export function useRuntimeFileListForWorktree({
     operationRouteAvailable,
     requestKey,
     hostNameFilter,
+    inventoryRequest,
     listingKey,
     runtimeEnvironmentId,
     target.canList,
@@ -296,6 +310,7 @@ export function useRuntimeFileListForWorktree({
 
   return {
     files: currentListing.files,
+    inventory: inventory.requestKey === eligibilityKey ? inventory.files : NO_LISTING.files,
     loading: loading || connectionPending,
     loadError,
     truncated: currentListing.truncated,
