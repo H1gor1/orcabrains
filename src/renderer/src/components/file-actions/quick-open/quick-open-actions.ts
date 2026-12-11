@@ -16,14 +16,17 @@ import {
 import { runWorktreeDelete } from '@/components/sidebar/workspace-actions/deletion/delete-worktree-flow'
 import { useTranslate } from '@/i18n/use-translate'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
+import { namedHostForOwnerRef } from '@/lib/workspace/ownership/resolve-owner'
 import { useAppStore } from '@/store'
 import { usePluginCommands } from '@/store/plugins/catalog/plugin-contribution-catalog'
 import { usePluginNewFiles } from '@/store/plugins/file-creation/plugin-new-files'
 import { selectFloatingWorkspaceShortcutsActive } from '@/store/slices/keybindings/floating-workspace-shortcuts-selector'
+import { findGroupAndWorktree } from '@/store/slices/tabs/tab-group-state'
+import { getWorktreeOnHostFromState } from '@/store/workspaces/selection/worktree-on-host-selector'
 
 export function buildQuickOpenActionContext() {
   const state = useAppStore.getState()
-  const { activeWorktreeId, activeWorkspaceExecutionHostId } = state
+  const { activeWorktreeId } = state
   return buildCmdJQuickActionContext({
     state,
     activeGroupSnapshot: captureCmdJActiveGroupSnapshot(state, activeWorktreeId),
@@ -31,9 +34,10 @@ export function buildQuickOpenActionContext() {
     openNewMarkdownFile: state.openNewMarkdownInActiveWorkspace,
     openNewTerminalTab: state.openNewTerminalTabInActiveWorkspace,
     openBrowserUrl: async (groupId, url) => {
-      if (activeWorktreeId) {
+      const groupOwner = findGroupAndWorktree(useAppStore.getState().groupsByWorktree, groupId)
+      if (groupOwner) {
         await openWorkspaceBrowserTab({
-          workspaceId: activeWorktreeId,
+          workspaceId: groupOwner.worktreeId,
           targetGroupId: groupId,
           url,
           intent: { kind: 'url' }
@@ -45,12 +49,20 @@ export function buildQuickOpenActionContext() {
         state.openModal('new-workspace-composer', { telemetrySource: 'command_palette' })
       ),
     deleteActiveWorkspace: () => {
-      if (activeWorktreeId) {
+      if (!activeWorktreeId) {
+        return
+      }
+      const target = getWorktreeOnHostFromState(
+        state,
+        activeWorktreeId,
+        namedHostForOwnerRef(state, { workspaceId: activeWorktreeId }) ?? undefined
+      )
+      if (target) {
         queueMicrotask(() =>
-          runWorktreeDelete(
-            activeWorktreeId,
-            activeWorkspaceExecutionHostId ? { expectedHostId: activeWorkspaceExecutionHostId } : {}
-          )
+          runWorktreeDelete(target.id, {
+            expectedHostId: target.hostId,
+            expectedInstanceId: target.instanceId
+          })
         )
       }
     },
