@@ -1703,7 +1703,7 @@
       "diffEncodingKeywordGbk": "GBK",
       "diffEncodingKeywordGb18030": "GB18030",
       "searchFileEncodings": "Search encodings",
-      "inlineBlameDescription": "Show who last changed the cursor line, and when, at the end of the line.",
+      "inlineBlameDescription": "Show the author, relative time, and commit subject at the end of the cursor line.",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "author",

@@ -59,6 +59,7 @@ export const GENERAL_SETTING_OWNERS: Readonly<Record<string, GeneralSubPage | nu
   [GENERAL_SETTING_ANCHORS.fontSmoothing]: 'editor',
   [GENERAL_SETTING_ANCHORS.editorWrap]: 'editor',
   [GENERAL_SETTING_ANCHORS.minimap]: 'editor',
+  [GENERAL_SETTING_ANCHORS.inlineBlame]: 'editor',
   [GENERAL_SETTING_ANCHORS.diffView]: 'editor',
   [GENERAL_SETTING_ANCHORS.diffGuessFileEncoding]: 'editor',
   [GENERAL_SETTING_ANCHORS.diffFileEncoding]: 'editor',

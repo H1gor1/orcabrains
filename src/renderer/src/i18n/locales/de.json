@@ -1463,7 +1463,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Inline-Git-Blame",
-      "inlineBlameDescription": "Am Ende der Zeile anzeigen, wer die Zeile am Cursor zuletzt geändert hat und wann.",
+      "inlineBlameDescription": "Am Ende der Zeile am Cursor den Autor, die vergangene Zeit und den Betreff des Commits anzeigen.",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "Autor",

@@ -134,7 +134,7 @@ export const getGeneralEditorSearchDescriptors = createLocalizedCatalog(() => [
     title: translate('settings.general.inlineBlameTitle', 'Inline git blame'),
     description: translate(
       'settings.general.inlineBlameDescription',
-      'Show who last changed the cursor line, and when, at the end of the line.'
+      'Show the author, relative time, and commit subject at the end of the cursor line.'
     ),
     keywords: [
       ...translateSearchKeyword('settings.general.inlineBlameKeywordBlame', 'blame'),

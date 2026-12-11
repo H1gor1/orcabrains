@@ -1740,7 +1740,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Satır içinde Git blame",
-      "inlineBlameDescription": "İmlecin bulunduğu satırı en son kimin, ne zaman değiştirdiğini satır sonunda göster.",
+      "inlineBlameDescription": "İmlecin bulunduğu satırın sonunda commit yazarını, geçen süreyi ve commit konusunu göster.",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "yazar",

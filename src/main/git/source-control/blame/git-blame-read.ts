@@ -1,5 +1,5 @@
 import { basename, dirname, join } from 'node:path'
-import type { GitBlameResult } from '../../../../shared/git/blame/git-blame-types'
+import type { GitBlameCommit, GitBlameResult } from '../../../../shared/git/blame/git-blame-types'
 import { parseGitBlameIncremental } from '../../../../shared/git/blame/git-blame-incremental-parser'
 import { InFlightPromiseDedupe } from '../../../../shared/concurrency/in-flight-promise-dedupe'
 import {
@@ -159,10 +159,54 @@ async function readBlame(
   if (blob.isBinary || blameOutput === null) {
     return UNAVAILABLE
   }
+  const { commits, ranges } = parseGitBlameIncremental(blameOutput.stdout)
+  await readBlameMessages(fileDir, commits, readOptions)
   return {
     kind: 'ready',
     headOid: oid,
     headText: blob.content,
-    ...parseGitBlameIncremental(blameOutput.stdout)
+    commits,
+    ranges
+  }
+}
+
+async function readBlameMessages(
+  fileDir: string,
+  commits: GitBlameCommit[],
+  options: GitRuntimeOptions
+): Promise<void> {
+  if (!commits.length) {
+    return
+  }
+  try {
+    // Read only the commits found by blame, in one process regardless of file history length.
+    const { stdout } = await gitExecFileAsync(
+      [
+        'log',
+        '--no-walk=unsorted',
+        '--stdin',
+        '--no-show-signature',
+        '--format=%H%x00%B',
+        '-z',
+        '--'
+      ],
+      {
+        ...gitReadOptionsForWorktree(fileDir, options),
+        stdin: `${commits.map(({ oid }) => oid).join('\n')}\n`
+      }
+    )
+    const fields = stdout.split('\0')
+    const messages = new Map<string, string>()
+    for (let index = 0; index + 1 < fields.length; index += 2) {
+      messages.set(fields[index], fields[index + 1].trimEnd())
+    }
+    for (const commit of commits) {
+      const message = messages.get(commit.oid)
+      if (message && message !== commit.summary) {
+        commit.message = message
+      }
+    }
+  } catch {
+    // Blame still has the summaries if message enrichment fails.
   }
 }
