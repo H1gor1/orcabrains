@@ -5,7 +5,10 @@ import {
   toModifierDoubleTapEvent
 } from '../../../shared/keybindings/modifier-double-tap-detector'
 import { normalizeTerminalShortcutPolicy } from '../../../shared/keybindings/effective'
-import { keybindingMatchesAction } from '../../../shared/keybindings/matching'
+import {
+  confirmsWindowDoubleTapOnRelease,
+  keybindingMatchesAction
+} from '../../../shared/keybindings/matching'
 import type { KeybindingMatchOptions, KeybindingOverrides } from '../../../shared/keybindings/types'
 import {
   getWindowShortcutActionId,
@@ -130,10 +133,12 @@ export function installMainWindowShortcutRouting(args: {
 
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (focus.isShortcutRecorderFocused()) {
+      doubleTapDetector.reset()
       return
     }
 
     if (input.type === 'keyDown' && !app.isPackaged && input.code === 'F12') {
+      doubleTapDetector.reset()
       event.preventDefault()
       if (mainWindow.webContents.isDevToolsOpened()) {
         mainWindow.webContents.closeDevTools()
@@ -144,6 +149,7 @@ export function installMainWindowShortcutRouting(args: {
     }
 
     if (isMacAppPasteInput(input)) {
+      doubleTapDetector.reset()
       // Chat/terminal panes are not native editable controls; route Cmd+V through Orca paste ownership.
       event.preventDefault()
       mainWindow.webContents.send('ui:appMenuPaste')
@@ -173,18 +179,20 @@ export function installMainWindowShortcutRouting(args: {
 
     // Bare modifiers emit no terminal bytes, so raw-stream double taps cannot steal readline input.
     if (!textInputOwnsComposition(input) && (input.type === 'keyDown' || input.type === 'keyUp')) {
+      const tapEvent = toModifierDoubleTapEvent({
+        type: input.type,
+        code: input.code,
+        key: input.key,
+        shift: input.shift,
+        control: input.control,
+        alt: input.alt,
+        meta: input.meta,
+        isAutoRepeat: input.isAutoRepeat
+      })
       const detected = doubleTapDetector.process(
-        toModifierDoubleTapEvent({
-          type: input.type,
-          code: input.code,
-          key: input.key,
-          shift: input.shift,
-          control: input.control,
-          alt: input.alt,
-          meta: input.meta,
-          isAutoRepeat: input.isAutoRepeat
-        }),
-        Date.now()
+        tapEvent,
+        Date.now(),
+        confirmsWindowDoubleTapOnRelease(tapEvent.modifier, process.platform, keybindings)
       )
       if (detected) {
         const doubleTapAction = resolveWindowShortcutAction(
@@ -202,10 +210,8 @@ export function installMainWindowShortcutRouting(args: {
             keybindings
           })
         ) {
-          // preventDefault only the emitting keydown so the renderer detector can't also fire for the same gesture.
           return
         }
-        // No allowlisted action: let the keydown reach the renderer, whose detector completes and dispatches inline.
       }
     }
 

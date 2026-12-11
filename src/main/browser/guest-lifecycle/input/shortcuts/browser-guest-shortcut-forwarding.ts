@@ -1,3 +1,4 @@
+import { confirmsWindowDoubleTapOnRelease } from '../../../../../shared/keybindings/matching'
 import { textInputOwnsComposition } from '../../../../../shared/keybindings/text-input-shortcut-policy'
 import { isAgentInjectingInput } from '../../../cdp/input/agent-input-injection'
 import {
@@ -101,6 +102,7 @@ export function setupGuestShortcutForwarding(args: {
       input.type === 'keyDown' &&
       matchesRecentTabSwitcherChord(input, process.platform, keybindings)
     ) {
+      doubleTapDetector.reset()
       // Preventing Tab keydown suppresses the Control keyup that commits the switcher.
       ctrlTabSwitching = true
       const renderer = resolveRenderer(browserTabId)
@@ -119,18 +121,20 @@ export function setupGuestShortcutForwarding(args: {
     if (textInputOwnsComposition(input)) {
       doubleTapDetector.reset()
     } else if (input.type === 'keyDown' || input.type === 'keyUp') {
+      const tapEvent = toModifierDoubleTapEvent({
+        type: input.type,
+        code: input.code,
+        key: input.key,
+        shift: input.shift,
+        control: input.control,
+        alt: input.alt,
+        meta: input.meta,
+        isAutoRepeat: input.isAutoRepeat
+      })
       const detected = doubleTapDetector.process(
-        toModifierDoubleTapEvent({
-          type: input.type,
-          code: input.code,
-          key: input.key,
-          shift: input.shift,
-          control: input.control,
-          alt: input.alt,
-          meta: input.meta,
-          isAutoRepeat: input.isAutoRepeat
-        }),
-        Date.now()
+        tapEvent,
+        Date.now(),
+        confirmsWindowDoubleTapOnRelease(tapEvent.modifier, process.platform, keybindings)
       )
       if (detected) {
         const doubleTapInput: GuestShortcutInput = { doubleTapModifier: detected.modifier }

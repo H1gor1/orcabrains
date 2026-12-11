@@ -1,22 +1,10 @@
 // definitions.ts concatenates core-1..4 in palette order; slices follow line limits, so thematic regrouping would reorder commands.
 import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
-import { SEARCH_KEYBINDING_DEFINITIONS } from './definitions-search'
+import { QUICK_OPEN_KEYBINDING, SEARCH_KEYBINDING_DEFINITIONS } from './definitions-search'
 
 export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
-  {
-    id: 'worktree.quickOpen',
-    title: 'Go to File',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: ['shortcut', 'global', 'file', 'quick open'],
-    defaultBindings: {
-      darwin: ['Mod+P', 'Mod+Shift+O'],
-      linux: ['Mod+P', 'Mod+Shift+N'],
-      win32: ['Mod+P', 'Mod+Shift+N']
-    },
-    implicitDefaultYields: true
-  },
+  QUICK_OPEN_KEYBINDING,
   {
     id: 'app.settings',
     title: 'Open Settings',
