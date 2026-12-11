@@ -1,12 +1,7 @@
 import { createHash } from 'node:crypto'
-import { lstat, realpath, stat } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
-import {
-  isDescendantOrEqualExact,
-  isPathAbsentError
-} from '../filesystem/local-file-io/filesystem-path-containment'
 import type { BridgeNetworking, FixedSubnet } from './bridge-subnets'
 import { configureComposeIngress } from './compose-ingress'
+import { isolateBindMount, relativeDirectoryBinds } from './compose-bind-mounts'
 import {
   DOCKER_ISOLATION_BIND_IP,
   DOCKER_ISOLATION_INGRESS_LABEL,
@@ -74,88 +69,6 @@ function label(resource: Resource, owner: string): void {
   resource.labels = { ...resource.labels, [DOCKER_ISOLATION_OWNER_LABEL]: owner }
 }
 
-async function canonicalBindSource(path: string): Promise<string> {
-  try {
-    return await realpath(path)
-  } catch (error) {
-    if (!isPathAbsentError(error)) {
-      throw error
-    }
-  }
-  const info = await lstat(path).catch((error: unknown) => {
-    if (!isPathAbsentError(error)) {
-      throw error
-    }
-    return null
-  })
-  const parent = dirname(path)
-  if (parent === path || info) {
-    throw new Error(`Cannot resolve bind source ${path}.`)
-  }
-  return join(await canonicalBindSource(parent), basename(path))
-}
-
-async function isolateMount(
-  mount: Mount,
-  serviceName: string,
-  cwd: string,
-  allowedDirs: string[],
-  primaryCheckout: string | undefined,
-  managedBinds: ManagedBind[]
-): Promise<void> {
-  if (mount.type === 'volume' || mount.type === 'tmpfs' || mount.type === 'image') {
-    return
-  }
-  const source = mount.source?.replaceAll('$$', () => '$')
-  if (mount.type !== 'bind' || !source || !isAbsolute(source)) {
-    throw new Error(`Service ${serviceName} uses an unsupported mount.`)
-  }
-  if (mount.bind?.propagation && !['private', 'rprivate'].includes(mount.bind.propagation)) {
-    throw new Error(`Service ${serviceName} uses bind propagation that crosses isolation.`)
-  }
-  const canonical = await canonicalBindSource(source)
-  if (
-    managedBinds.some(
-      (bind) =>
-        bind.service === serviceName && bind.target === mount.target && bind.source === source
-    )
-  ) {
-    if (
-      canonical !== source ||
-      !mount.read_only ||
-      mount.bind?.create_host_path !== false ||
-      !(await lstat(source)).isFile()
-    ) {
-      throw new Error(`Service ${serviceName} has an invalid managed Docker file mount.`)
-    }
-    return
-  }
-  const scopedSource = isDescendantOrEqualExact(source, cwd)
-  const sourceSegments = relative(cwd, source).split(sep)
-  const canonicalSegments = relative(cwd, canonical).split(sep)
-  if (!scopedSource || sourceSegments.includes('.git') || canonicalSegments.includes('.git')) {
-    throw new Error(`Service ${serviceName} has a bind outside workspace files: ${source}.`)
-  }
-  if (!isDescendantOrEqualExact(canonical, cwd)) {
-    const primarySource = primaryCheckout && join(primaryCheckout, ...sourceSegments)
-    if (!primarySource || canonical !== primarySource || !allowedDirs.includes(sourceSegments[0])) {
-      throw new Error(`Service ${serviceName} has a bind symlink outside the workspace: ${source}.`)
-    }
-    mount.read_only = true
-    mount.bind = { ...mount.bind, create_host_path: false }
-  }
-  const info = await stat(canonical).catch((error: unknown) => {
-    if (!isPathAbsentError(error)) {
-      throw error
-    }
-    return null
-  })
-  if (info && !info.isDirectory() && !info.isFile()) {
-    throw new Error(`Service ${serviceName} binds a host socket or device: ${source}.`)
-  }
-  mount.source = canonical.replaceAll('$', () => '$$')
-}
-
 function isolatedPorts(ports: readonly Port[]): Port[] {
   const uniquePorts = new Map<string, Port>()
   for (const port of ports) {
@@ -175,6 +88,7 @@ export async function isolateComposeModel(
   model: ComposeModel,
   {
     workspaceRoot,
+    cwd = workspaceRoot,
     project,
     workspaceProject: owner,
     manifest,
@@ -184,6 +98,7 @@ export async function isolateComposeModel(
     prepareFiles
   }: {
     workspaceRoot: string
+    cwd?: string
     project: string
     workspaceProject: string
     manifest: string
@@ -192,7 +107,12 @@ export async function isolateComposeModel(
     primaryCheckout?: string
     prepareFiles?: (model: ComposeModel, entryIp?: string) => Promise<ManagedBind[]>
   }
-): Promise<{ externalNetworks: string[]; subnets: Record<string, FixedSubnet>; entryIp?: string }> {
+): Promise<{
+  externalNetworks: string[]
+  subnets: Record<string, FixedSubnet>
+  entryIp?: string
+  directoryBinds?: ReturnType<typeof relativeDirectoryBinds>
+}> {
   const externalNetworks: string[] = []
   model.name = project
   for (const [serviceName, service] of Object.entries(model.services)) {
@@ -230,6 +150,7 @@ export async function isolateComposeModel(
     : { subnets: {} }
   const managedBinds =
     (await prepareFiles?.(model, 'entryIp' in ingress ? ingress.entryIp : undefined)) ?? []
+  const directoryBinds = relativeDirectoryBinds(model)
   for (const [serviceName, service] of Object.entries(model.services)) {
     if (
       service.privileged ||
@@ -248,10 +169,11 @@ export async function isolateComposeModel(
     }
     await Promise.all(
       (service.volumes ?? []).map((mount) =>
-        isolateMount(
+        isolateBindMount(
           mount,
           serviceName,
           workspaceRoot,
+          cwd,
           profile?.profile.readOnlyBindDirs ?? [],
           primaryCheckout,
           managedBinds
@@ -294,5 +216,9 @@ export async function isolateComposeModel(
       service.ports = isolatedPorts(service.ports)
     }
   }
-  return { externalNetworks: [...new Set(externalNetworks)], ...ingress }
+  return {
+    externalNetworks: [...new Set(externalNetworks)],
+    ...ingress,
+    ...(directoryBinds.length ? { directoryBinds } : {})
+  }
 }
