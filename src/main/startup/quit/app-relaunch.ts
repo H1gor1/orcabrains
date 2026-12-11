@@ -1,8 +1,8 @@
-import { app } from 'electron'
 import type { CrashReportBreadcrumbData } from '../../../shared/crash-reporting/crash-reporting'
 import { recordDurableCrashBreadcrumb } from '../../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
 import { runWithLaunchPath } from '../shell-environment/hydrate-shell-path'
 import { getWindowsAdministratorRelaunchOptions } from '../../windows/windows-administrator-restart'
+import { appImageAwareRelaunch } from './appimage-aware-relaunch'
 import { BACKGROUND_OPEN_ARG } from '../../../shared/app-lifecycle/launch/background-open-argv'
 import { writeRuntimeRestartMarker } from '../../runtime/rpc/server/runtime-restart-marker-file'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
@@ -23,7 +23,7 @@ export function relaunchApp(
 ): void {
   // Persist the cause before relaunch can exit this process.
   recordDurableCrashBreadcrumb('app_relaunch_requested', { ...data, reason })
-  runWithLaunchPath(() => app.relaunch(options ?? defaultRelaunchOptions()))
+  runWithLaunchPath(() => appImageAwareRelaunch(options ?? defaultRelaunchOptions()))
 }
 
 // The user restarted Orca, so the new window comes forward even when `orca open` started this one.
