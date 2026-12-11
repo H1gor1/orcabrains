@@ -27,9 +27,9 @@ import {
 } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import {
   buildStructuredAgentSessionProviderHandoffText,
-  hasProviderHandoffBeenConsumed,
-  withProviderHandoffContext
+  hasProviderHandoffBeenConsumed
 } from '../operations/structured-agent-session-provider-handoff'
+import { withProviderHandoffContext } from '../operations/structured-agent-session-provider-handoff-prompt'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
