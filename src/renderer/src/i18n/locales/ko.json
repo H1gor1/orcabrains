@@ -1355,7 +1355,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "인라인 Git blame",
-      "inlineBlameDescription": "커서가 있는 줄을 마지막으로 변경한 사람과 시점을 줄 끝에 표시합니다.",
+      "inlineBlameDescription": "커서가 있는 줄 끝에 커밋 작성자, 경과 시간, 제목을 표시합니다.",
       "inlineBlameKeywordBlame": "블레임",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "작성자",

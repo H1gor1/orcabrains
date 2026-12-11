@@ -2028,7 +2028,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Встроенный git blame",
-      "inlineBlameDescription": "Показывать в конце строки под курсором, кто и когда её последним изменил.",
+      "inlineBlameDescription": "Показывать автора, давность и тему коммита в конце строки под курсором.",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "автор",

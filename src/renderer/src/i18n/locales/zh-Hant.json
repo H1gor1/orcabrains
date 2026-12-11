@@ -2193,7 +2193,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "行內 git blame",
-      "inlineBlameDescription": "在游標所在行的行尾顯示最後修改這一行的人與時間。",
+      "inlineBlameDescription": "在游標所在行的行尾顯示提交作者、距今時間和提交主旨。",
       "inlineBlameKeywordBlame": "追溯",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "作者",

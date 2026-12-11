@@ -43,6 +43,8 @@ export function getFocusedLineBlame(): FocusedLineBlame | null {
   return focusedLineBlameStore.getState()
 }
 
+export const subscribeFocusedLineBlame = focusedLineBlameStore.subscribe
+
 export function publishFocusedLineBlame(next: FocusedLineBlame | null): void {
   if (!sameLineBlame(focusedLineBlameStore.getState(), next)) {
     focusedLineBlameStore.setState(next, true)

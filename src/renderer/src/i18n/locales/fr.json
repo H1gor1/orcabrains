@@ -1766,7 +1766,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "Git blame en ligne",
-      "inlineBlameDescription": "Afficher en fin de ligne qui a modifié en dernier la ligne du curseur, et quand.",
+      "inlineBlameDescription": "Afficher l’auteur, le temps écoulé et le sujet du commit à la fin de la ligne du curseur.",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "auteur",

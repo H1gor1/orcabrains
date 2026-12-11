@@ -774,7 +774,7 @@
         "version": "OrcaBrains {{version}}"
       },
       "inlineBlameTitle": "インライン Git blame",
-      "inlineBlameDescription": "カーソル行を最後に変更した人と日時を、行の末尾に表示します。",
+      "inlineBlameDescription": "カーソル行の末尾に、コミットの作成者、経過時間、件名を表示します。",
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "作成者",
