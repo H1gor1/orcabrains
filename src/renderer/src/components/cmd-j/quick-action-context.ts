@@ -1,16 +1,20 @@
 import { translate } from '@/i18n/i18n'
-import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
-import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
+import { getWorkspaceClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
+import { resolveOwner } from '@/lib/workspace/ownership/resolve-owner'
+import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import {
   canRunNativeChatSplitTarget,
   resolveActiveNativeChatSplitTarget,
   runActiveNativeChatSplit
 } from '@/components/native-chat/pane/routing/native-chat-layout-actions'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { selectWorkspaceByHostTarget } from '@/store/workspaces/selection/workspace-host-target'
 import { resolveActiveEditorReloadFileId } from './editor-reload-quick-action'
 import type { AppState } from '@/store/types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { SshConnectionStatus } from '../../../../shared/remote-runtime/ssh/ssh-types'
+import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { hostWorktreeTarget } from '../../../../shared/worktree/host-qualified-identity'
 import type { NativeChatSplitDirection } from '@/components/native-chat/pane/routing/native-chat-pane-shortcut'
 import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
 
@@ -37,7 +41,6 @@ export type CmdJQuickActionContext = {
   activeWorktree: Worktree | null
   isLoading: boolean
   sshStatus: SshConnectionStatus | null
-  runtimeMode: 'local-desktop' | 'paired-web'
   managedBrowserCreationEnabled?: boolean
   activeGroupId: string | null
   openNewBrowserTab: (groupId: string, splitDirection?: TabSplitDirection) => Promise<void>
@@ -93,19 +96,27 @@ export function captureCmdJActiveGroupSnapshot(
   }
 }
 
-export function getActiveWorktreeSshStatus(
-  state: Pick<AppState, 'repos' | 'sshConnectionStates' | 'worktreesByRepo'>,
-  activeWorktree: Worktree | null
+export function getWorkspaceSshStatus(
+  state: AppState,
+  workspaceId: string | null
 ): SshConnectionStatus | null {
-  if (!activeWorktree) {
+  if (!workspaceId) {
     return null
   }
-  const repo = state.repos.find((entry) => entry.id === activeWorktree.repoId)
-  const connectionId = repo?.connectionId ?? null
-  if (!connectionId) {
+  const ownership = resolveOwner(state, { workspaceId })
+  if (ownership.kind !== 'resolved') {
     return null
   }
-  return state.sshConnectionStates.get(connectionId)?.status ?? 'disconnected'
+  const { at, endpoint } = ownership.owner
+  const host = parseExecutionHostId(at)
+  if (host?.kind !== 'ssh') {
+    return null
+  }
+  const connections =
+    endpoint.kind === 'self'
+      ? state.sshConnectionStates
+      : state.sshStateByEnvironment.get(endpoint.environmentId)?.connectionStates
+  return connections?.get(host.targetId)?.status ?? 'disconnected'
 }
 
 export function getWorkspaceScopedActionAvailability(
@@ -165,24 +176,27 @@ export function buildCmdJQuickActionContext(args: {
   openAddQuickCommand: () => void
 }): CmdJQuickActionContext {
   const activeWorktreeId = args.state.activeWorktreeId
-  const activeWorktree = activeWorktreeId
-    ? (findFirstIndexedWorktree(selectWorktreesByRepo(args.state), activeWorktreeId) ?? null)
-    : null
+  const hostId = getResolvedExecutionHostIdForWorktree(args.state, activeWorktreeId)
+  const activeWorktree =
+    activeWorktreeId && hostId
+      ? (selectWorkspaceByHostTarget(
+          args.state,
+          hostWorktreeTarget({ id: activeWorktreeId, hostId })
+        ) ?? null)
+      : null
   const activeGroupId = resolveCmdJActiveGroupId(
     args.state,
     activeWorktreeId,
     args.activeGroupSnapshot
   )
   const isLoading =
-    args.state.repos.length > 0 && Object.keys(selectWorktreesByRepo(args.state)).length === 0
-  const runtimeMode =
-    (globalThis as { __ORCA_WEB_CLIENT__?: boolean }).__ORCA_WEB_CLIENT__ &&
-    args.state.settings?.activeRuntimeEnvironmentId?.trim()
-      ? 'paired-web'
-      : 'local-desktop'
+    !activeWorktree &&
+    args.state.repos.length > 0 &&
+    Object.keys(selectWorktreesByRepo(args.state)).length === 0
   const managedBrowserCreationEnabled =
-    getClientCreationActionPolicy(args.state, activeWorktreeId)['managed-browser'].state ===
-    'enabled'
+    activeWorktreeId !== null &&
+    getWorkspaceClientCreationActionPolicy(args.state, activeWorktreeId)['managed-browser']
+      .state === 'enabled'
   const activeChatTarget =
     args.state.activeView === 'terminal'
       ? resolveActiveNativeChatSplitTarget(args.state, activeWorktreeId, activeGroupId)
@@ -193,8 +207,7 @@ export function buildCmdJQuickActionContext(args: {
     activeWorktreeId,
     activeWorktree,
     isLoading,
-    sshStatus: getActiveWorktreeSshStatus(args.state, activeWorktree),
-    runtimeMode,
+    sshStatus: getWorkspaceSshStatus(args.state, activeWorktreeId),
     managedBrowserCreationEnabled,
     activeGroupId,
     openNewBrowserTab: args.openNewBrowserTab,

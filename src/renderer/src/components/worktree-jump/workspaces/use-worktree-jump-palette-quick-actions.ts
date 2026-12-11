@@ -7,7 +7,10 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { runWorktreeDelete } from '@/components/sidebar/workspace-actions/deletion/delete-worktree-flow'
-import { buildCmdJQuickActionContext } from '@/components/cmd-j/quick-action-context'
+import {
+  buildCmdJQuickActionContext,
+  getWorkspaceSshStatus
+} from '@/components/cmd-j/quick-action-context'
 import { rankCmdJMiddleResults } from '@/components/cmd-j/palette-results'
 import { buildCmdJBrowserNavigationAction } from '@/components/cmd-j/browser-navigation-action'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
@@ -61,19 +64,20 @@ export function useWorktreeJumpPaletteQuickActions({
   actionResults,
   activeView,
   activeWorktreeId,
+  activeWorkspaceExecutionHostId,
   worktreesByRepo,
   repos,
-  sshConnectionStates,
+  projectGroups,
   activeGroupIdByWorktree,
   groupsByWorktree,
   unifiedTabsByWorktree,
   isLoading,
-  settings,
   runtimeStatusByEnvironmentId,
   deferredQuery,
   settingsResults,
   actionsOnly
 }: WorktreeJumpPaletteQuickActionsInput) {
+  const workspaceSshStatus = useAppStore((state) => getWorkspaceSshStatus(state, activeWorktreeId))
   const graphScope = useGitGraphScope(activeWorktreeId ?? '')
   const graphOwner = JSON.stringify([activeWorktreeId, graphScope?.route])
   const [graphProbe, setGraphProbe] = useState<{ owner: string; support: boolean | null }>()
@@ -174,14 +178,15 @@ export function useWorktreeJumpPaletteQuickActions({
         [
           activeView,
           activeWorktreeId,
+          activeWorkspaceExecutionHostId,
           worktreesByRepo,
           repos,
-          sshConnectionStates,
+          projectGroups,
+          workspaceSshStatus,
           activeGroupIdByWorktree,
           groupsByWorktree,
           unifiedTabsByWorktree,
           isLoading,
-          settings?.activeRuntimeEnvironmentId,
           runtimeStatusByEnvironmentId
         ],
         () => {
@@ -218,14 +223,15 @@ export function useWorktreeJumpPaletteQuickActions({
       buildQuickActionContext,
       activeView,
       activeWorktreeId,
+      activeWorkspaceExecutionHostId,
       worktreesByRepo,
       repos,
-      sshConnectionStates,
+      projectGroups,
+      workspaceSshStatus,
       activeGroupIdByWorktree,
       groupsByWorktree,
       unifiedTabsByWorktree,
       isLoading,
-      settings?.activeRuntimeEnvironmentId,
       runtimeStatusByEnvironmentId
     ]
   )
