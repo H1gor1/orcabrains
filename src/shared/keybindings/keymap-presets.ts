@@ -10,15 +10,14 @@ export function getKeymapPresetBindings(
 ): KeybindingOverrides {
   if (preset === 'vscode') {
     return {
-      'worktree.palette': ['Mod+Shift+P', 'DoubleTap+Shift'],
-      'worktree.quickOpen': ['Mod+P'],
+      'worktree.palette': ['Mod+Shift+P'],
+      'worktree.quickOpen': ['Mod+P', 'DoubleTap+Shift'],
       'app.settings': ['Mod+Comma']
     }
   }
   if (preset === 'intellij') {
     return {
-      'worktree.palette': ['DoubleTap+Shift'],
-      'worktree.quickOpen': ['Mod+Shift+N'],
+      'worktree.quickOpen': ['Mod+Shift+N', 'DoubleTap+Shift'],
       'worktree.actions': ['Mod+Shift+A'],
       'app.settings': [platform === 'darwin' ? 'Mod+Comma' : 'Ctrl+Alt+S'],
       'sidebar.explorer.toggle': [platform === 'darwin' ? 'Mod+1' : 'Alt+1'],

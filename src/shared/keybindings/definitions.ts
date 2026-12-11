@@ -56,7 +56,7 @@ export const LEGACY_TAB_SWITCH_BINDINGS: Readonly<Partial<Record<KeybindingActio
 
 export function getLegacySearchBindings(platform: NodeJS.Platform): KeybindingOverrides {
   return {
-    'worktree.palette': [platform === 'darwin' ? 'Mod+J' : 'Mod+Shift+J', 'DoubleTap+Shift'],
+    'worktree.palette': [platform === 'darwin' ? 'Mod+J' : 'Mod+Shift+J'],
     'terminal.clear': ['Mod+K']
   }
 }
