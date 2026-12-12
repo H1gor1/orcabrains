@@ -38,6 +38,10 @@ const DESTINATION = credential('b', 2)
 const THIRD = credential('c', 3)
 const TARGET = { runtime: 'host', wslDistro: null } as const
 
+vi.mock('../../antigravity/agy-login-change-watch', async (orig) => ({
+  ...(await orig()),
+  followAgyLoginChanges: () => ({ ready: Promise.resolve(), release: () => {} })
+}))
 const exchangeSupported =
   process.platform === 'linux' &&
   (await runProcess({ program: '/usr/bin/mv', args: ['--help'], timeoutMs: 2_000 })
