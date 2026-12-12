@@ -20,6 +20,43 @@ import { bumpWorktreeScanGeneration } from '../catalog/worktree-scan-cache'
 import { invalidateSparseCheckoutState } from '../sparse-checkout/worktree-sparse-checkout-cache'
 import type { GitWorktreeExecOptions } from '../worktree-operation-options'
 
+export function buildWorktreeAdminOptions(repoPath: string, options: GitWorktreeExecOptions) {
+  const wslRepo = parseWslPath(repoPath)
+  const wslDistro = wslRepo?.distro ?? options.wslDistro
+  return {
+    wslRepo,
+    adminOptions: {
+      ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(wslDistro
+        ? {
+            translateGuestPath: (linuxPath: string) =>
+              translateWslOutputPath(linuxPath, repoPath, options)
+          }
+        : {})
+    }
+  }
+}
+
+export async function resolveLinkedWorktreeAdminDir(
+  repoPath: string,
+  worktreePath: string,
+  options: GitWorktreeExecOptions
+) {
+  const { wslRepo, adminOptions } = buildWorktreeAdminOptions(repoPath, options)
+  let adminDir = await findLinkedWorktreeGitDirectory(repoPath, worktreePath, adminOptions)
+  // A direct cold-start call on a Windows-drive WSL repo may run before the distro's automount root is settled;
+  // listing settles it via Git routing without importing a blocking helper here.
+  if (!adminDir && !wslRepo && options.wslDistro && process.platform === 'win32') {
+    const listed = await listWorktreesStrict(repoPath, options)
+    if (!listed.some((row) => areWorktreePathsEqual(row.path, worktreePath))) {
+      return { adminDir: null, adminOptions }
+    }
+    adminDir = await findLinkedWorktreeGitDirectory(repoPath, worktreePath, adminOptions)
+  }
+  return { adminDir, adminOptions }
+}
+
 async function assertWorktreeAdminUnlocked(adminDir: string, signal?: AbortSignal): Promise<void> {
   const lockedPath = join(adminDir, 'locked')
   try {
@@ -44,28 +81,11 @@ export async function removeMissingWorktreeRegistration(
   worktreePath: string,
   options: GitWorktreeExecOptions = {}
 ): Promise<void> {
-  const wslRepo = parseWslPath(repoPath)
-  const wslDistro = wslRepo?.distro ?? options.wslDistro
-  const adminOptions = {
-    ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
-    ...(options.signal ? { signal: options.signal } : {}),
-    ...(wslDistro
-      ? {
-          translateGuestPath: (linuxPath: string) =>
-            translateWslOutputPath(linuxPath, repoPath, options)
-        }
-      : {})
-  }
-  let adminDir = await findLinkedWorktreeGitDirectory(repoPath, worktreePath, adminOptions)
-  // A direct cold-start call on a Windows-drive WSL repo may run before the distro's automount root is settled;
-  // listing settles it via Git routing without importing a blocking helper here.
-  if (!adminDir && !wslRepo && options.wslDistro && process.platform === 'win32') {
-    const listed = await listWorktreesStrict(repoPath, options)
-    if (!listed.some((row) => areWorktreePathsEqual(row.path, worktreePath))) {
-      return
-    }
-    adminDir = await findLinkedWorktreeGitDirectory(repoPath, worktreePath, adminOptions)
-  }
+  const { adminDir, adminOptions } = await resolveLinkedWorktreeAdminDir(
+    repoPath,
+    worktreePath,
+    options
+  )
   if (adminDir) {
     await assertWorktreeAdminUnlocked(adminDir, options.signal)
     const access = getLocalWorktreePathAccess(options, worktreePath)
