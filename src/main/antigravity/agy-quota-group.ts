@@ -6,6 +6,7 @@ import type {
 } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import { accountsAfterInOrder } from '../../shared/agent-accounts/next-account-in-order'
 import { normalizeProviderAccountOrder } from '../../shared/agent-accounts/provider-account-order'
+import { switchDestinationBlock } from '../../shared/agent-accounts/switch-destination'
 import { cutCooldownResetAt } from '../../shared/settings/host-owned-settings'
 import { isOnwardSwitchCutEligible } from '../providers/accounts/automatic-switch-onward'
 import { readAgyConversationBackend } from './agy-conversation-backend'
@@ -114,7 +115,7 @@ export function readAgySwitchBackups(
     if (source.subject && source.subject === account.subject) {
       continue
     }
-    if (paused.has(account.id)) {
+    if (switchDestinationBlock(account, paused) === 'paused') {
       flags.paused = true
       continue
     }
