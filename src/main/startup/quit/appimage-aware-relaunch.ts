@@ -1,7 +1,10 @@
 import { spawnProcess } from '@orca/process-host'
 import { app } from 'electron'
 import { appImageEphemeralRootOf } from '../../../shared/desktop-distribution/appimage/appimage-ephemeral-root'
-import { FD_CLOSING_EXEC_ARGS } from '../../daemon/launch/daemon-fd-closing-exec'
+import {
+  envWithoutNodeChannelFd,
+  FD_CLOSING_EXEC_ARGS
+} from '../../daemon/launch/daemon-fd-closing-exec'
 import { packagedLinuxProviderExecPath } from '../../provider-process/provider-exec-path'
 import { envWithoutAppImageRuntime } from '../../pty/shell-startup/appimage-terminal-env'
 
@@ -35,7 +38,7 @@ export function appImageAwareRelaunch(options?: Electron.RelaunchOptions): boole
       ],
       detached: true,
       stdio: ['pipe', 'ignore', 'ignore'],
-      env: envWithoutAppImageRuntime(process.env)
+      env: envWithoutNodeChannelFd(envWithoutAppImageRuntime(process.env))
     })
     // An async spawn failure leaves pid undefined, which already reports false.
     helper.once('error', () => {})
