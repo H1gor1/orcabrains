@@ -277,6 +277,7 @@ export function NativeChatUsageLimitActionsProvider({
     () => ({
       account,
       canAutoSwitch,
+      showAutoSwitchLabel: pane.agent === 'codex',
       disabled,
       preparing: handOffPreparing,
       ...(canHandOff || (loading && isTuiAgent(pane.agent))
