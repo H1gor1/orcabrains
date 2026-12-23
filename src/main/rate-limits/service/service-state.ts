@@ -159,7 +159,7 @@ export abstract class RateLimitServiceState {
   protected inactiveClaudeFetchInFlight = false
   protected inactiveClaudeRejectedTokens = new Map<string, ClaudeRejectedToken>()
   protected inactiveCodexFetching = new Set<string>()
-  protected inactiveCodexFetchInFlight = false
+  protected inactiveCodexFetchInFlight: { generation: number; done: Promise<void> } | null = null
   protected lastInactiveClaudeFetchAt = 0
   protected inactiveClaudeAccountsGeneration = 0
   protected lastInactiveCodexFetchAt = 0
