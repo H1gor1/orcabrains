@@ -2,10 +2,6 @@ import type Database from '../../sqlite/sync-database'
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import {
-  nativeChatTaskListTool,
-  normalizeNativeChatTaskList
-} from '../../../shared/native-chat/input/task-lists/native-chat-task-list'
 import { jsonBytes } from '../agent-session-wire/publication/history/json-string-shortening'
 import type { JournalContinuationBoundary, JournalContinuedPayload } from './journal-reads'
 import {
@@ -26,22 +22,21 @@ import {
 } from './journal-stored-output-continuation'
 import {
   excerptLargeHandoffProse,
-  fitHandoffMessage,
   readLargeHandoffMessage
 } from './journal-sql-continuation-message'
+import {
+  EARLIER_MESSAGES_BYTES,
+  OLDER_MESSAGE_BYTES,
+  fitCandidate,
+  selectHandoffTail,
+  type Candidate,
+  type Role
+} from './journal-sql-handoff-tail-selection'
 
-type Role = 'user' | 'assistant'
-type Candidate = {
-  item: AgentJournalRenderItem
-  taken: Pick<JournalContinuedPayload, 'field' | 'bytes'> | null
-  bytes: number
-  clipped: boolean
-  role?: Role
-  taskListFrame?: true
-  ordinal: number
-}
-
-const FIRST_PROMPT_BYTES = 16 * 1024
+// Of each kind, so many short replies cannot push out the prompts between them.
+const EARLIER_MESSAGE_ROWS = 64
+// Stored bytes: an inline image is read whole and only then trimmed away. Fits a few screenshots.
+const EARLIER_MESSAGES_READ_BYTES = 4 * 1024 * 1024
 const NEWEST_FIRST = 'ORDER BY sequence DESC, sequence_index DESC, ordinal DESC'
 const FENCED_ROWS = 'session_id=? AND epoch=? AND sequence>? AND owner_fence<? AND item_id<>?'
 const ASSISTANT_PROSE =
@@ -52,7 +47,19 @@ const TASK_LIST_STATUS_FRAME = `(root=1 AND kind='status' AND (
   OR (json_extract(payload_json,'$.body.providerFrame.provider')='antigravity'
     AND json_extract(payload_json,'$.body.providerFrame.kind') IN ('plan','plan_update','plan_removed'))
 ))`
-const HANDOFF_COLUMNS = `item_id, ordinal, kind, message_role, item_owner_json,
+const POSITION = 'item_id, sequence, sequence_index, ordinal'
+/** Both kinds of message at or before a sequence, each from its own index. */
+const EARLIER_MESSAGES = `SELECT item_id, (SELECT octet_length(payload_json) FROM journal_items
+    WHERE session_id=? AND epoch=? AND item_id=earlier.item_id) AS stored_bytes FROM (
+  SELECT * FROM (SELECT ${POSITION} FROM journal_delivered_prompts
+    INDEXED BY journal_delivered_prompt_position
+    WHERE ${FENCED_ROWS} AND sequence<=? ${NEWEST_FIRST} LIMIT ${EARLIER_MESSAGE_ROWS})
+  UNION ALL
+  SELECT * FROM (SELECT ${POSITION} FROM journal_items INDEXED BY journal_items_status_prose
+    WHERE hidden=0 AND ${ASSISTANT_PROSE} AND ${FENCED_ROWS} AND sequence<=?
+    ${NEWEST_FIRST} LIMIT ${EARLIER_MESSAGE_ROWS})
+) AS earlier ${NEWEST_FIRST}`
+const HANDOFF_COLUMNS = `item_id, sequence, ordinal, kind, message_role, item_owner_json,
   CASE WHEN prompt=1 AND EXISTS (
     SELECT 1 FROM journal_delivered_prompts AS prompt
     WHERE prompt.session_id=items.session_id AND prompt.epoch=items.epoch AND prompt.item_id=items.item_id
@@ -123,6 +130,7 @@ export function readHandoffContinuation(
   const latest = new Map<Role, Candidate | null>()
   let remaining = budget - 1
   let scanned = 0
+  let oldestScanned = Number.MAX_SAFE_INTEGER
   let truncated = scanLimit <= 0
   let droppedTaskListAt: number | null = null
   if (!truncated) {
@@ -133,6 +141,7 @@ export function readHandoffContinuation(
       .iterate(budget, ...bounds, scanLimit)
     for (const row of rows) {
       scanned++
+      oldestScanned = Number(row.sequence)
       if (
         (row.kind === 'status' && row.task_list_frame !== 1) ||
         row.message_role === 'reasoning'
@@ -182,6 +191,7 @@ export function readHandoffContinuation(
     truncated ||= scanned >= scanLimit
   }
 
+  let byId: ReturnType<Database.Database['prepare']> | undefined
   const hydrateById = (id: unknown): Candidate | null => {
     if (typeof id !== 'string') {
       return null
@@ -189,10 +199,9 @@ export function readHandoffContinuation(
     if (hydrated.has(id)) {
       return hydrated.get(id) ?? null
     }
-    const row = db
-      .prepare(`SELECT ${HANDOFF_COLUMNS} FROM journal_items AS items
+    byId ??= db.prepare(`SELECT ${HANDOFF_COLUMNS} FROM journal_items AS items
       WHERE session_id=? AND epoch=? AND item_id=?`)
-      .get(budget, ...prefix, id)
+    const row = byId.get(budget, ...prefix, id)
     return row ? hydrate(row) : null
   }
 
@@ -213,16 +222,43 @@ export function readHandoffContinuation(
 
   const earliest = (): Candidate | null => hydrateById(readEarliestDeliveredPrompt(db, bounds))
 
-  const selected = truncated
-    ? selectHandoffTail(
-        tail,
-        newest('user'),
-        newest('assistant'),
-        earliest(),
-        budget,
-        droppedTaskListAt
-      )
-    : tail.toReversed()
+  const earlierThan = (kept: readonly (Candidate | null)[]): Candidate[] => {
+    const known = new Set(kept.map((candidate) => candidate?.item.itemId))
+    const earlier: Candidate[] = []
+    let room = EARLIER_MESSAGES_BYTES
+    let readRoom = EARLIER_MESSAGES_READ_BYTES
+    for (const { item_id: id, stored_bytes: storedBytes } of db
+      .prepare(EARLIER_MESSAGES)
+      .iterate(...prefix, ...bounds, oldestScanned, ...bounds, oldestScanned)) {
+      if (known.has(String(id)) || Number(storedBytes) > readRoom) {
+        continue
+      }
+      readRoom -= Number(storedBytes)
+      const candidate = hydrateById(id)
+      const fitted = candidate && fitCandidate(candidate, OLDER_MESSAGE_BYTES)
+      if (!fitted) {
+        continue
+      }
+      room -= fitted.bytes
+      if (room < 0) {
+        break
+      }
+      earlier.push(fitted)
+    }
+    return earlier
+  }
+
+  const select = (): Candidate[] => {
+    const pinned = [newest('user'), newest('assistant'), earliest()] as const
+    return selectHandoffTail(
+      tail,
+      ...pinned,
+      boundary.fillEarlierMessages ? earlierThan([...tail, ...pinned]) : [],
+      budget,
+      droppedTaskListAt
+    )
+  }
+  const selected = truncated ? select() : tail.toReversed()
   return {
     items: selected.map(({ item }) => item),
     continued: selected.flatMap(({ item, taken }, index) =>
@@ -230,84 +266,4 @@ export function readHandoffContinuation(
     ),
     truncated
   }
-}
-
-function isTaskListCandidate(candidate: Candidate): boolean {
-  const { body } = candidate.item
-  return (
-    candidate.taskListFrame === true ||
-    (body.kind === 'tool-call' &&
-      body.state !== 'failed' &&
-      nativeChatTaskListTool(body.name) !== null)
-  )
-}
-
-function selectHandoffTail(
-  tail: Candidate[],
-  user: Candidate | null,
-  assistant: Candidate | null,
-  earliest: Candidate | null,
-  budget: number,
-  droppedTaskListAt: number | null
-): Candidate[] {
-  const selected = new Map<string, Candidate>()
-  let remaining = budget - 1
-  const add = (candidate: Candidate | null, allowance: number, trim = false): void => {
-    if (!candidate || selected.has(candidate.item.itemId)) {
-      return
-    }
-    const item =
-      candidate.bytes <= allowance
-        ? candidate.item
-        : trim
-          ? fitHandoffMessage(candidate.item, allowance - 1)
-          : null
-    if (item) {
-      const bytes = item === candidate.item ? candidate.bytes : jsonBytes(item) + 1
-      selected.set(item.itemId, { ...candidate, item, bytes })
-      remaining -= bytes
-    }
-  }
-  const firstPrompt = earliest && earliest.item.itemId !== user?.item.itemId ? earliest : null
-  if (firstPrompt) {
-    add(
-      firstPrompt,
-      Math.min(firstPrompt.bytes, FIRST_PROMPT_BYTES, Math.floor(remaining / 3)),
-      true
-    )
-  }
-  // Each role gets room if both are large, and may use what the other role doesn't need.
-  const userAllowance = assistant
-    ? Math.max(remaining - assistant.bytes, Math.floor(remaining / 2))
-    : remaining
-  add(user, userAllowance, true)
-  add(assistant, remaining, true)
-  let taskListDropped = false
-  for (let index = 0; index < tail.length; index++) {
-    if (droppedTaskListAt !== null && index >= droppedTaskListAt) {
-      taskListDropped = true
-    }
-    const row = tail[index]!
-    if (taskListDropped && isTaskListCandidate(row)) {
-      continue
-    }
-    const before = selected.size
-    add(row, remaining)
-    const dropped = selected.size === before && !selected.has(row.item.itemId)
-    if (
-      isTaskListCandidate(row) &&
-      (dropped ||
-        (row.clipped &&
-          row.item.body.kind === 'tool-call' &&
-          normalizeNativeChatTaskList(row.item.body.name, row.item.body.input) === null))
-    ) {
-      taskListDropped = true
-    }
-  }
-  return [...selected.values()].sort(
-    (a, b) =>
-      a.item.sequence - b.item.sequence ||
-      (a.item.sequenceIndex ?? 0) - (b.item.sequenceIndex ?? 0) ||
-      a.ordinal - b.ordinal
-  )
 }
