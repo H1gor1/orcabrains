@@ -1,7 +1,6 @@
 import { RateLimitServiceInactiveAccounts } from './service-inactive-accounts'
 import { hasUsageWindows } from './service-result-policy'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
-import { indexAccountUsageObservations } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
 import {
   normalizeCodexAccountSelectionTarget,
   type CodexAccountSelectionTarget
@@ -53,18 +52,6 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     return current === providerDisabledUsageSnapshot(provider)
       ? this.providerUsageGate.peekSuspendedReading(provider)
       : current
-  }
-
-  /** Account recovery uses only attributed data already in memory. */
-  cachedAccountUsage(provider: 'claude' | 'codex') {
-    if (!this.isProviderUsageEnabled(provider)) {
-      return indexAccountUsageObservations<ProviderRateLimits>(null, [])
-    }
-    const inactive = provider === 'claude' ? this.inactiveClaudeCache : this.inactiveCodexCache
-    return indexAccountUsageObservations(
-      this.usageReading(provider),
-      [...inactive].map(([accountId, rateLimits]) => ({ accountId, rateLimits }))
-    )
   }
 
   /** When an automatic read of each provider was last admitted, and which account's reading
