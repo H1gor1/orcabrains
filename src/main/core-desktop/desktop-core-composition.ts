@@ -273,7 +273,8 @@ export async function composeDesktopCore(
     runtime,
     store,
     native.isQuitting,
-    providerMaintenanceReady
+    providerMaintenanceReady,
+    { home: paths.home, registerCleanup: deps.registerCleanup }
   )
   scheduleDeferredMaintenance(runtime, store, deps, () => releaseProviderMaintenance())
   native.startThemeAndSpeech(WORKTREE_TRASH_SWEEP_FALLBACK_MS)
@@ -290,16 +291,6 @@ export async function composeDesktopCore(
     const { startMcpAgentFileSync } = await import('../mcp-servers/agent-files/mcp-agent-file-sync')
     deps.registerCleanup(startMcpAgentFileSync())
   })
-  if (process.platform === 'linux') {
-    void providerMaintenanceReady
-      .then(() => (native.isQuitting() ? null : import('../theme/external-palette-watcher')))
-      .then((mod) => {
-        if (mod && !native.isQuitting()) {
-          const { dispose } = mod.startLinuxExternalPaletteWatcher(store, { home: paths.home })
-          deps.registerCleanup(dispose)
-        }
-      })
-  }
   // Register launch reconciliation now; defer background probes and scratch cleanup until first paint.
   startCodexHooks({
     startAfter: providerMaintenanceReady,
