@@ -61,6 +61,10 @@ export class AgyAccountSelection {
   updatedAt(accountId: string): number | undefined {
     return this.updatedAts.get(accountId)
   }
+  /** Monotonic counter bumped on every host selection or login change. */
+  selectionRevision(): number {
+    return this.revision
+  }
   /** What a start records: the account it launches on. */
   readonly atLaunch = async (): Promise<string> => {
     if (this.selected === undefined) {

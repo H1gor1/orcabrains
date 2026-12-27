@@ -61,6 +61,9 @@ export type RuntimePtySpawnState = {
   /** The host's verdict on the spawn's resume; a refused one starts the pane's plain shell. */
   resumeAdmission: ResumeSpawnAdmission | null
   codexSelectionTarget: CodexAccountSelectionTarget
+  antigravityAccountNotice: AntigravityTerminalAccountNotice | undefined
+  antigravityLaunchAccountId?: string
+  antigravityLaunchSelectionRevision?: number
   launchCommand: string | undefined
   /** What the host's MCP server list gave the pane, recorded at commit. */
   terminalMcp?: TerminalMcpPaneLaunch | null

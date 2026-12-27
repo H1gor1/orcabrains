@@ -94,6 +94,26 @@ export async function buildRuntimePtySpawnOptions(
   }
   ctx.launchCommand = launch.launchCommand
   ctx.terminalMcp = launch.terminalMcp
+  ctx.antigravityAccountNotice = ctx.preAdoptedStablePane
+    ? undefined
+    : await prepareAntigravityAccountForSpawnOptions({
+        launchAgent: args.launchAgent,
+        command:
+          launch.spawnOptions.command ??
+          args.command ??
+          launch.launchCommand ??
+          args.launchConfig?.agentCommand,
+        connectionId: args.connectionId,
+        isWsl: ctx.codexSelectionTarget.runtime === 'wsl',
+        env: launch.env,
+        envToDelete: deletions.envToDelete,
+        isDaemonHostSpawn: ctx.isDaemonHostSpawn,
+        spawnOptions: launch.spawnOptions,
+        onAccountPrepared: (accountId, selectionRevision) => {
+          ctx.antigravityLaunchAccountId = accountId
+          ctx.antigravityLaunchSelectionRevision = selectionRevision
+        }
+      })
   ctx.provisionalPtySize = seedPtySpawnSize({
     sessionId: ctx.sessionId,
     sessionAppId: ctx.effectiveSessionAppId,

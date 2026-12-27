@@ -84,6 +84,9 @@ export type PtyIpcSpawnState = {
   nativeWindowsConptySpawn: boolean
   codexSelectionTarget: CodexAccountSelectionTarget
   codexResumeLaunch: CodexResumeLaunch
+  antigravityAccountNotice: AntigravityTerminalAccountNotice | undefined
+  antigravityLaunchAccountId?: string
+  antigravityLaunchSelectionRevision?: number
   /** The host's verdict on the spawn's resume; a refused one starts the pane's plain shell. */
   resumeAdmission: ResumeSpawnAdmission | null
   launchCommand: string | undefined

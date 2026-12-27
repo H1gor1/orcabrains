@@ -59,6 +59,27 @@ export async function buildPtyIpcSpawnOptions(ctx: PtyIpcSpawnState): Promise<vo
   }
   ctx.launchCommand = launch.launchCommand
   ctx.terminalMcp = launch.terminalMcp
+  ctx.antigravityAccountNotice = ctx.preAdoptedStablePane
+    ? undefined
+    : await prepareAntigravityAccountForSpawnOptions({
+        launchAgent: args.launchAgent,
+        command:
+          launch.spawnOptions.command ??
+          args.command ??
+          launch.launchCommand ??
+          ctx.effectiveLaunchConfig?.agentCommand ??
+          args.launchConfig?.agentCommand,
+        connectionId: args.connectionId,
+        isWsl: ctx.codexSelectionTarget.runtime === 'wsl',
+        env: launch.env,
+        envToDelete: ctx.combinedEnvToDelete,
+        isDaemonHostSpawn: ctx.isDaemonHostSpawn,
+        spawnOptions: launch.spawnOptions,
+        onAccountPrepared: (accountId, selectionRevision) => {
+          ctx.antigravityLaunchAccountId = accountId
+          ctx.antigravityLaunchSelectionRevision = selectionRevision
+        }
+      })
   ctx.provisionalPtySize = seedPtySpawnSize({
     sessionId: ctx.effectiveSessionId,
     sessionAppId: ctx.effectiveSessionAppId,

@@ -20,6 +20,12 @@ const TAB = 'tab-1'
 const LEAF = '11111111-1111-4111-8111-111111111111'
 const AGY = 'pty-agy'
 
+class AgyTerminalTestRuntime extends OrcaRuntimeService {
+  pruneDisconnectedPty(ptyId: string): void {
+    this.dropDisconnectedPtyRecord(ptyId)
+  }
+}
+
 let folder: string
 afterEach(() => {
   vi.restoreAllMocks()
@@ -94,7 +100,7 @@ async function runtimeWithAgyTerminal(
         : {})
     })
   )
-  const runtime = new OrcaRuntimeService(store)
+  const runtime = new AgyTerminalTestRuntime(store)
   const events: string[] = []
   runtime.setPtyController({
     write: () => true,
