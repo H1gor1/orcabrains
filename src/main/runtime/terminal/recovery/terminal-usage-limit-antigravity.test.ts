@@ -204,5 +204,5 @@ it.each([true, false])('Antigravity waits for follow-up (%s)', async (accepted) 
     },
     restarted: [{ ptyId: pty.ptyId, followupPrompt: NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE }]
   })
-  notes.get(currentPty.ptyId)?.exit()
+  notes.delete(currentPty.ptyId)
 })

@@ -174,9 +174,10 @@ export async function resolveNextHostAccount(input: {
       flags.coolingDown = true
       continue
     }
+    // A confirmed sign-out holds until the account signs in again; a renewable access token does not.
     const failure = reading?.usageMetadata?.failureKind
     const authRejected =
-      (failure === 'stale-token' || failure === 'missing-credentials') &&
+      failure === 'missing-credentials' &&
       reading !== null &&
       account.lastAuthenticatedAt <= reading.updatedAt
     if (authRejected || (await login.checkLogin?.()) !== true) {

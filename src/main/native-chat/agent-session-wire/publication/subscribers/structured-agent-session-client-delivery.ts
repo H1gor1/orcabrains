@@ -288,7 +288,7 @@ export class StructuredAgentSessionClientDelivery {
     await Promise.all([this.drainChildWork(), this.drainStatusWrites()])
     this.stopAtRestCommandUpdates()
     this.sendSettlement.closeAll()
-    for (const c of [this.requestFailures, this.turnCompletionFeed, this.journalObservers]) {
+    for (const c of [this.requestFailures, this.journalObservers]) {
       c.clear()
     }
   }
