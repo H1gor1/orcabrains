@@ -14,7 +14,7 @@ import {
   antigravitySignInHoldsNativeLogin,
   reserveAntigravityAutomaticLoginWrite
 } from '../../antigravity/antigravity-chat-sign-in'
-import { ANTIGRAVITY_TRANSCRIPT_IMPORT } from '../../antigravity/antigravity-transcript-import'
+import { findAgySwitchTranscript } from './automatic-antigravity-transcript-check'
 import { getAntigravityAccountService } from '../../antigravity/native-account-host'
 import {
   AntigravitySelectionSuperseded,
@@ -79,8 +79,7 @@ export async function switchAntigravityAfterLimit(
     return undefined
   }
   const service = deps.service ?? (await getAntigravityAccountService({ runtime: 'host' }))
-  const request = { cuts, isCurrent: input.isCurrent }
-  return withQueuedAgyCuts(service, request, async (waiting) => {
+  return withQueuedAgyCuts(service, { cuts, isCurrent: input.isCurrent }, async (waiting) => {
     // A preceding selection may have rolled back its tentative cooldowns while this cut waited.
     let settings = deps.settings()
     const now = deps.now()
@@ -103,9 +102,8 @@ export async function switchAntigravityAfterLimit(
       antigravityChatSignIn.get().revision === signIn &&
       hostShellEnvironmentRevision() === envRev
 
-    const deadlineAt = now + SWITCH_LOCAL_OP_TIMEOUT_MS
     const bound = <T>(p: Promise<T>) =>
-      boundedSwitchAwait(p, deadlineAt, deps.now).catch((e: unknown) =>
+      boundedSwitchAwait(p, now + SWITCH_LOCAL_OP_TIMEOUT_MS, deps.now).catch((e: unknown) =>
         e === SWITCH_BOUNDED_TIMEOUT ? undefined : Promise.reject(e)
       )
     const snapshot = await bound(
@@ -162,23 +160,9 @@ export async function switchAntigravityAfterLimit(
         await onwardState.pushReason(resolution.reason)
         continue
       }
-      const { candidate } = resolution
       const current = () => stillValid() && input.isCurrent(trigger)
       if (handle) {
-        const store = ANTIGRAVITY_TRANSCRIPT_IMPORT.conversationStore({
-          accountHome: home,
-          launchEnv: env
-        })
-        const transcript = store
-          ? await bound(
-              ANTIGRAVITY_TRANSCRIPT_IMPORT.findTranscript({
-                providerSessionId: handle.nativeId,
-                store,
-                launchEnv: env,
-                workspaceCwd: ''
-              })
-            )
-          : null
+        const transcript = await findAgySwitchTranscript(home, env, handle.nativeId, bound)
         if (transcript === undefined || !stillValid()) {
           return undefined
         }
@@ -212,7 +196,7 @@ export async function switchAntigravityAfterLimit(
         let beforeState: AccountSwitchSettings | undefined
         let releaseWrite: (() => void) | undefined
         let [committed, definiteUnpublished, settled] = [false, false, false]
-        const chosen = snapshot.backups.find((b) => b.account.id === candidate.accountId)
+        const chosen = snapshot.backups.find((b) => b.account.id === resolution.candidate.accountId)
         const stillEligible = (at: number) =>
           current() &&
           at < entryDeadlineAt &&
@@ -224,7 +208,11 @@ export async function switchAntigravityAfterLimit(
           selectP = applyAntigravityAccountSelection(
             deps.runtime,
             service,
-            { target: hostTarget, accountId: candidate.accountId, movesRunningSessions: true },
+            {
+              target: hostTarget,
+              accountId: resolution.candidate.accountId,
+              movesRunningSessions: true
+            },
             {
               source,
               prepare: async () => {
@@ -260,11 +248,11 @@ export async function switchAntigravityAfterLimit(
           )
           const selected = await boundedSwitchAwait(selectP, entryDeadlineAt, deps.now)
           settled = true
-          committed = selected?.activeAccountId === candidate.accountId
+          committed = selected?.activeAccountId === resolution.candidate.accountId
           return committed
             ? buildAgySwitchOutcome(
                 trigger,
-                candidate.label,
+                resolution.candidate.label,
                 handledIds,
                 reasons,
                 eligibleCuts,
@@ -275,7 +263,7 @@ export async function switchAntigravityAfterLimit(
           if (error === SWITCH_BOUNDED_TIMEOUT) {
             settleAgyTimedOutSelect(
               selectP,
-              candidate.accountId,
+              resolution.candidate.accountId,
               () => ({ beforeState, recorded, releaseWrite }),
               isDefinitePrePublishFailure,
               deps

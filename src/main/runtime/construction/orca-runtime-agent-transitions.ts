@@ -275,15 +275,12 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithTer
       resource.terminal_handle,
       this._orchestrationDb
     )
-    if (structured) {
-      return chatStatusInTurn(
-        getStructuredAgentSessionHost()?.readStatusSummary(structured.sessionId)?.status
-      )
-    }
-    return (
-      resource.pane_key !== null &&
-      terminalPhaseInTurn(this.agentTransitions.phaseOf(resource.pane_key))
-    )
+    return structured
+      ? chatStatusInTurn(
+          getStructuredAgentSessionHost()?.readStatusSummary(structured.sessionId)?.status
+        )
+      : resource.pane_key !== null &&
+          terminalPhaseInTurn(this.agentTransitions.phaseOf(resource.pane_key))
   }
 
   /** Attach after higher layers subscribe; also drive generated tab titles. */

@@ -26459,6 +26459,10 @@
     "pause": {
       "pause": "Pause account from auto switching",
       "resume": "Resume account for auto switching"
+    },
+    "directory": {
+      "autoShort": "Auto-switch",
+      "auto": "Try the next eligible account when a usage limit is reached."
     }
   },
   "fileSearch": {
