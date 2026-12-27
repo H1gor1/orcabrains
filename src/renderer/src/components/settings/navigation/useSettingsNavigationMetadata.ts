@@ -44,6 +44,7 @@ import {
   buildRemoteSettingsSections
 } from './settings-navigation-remote-sections'
 import { buildWorkflowSettingsSections } from './settings-navigation-workflow-sections'
+import { buildOrcaBrainsSettingsSections } from '../orcabrains/orcabrains-navigation-section'
 import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
@@ -155,6 +156,7 @@ export function buildSettingsNavigationMetadata(
   return [
     ...buildCapabilitySettingsSections(options, t),
     ...buildSetupSettingsSections(options, t),
+    ...buildOrcaBrainsSettingsSections(options, t),
     ...buildBotsPageSettingsSections(options),
     ...buildWorkflowSettingsSections(options, terminalPaneSearchEntries, t),
     ...buildInterfaceSettingsSections(options, t),

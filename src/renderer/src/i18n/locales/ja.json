@@ -1585,6 +1585,17 @@
         "switch": "切り替え",
         "unvetted": "未検証のバージョンは正常に動作しない場合があります。ダウングレードも可能です。"
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains 固有のレイアウト、エディター、キーマップ、アップデート設定。",
+      "groups": {
+        "layout": "レイアウトとサイドバー",
+        "editorAndShortcuts": "エディターとショートカット"
+      },
+      "keymapKeywordKeymap": "キーマップ",
+      "keymapKeywordPreset": "プリセット",
+      "keymapKeywordShortcuts": "ショートカット"
     }
   },
   "menu": {

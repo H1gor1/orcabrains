@@ -1633,6 +1633,17 @@
         "switch": "Cambiar",
         "unvetted": "Las versiones sin verificar pueden fallar; puedes volver a una versión anterior."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Configuración de diseño, editor, mapa de teclas y actualizaciones específica de OrcaBrains.",
+      "groups": {
+        "layout": "Diseño y barra lateral",
+        "editorAndShortcuts": "Editor y atajos"
+      },
+      "keymapKeywordKeymap": "mapa de teclas",
+      "keymapKeywordPreset": "preajuste",
+      "keymapKeywordShortcuts": "atajos"
     }
   },
   "menu": {

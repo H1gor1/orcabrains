@@ -2332,6 +2332,17 @@
         "switch": "Geç",
         "unvetted": "Doğrulanmamış sürümler çalışmayabilir; eski sürümlere dönmek mümkündür."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains'e özel düzen, düzenleyici, tuş haritası ve güncelleme ayarları.",
+      "groups": {
+        "layout": "Düzen ve kenar çubuğu",
+        "editorAndShortcuts": "Düzenleyici ve kısayollar"
+      },
+      "keymapKeywordKeymap": "tuş haritası",
+      "keymapKeywordPreset": "ön ayar",
+      "keymapKeywordShortcuts": "kısayollar"
     }
   },
   "menu": {

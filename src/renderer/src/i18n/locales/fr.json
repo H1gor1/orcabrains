@@ -2011,6 +2011,17 @@
         "switch": "Basculer",
         "unvetted": "Les versions non vérifiées peuvent ne pas fonctionner ; le retour à une version antérieure est possible."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Paramètres de disposition, d'éditeur, de raccourcis clavier et de mises à jour propres à OrcaBrains.",
+      "groups": {
+        "layout": "Disposition et barre latérale",
+        "editorAndShortcuts": "Éditeur et raccourcis"
+      },
+      "keymapKeywordKeymap": "disposition clavier",
+      "keymapKeywordPreset": "préréglage",
+      "keymapKeywordShortcuts": "raccourcis"
     }
   },
   "menu": {

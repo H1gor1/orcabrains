@@ -2442,6 +2442,17 @@
         "switch": "Переключить",
         "unvetted": "Непроверенные сборки могут не работать; переход на более раннюю сборку разрешён."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Настройки компоновки, редактора, раскладки клавиш и обновлений OrcaBrains.",
+      "groups": {
+        "layout": "Компоновка и боковая панель",
+        "editorAndShortcuts": "Редактор и горячие клавиши"
+      },
+      "keymapKeywordKeymap": "раскладка",
+      "keymapKeywordPreset": "пресет",
+      "keymapKeywordShortcuts": "горячие клавиши"
     }
   },
   "menu": {
