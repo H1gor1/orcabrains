@@ -28,6 +28,7 @@ function toMonacoDocumentSymbol(symbol: JavaDocumentSymbol): languages.DocumentS
   return {
     name: symbol.name,
     detail: symbol.detail,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: JavaAnalyzerSession clamps kind to [0, 25], matching Monaco SymbolKind values.
     kind: symbol.kind as languages.SymbolKind,
     tags: [],
     range: symbol.range,

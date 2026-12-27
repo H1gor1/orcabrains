@@ -1,7 +1,7 @@
 import type { editor } from 'monaco-editor'
 import { monacoTypographyOptions } from '@/lib/editor/appearance/editor-typography'
 import { PLUGIN_SYNTAX_EDITOR_OPTIONS } from '@/lib/monaco-languages/plugin-syntax-editor-options'
-import type { EditorTypography } from '@/lib/editor/appearance/editor-typography'
+import type { EditorTypography } from '../../../../../../shared/editor/editor-typography'
 import { monacoFindOptions } from '../../monaco/monaco-find-options'
 import { buildEditorUnicodeHighlightOptions } from '../../monaco/editor-unicode-highlight-options'
 import { diffEditorScrollbarOptions } from './diff-editor-scrollbar-options'
@@ -11,7 +11,7 @@ import { buildDiffEditorHideUnchangedOptions } from './diff-editor-hide-unchange
 
 export function buildDiffEditorConstructionOptions(params: {
   language: string
-  editable: boolean
+  editable: boolean | undefined
   sideBySide: boolean
   diffTypography: EditorTypography
   diffWordWrap: boolean | undefined

@@ -1,12 +1,10 @@
 export type JavaAnalyzerRequestPriority = 'definition' | 'outline' | 'hover'
 
-type QueuedTask<T> = {
+type QueuedTask = {
   priority: JavaAnalyzerRequestPriority
   requestId?: string
-  run: (signal: AbortSignal) => Promise<T>
-  fallback: T
-  resolve: (value: T) => void
-  reject: (error: unknown) => void
+  execute: (signal: AbortSignal) => Promise<void>
+  cancel: () => void
 }
 
 type ActiveTask = {
@@ -21,9 +19,9 @@ type ActiveTask = {
  * definitions are queued/running, and cancelled immediately when a definition arrives.
  */
 export class JavaAnalyzerScheduler {
-  private readonly definitions: QueuedTask<unknown>[] = []
-  private pendingOutline: QueuedTask<unknown> | null = null
-  private pendingHover: QueuedTask<unknown> | null = null
+  private readonly definitions: QueuedTask[] = []
+  private pendingOutline: QueuedTask | null = null
+  private pendingHover: QueuedTask | null = null
   private active: ActiveTask | null = null
   private disposed = false
 
@@ -43,7 +41,7 @@ export class JavaAnalyzerScheduler {
         return Promise.resolve(fallback)
       }
       if (this.pendingHover) {
-        this.pendingHover.resolve(this.pendingHover.fallback)
+        this.pendingHover.cancel()
         this.pendingHover = null
       }
       if (this.active?.priority === 'hover') {
@@ -51,7 +49,7 @@ export class JavaAnalyzerScheduler {
       }
     } else if (priority === 'outline') {
       if (this.pendingOutline) {
-        this.pendingOutline.resolve(this.pendingOutline.fallback)
+        this.pendingOutline.cancel()
         this.pendingOutline = null
       }
       if (this.active?.priority === 'hover') {
@@ -59,7 +57,7 @@ export class JavaAnalyzerScheduler {
       }
     } else if (priority === 'definition') {
       if (this.pendingHover) {
-        this.pendingHover.resolve(this.pendingHover.fallback)
+        this.pendingHover.cancel()
         this.pendingHover = null
       }
       if (this.active?.priority === 'hover') {
@@ -68,13 +66,28 @@ export class JavaAnalyzerScheduler {
     }
 
     return new Promise<T>((resolve, reject) => {
-      const task: QueuedTask<T> = { priority, requestId, run, fallback, resolve, reject }
+      const task: QueuedTask = {
+        priority,
+        requestId,
+        cancel: () => resolve(fallback),
+        execute: async (signal) => {
+          try {
+            resolve(await run(signal))
+          } catch (error) {
+            if (priority === 'definition') {
+              reject(error)
+            } else {
+              resolve(fallback)
+            }
+          }
+        }
+      }
       if (priority === 'definition') {
-        this.definitions.push(task as QueuedTask<unknown>)
+        this.definitions.push(task)
       } else if (priority === 'outline') {
-        this.pendingOutline = task as QueuedTask<unknown>
+        this.pendingOutline = task
       } else {
-        this.pendingHover = task as QueuedTask<unknown>
+        this.pendingHover = task
       }
       this.pump()
     })
@@ -87,7 +100,7 @@ export class JavaAnalyzerScheduler {
     ) {
       const dropped = this.pendingHover
       this.pendingHover = null
-      dropped.resolve(dropped.fallback)
+      dropped.cancel()
     }
     if (
       this.active?.priority === 'hover' &&
@@ -104,22 +117,21 @@ export class JavaAnalyzerScheduler {
     this.disposed = true
     this.active?.controller.abort()
     while (this.definitions.length > 0) {
-      const task = this.definitions.shift()!
-      task.resolve(task.fallback)
+      this.definitions.shift()!.cancel()
     }
     if (this.pendingOutline) {
       const task = this.pendingOutline
       this.pendingOutline = null
-      task.resolve(task.fallback)
+      task.cancel()
     }
     if (this.pendingHover) {
       const task = this.pendingHover
       this.pendingHover = null
-      task.resolve(task.fallback)
+      task.cancel()
     }
   }
 
-  private takeNext(): QueuedTask<unknown> | null {
+  private takeNext(): QueuedTask | null {
     if (this.definitions.length > 0) {
       return this.definitions.shift()!
     }
@@ -151,23 +163,11 @@ export class JavaAnalyzerScheduler {
       controller
     }
     this.active = current
-    void Promise.resolve()
-      .then(() => next.run(controller.signal))
-      .then(
-        (result) => next.resolve(result),
-        (error) => {
-          if (next.priority === 'definition') {
-            next.reject(error)
-          } else {
-            next.resolve(next.fallback)
-          }
-        }
-      )
-      .finally(() => {
-        if (this.active === current) {
-          this.active = null
-        }
-        this.pump()
-      })
+    void next.execute(controller.signal).finally(() => {
+      if (this.active === current) {
+        this.active = null
+      }
+      this.pump()
+    })
   }
 }

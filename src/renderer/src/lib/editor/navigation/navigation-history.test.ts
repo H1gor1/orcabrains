@@ -89,20 +89,16 @@ describe('EditorNavigationHistory', () => {
     history.record(other, { forceNewEntry: true })
     history.back('wt-1')
 
-    const byId = new Map<string, OpenFile>([
-      [
-        'file-1',
-        {
-          id: 'file-1',
-          worktreeId: 'wt-1',
-          filePath: '/repo/Old.java',
-          relativePath: 'Old.java',
-          language: 'java',
-          mode: 'edit',
-          isDirty: false
-        } as OpenFile
-      ]
-    ])
+    const file: OpenFile = {
+      id: 'file-1',
+      worktreeId: 'wt-1',
+      filePath: '/repo/Old.java',
+      relativePath: 'Old.java',
+      language: 'java',
+      mode: 'edit',
+      isDirty: false
+    }
+    const byId = new Map<string, OpenFile>([['file-1', file]])
     history.rekeyOpenFiles(byId, [
       {
         oldFileId: 'file-1',

@@ -11,7 +11,7 @@ import {
 type FakeProject = Parameters<typeof requestJavaHover>[0]
 
 function makeProject(): FakeProject {
-  return {
+  const project = {
     relativePath: 'src/main/java/com/example/App.java',
     fileName: '/workspace/src/main/java/com/example/App.java',
     caseSensitive: true,
@@ -22,18 +22,22 @@ function makeProject(): FakeProject {
         expectedExecutionHostId: 'local'
       }
     }
-  } as unknown as FakeProject
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal test double supplying only the fields read by java-definition-client.
+  return project as unknown as FakeProject
 }
 
 function makeModel(versionRef: { value: number }): editor.ITextModel {
   const text = 'public class App { void run() { greet(); } void greet() {} }'
-  return {
+  const model = {
     getValue: () => text,
     getValueLength: () => text.length,
     getOffsetAt: () => 33,
     getVersionId: () => versionRef.value,
     isDisposed: () => false
-  } as unknown as editor.ITextModel
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal Monaco model stub for java-definition-client unit test.
+  return model as unknown as editor.ITextModel
 }
 
 function makeToken(): { token: CancellationToken; cancel: () => void } {
@@ -65,7 +69,7 @@ describe('java-definition-client hover and outline guards', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.useRealTimers()
-    delete (window as unknown as { api?: unknown }).api
+    Reflect.deleteProperty(window, 'api')
   })
 
   it('debounces hover, cancels prior hover when a definition starts, and drops stale versions', async () => {
@@ -81,9 +85,7 @@ describe('java-definition-client hover and outline guards', () => {
       cancelHover,
       documentSymbols: vi.fn(async () => [])
     }
-    ;(window as unknown as { api: { javaDefinition: JavaDefinitionApi } }).api = {
-      javaDefinition: api
-    }
+    Reflect.set(window, 'api', { javaDefinition: api })
 
     const version = { value: 1 }
     const model = makeModel(version)

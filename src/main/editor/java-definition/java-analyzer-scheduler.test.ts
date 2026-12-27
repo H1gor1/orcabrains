@@ -29,13 +29,14 @@ describe('JavaAnalyzerScheduler', () => {
       'hover-1'
     )
 
+    const emptySymbols: string[] = []
     const outline = scheduler.enqueue(
       'outline',
       async () => {
         order.push('outline')
         return ['sym']
       },
-      [] as string[]
+      emptySymbols
     )
 
     const secondDef = scheduler.enqueue(
@@ -152,12 +153,13 @@ describe('JavaAnalyzerScheduler', () => {
       null,
       'h-err'
     )
+    const emptyOutline: string[] = []
     const failedOutline = scheduler.enqueue(
       'outline',
       async () => {
         throw new Error('outline failed')
       },
-      [] as string[]
+      emptyOutline
     )
     const def = scheduler.enqueue('definition', async () => 'ok', null)
 
