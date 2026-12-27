@@ -3974,7 +3974,8 @@
       "waitForCommand": "/compact または /clear が終わるまでお待ちください。",
       "waitForStart": "Agent の起動が終わるまでお待ちください。",
       "waitForTurn": "Agent の応答が終わるまで待つか、Agent を停止してください。",
-      "waitMoment": "しばらくお待ちください。"
+      "waitMoment": "しばらくお待ちください。",
+      "pickSwitchOff": "このチャットを実行しているコンピュータでチャット内の Agent 切り替えがオフになっているため、このチャットは元の Agent のままです。"
     },
     "workerAutoClose": {
       "keepOpen": "開いたままにする",

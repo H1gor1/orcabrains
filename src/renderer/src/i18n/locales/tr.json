@@ -21511,7 +21511,8 @@
         "clearAfterSending": "Önceki mesajınız hâlâ gönderiliyor. Gönderildikten sonra /clear komutunu çalıştırın.",
         "compactAfterSending": "Önceki mesajınız hâlâ gönderiliyor. Gönderildikten sonra /compact komutunu çalıştırın.",
         "pendingWork": "Bu komutu kullanmadan önce bekleyen işlerin ve mesajların tamamlanmasını bekleyin.",
-        "mailOwnerUnconfirmed": "Orca bu mesajın hâlâ bu sohbet için olduğunu doğrulayamadı."
+        "mailOwnerUnconfirmed": "Orca bu mesajın hâlâ bu sohbet için olduğunu doğrulayamadı.",
+        "pickSwitchOff": "Bu sohbeti çalıştıran bilgisayarda sohbette ajan değiştirme kapalı, bu yüzden sohbet kendi ajanında kalıyor."
       },
       "taskList": {
         "title": "Görevler",
@@ -23767,7 +23768,14 @@
         "ciResultLinesTitle": "CI sonuç satırları",
         "ciResultLinesCopy": "Ajanın açtığı veya push ettiği bir pull request'te CI tamamlandığında sohbette bir sonuç satırı gösterilir.",
         "ciResultLinesSearchChecks": "kontroller",
-        "ciResultLinesSearchPr": "PR"
+        "ciResultLinesSearchPr": "PR",
+        "agentSwitchingTitle": "Sohbette ajan değiştir",
+        "agentSwitchingCopy": "Model seçici diğer ajanları da listeler; birini seçmek sohbeti geçmişiyle birlikte o ajana taşır. Her sohbetin kendi ajanında kalması için kapatın; zaten değiştirilmiş sohbetler çalışmaya devam eder.",
+        "agentSwitchingSearchSwitch": "ajan değiştir",
+        "agentSwitchingSearchHarness": "başka ajan",
+        "agentSwitchingToggleLabel": "Sohbette ajan değiştirmeyi aç veya kapat",
+        "agentSwitchingUpdateFailed": "{{host}} üzerindeki ayar güncellenemedi.",
+        "agentSwitchingUnsupported": "Bu ayarı orada değiştirmek için {{host}} üzerindeki Orca'yı güncelleyin."
       },
       "voice": {
         "dictationLanguage": {

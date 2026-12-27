@@ -21,6 +21,7 @@ import {
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatUsageLimitContinueSetting } from './NativeChatUsageLimitContinueSetting'
+import { NativeChatHostSettingSwitch } from './NativeChatHostSettingSwitch'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getChatBehaviorEntriesByKey, getChatBehaviorTitle } from './chat-behavior-search'
 import { getChatPermissionSearchEntry } from './chat-permission-search'
@@ -61,6 +62,7 @@ export function ChatBehaviorSetting({
     entries.resumeOnRestart,
     entries.idleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
+    entries.agentSwitching,
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
@@ -136,6 +138,38 @@ export function ChatBehaviorSetting({
           />
         </SearchableSetting>
       ) : null}
+      <SearchableSetting
+        {...entries.agentSwitching}
+        id={entries.agentSwitching.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <NativeChatHostSettingSwitch
+          settings={settings}
+          hostScope={hostScope}
+          settingKey="nativeChatAgentSwitching"
+          label={entries.agentSwitching.title}
+          description={entries.agentSwitching.description}
+          ariaLabel={t(
+            'components.settings.nativeChat.agentSwitchingToggleLabel',
+            'Toggle switching agents in chat'
+          )}
+          updateFailedMessage={(host) =>
+            t(
+              'components.settings.nativeChat.agentSwitchingUpdateFailed',
+              "Couldn't update the setting on {{host}}.",
+              { host }
+            )
+          }
+          unsupportedMessage={(host) =>
+            t(
+              'components.settings.nativeChat.agentSwitchingUnsupported',
+              'Update Orca on {{host}} to change this setting there.',
+              { host }
+            )
+          }
+        />
+      </SearchableSetting>
       {hostQueuesMessages ? (
         <SearchableSetting
           {...entries.queueFollowUps}

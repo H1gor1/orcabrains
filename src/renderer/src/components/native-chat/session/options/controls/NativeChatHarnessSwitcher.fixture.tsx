@@ -130,7 +130,7 @@ const surface: SessionOptionsSurface = {
 function SwitcherFrame({
   harnessSwitch
 }: {
-  harnessSwitch: NativeChatHarnessSwitchControl
+  harnessSwitch: NativeChatHarnessSwitchControl | null
 }): React.JSX.Element {
   return (
     <div className="native-chat-appearance flex min-h-[340px] flex-col justify-end bg-chat-pane p-4">
@@ -138,7 +138,7 @@ function SwitcherFrame({
         <NativeChatSessionOptionPickers
           surface={surface}
           snapshot={claudeSnapshot}
-          isWorking={Boolean(harnessSwitch.pendingSwitch)}
+          isWorking={Boolean(harnessSwitch?.pendingSwitch)}
           harnessSwitch={harnessSwitch}
           defaultOpen
         />
@@ -177,4 +177,10 @@ export const pendingNextTurn = defineFixture({
       }}
     />
   )
+})
+
+// "Switch agents in chat" off: the hook gives no switch control, so only Claude's models show.
+export const switchingOff = defineFixture({
+  width: 460,
+  render: () => <SwitcherFrame harnessSwitch={null} />
 })

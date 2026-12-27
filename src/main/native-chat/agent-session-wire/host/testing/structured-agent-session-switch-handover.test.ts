@@ -160,6 +160,40 @@ describe('send-bound in-chat switching at handover', () => {
     expect(current.dispatch.mock.calls[2]![0].executionOptions?.model).toBeUndefined()
   })
 
+  it('2b. switching turned off refuses a new pick, while a pick queued before still switches and the chat keeps working', async () => {
+    let switching = true
+    const current = await createRig({ hostDeps: { agentSwitchingEnabled: () => switching } })
+    const running = await current.workingSend()
+    const picked = await current.send('Run on Codex', 'queue-if-active', {
+      targetSelection: { agent: 'codex' }
+    }).result
+    if (!picked.ok || !('queued' in picked.value)) {
+      throw new Error('expected a queued card')
+    }
+    switching = false
+    const refused = await current.send('Back to Pi', 'queue-if-active', {
+      targetSelection: { agent: 'pi' }
+    }).result
+    expect(refused).toMatchObject({
+      ok: false,
+      refusal: { code: 'agent_session_operation_invalid', details: { reason: 'pickSwitchOff' } }
+    })
+
+    await current.settleAccepted(running, 'running')
+    await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(2))
+    expect(current.store.getRecord(SESSION)?.provider).toBe('codex')
+    expect(await listDividers(current)).toHaveLength(1)
+
+    await current.settleAccepted(current.dispatch.mock.calls[1]![0].clientMessageId, 'codex-1')
+    const after = await current.send('Plain on Codex', undefined, {
+      fence: current.store.getConversation(SESSION)!.currentFence,
+      targetSelection: { agent: 'codex' }
+    }).result
+    expect(after).toMatchObject({ ok: true })
+    await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(3))
+    expect(current.store.getRecord(SESSION)?.provider).toBe('codex')
+  })
+
   it('3. steer of another agent becomes a queued card that never steers and switches once the turn ends', async () => {
     const current = await createRig()
     const running = await current.workingSend()

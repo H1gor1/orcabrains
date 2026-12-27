@@ -21511,7 +21511,8 @@
         "compactAfterRetry": "Die vorherige Nachricht erneut senden und anschließend /compact ausführen.",
         "clearAfterSending": "Die vorherige Nachricht wird noch gesendet. Nach dem Senden /clear ausführen.",
         "compactAfterSending": "Die vorherige Nachricht wird noch gesendet. Nach dem Senden /compact ausführen.",
-        "pendingWork": "Vor der Verwendung dieses Befehls warten, bis ausstehende Arbeiten und Nachrichten abgeschlossen sind."
+        "pendingWork": "Vor der Verwendung dieses Befehls warten, bis ausstehende Arbeiten und Nachrichten abgeschlossen sind.",
+        "pickSwitchOff": "Der Agentenwechsel im Chat ist auf dem Computer, auf dem dieser Chat läuft, ausgeschaltet. Der Chat bleibt daher bei seinem Agenten."
       },
       "taskList": {
         "title": "Aufgaben",
@@ -23767,7 +23768,14 @@
         "promptSuggestionsTitle": "Vorgeschlagene Prompts",
         "promptSuggestionsCopy": "Nachdem Claude oder Codex geantwortet hat, erscheint ein Vorschlag für deine nächste Nachricht im leeren Eingabefeld. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag ist eine zusätzliche Anfrage, die auf die Nutzung dieses Agenten angerechnet wird.",
         "promptSuggestionsSearchNext": "nächster Prompt",
-        "promptSuggestionsSearchGhost": "Geistertext"
+        "promptSuggestionsSearchGhost": "Geistertext",
+        "agentSwitchingTitle": "Agenten im Chat wechseln",
+        "agentSwitchingCopy": "Die Modellauswahl listet auch andere Agenten auf. Wählst du einen aus, wechselt der Chat mit seinem Verlauf zu diesem Agenten. Schalte es aus, damit jeder Chat bei seinem Agenten bleibt; bereits gewechselte Chats funktionieren weiter.",
+        "agentSwitchingSearchSwitch": "Agent wechseln",
+        "agentSwitchingSearchHarness": "Agent ändern",
+        "agentSwitchingToggleLabel": "Agentenwechsel im Chat umschalten",
+        "agentSwitchingUpdateFailed": "Die Einstellung konnte auf {{host}} nicht aktualisiert werden.",
+        "agentSwitchingUnsupported": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern."
       },
       "voice": {
         "dictationLanguage": {

@@ -35,6 +35,7 @@ import {
 } from '../operations/structured-agent-session-provider-handoff'
 import { hostSupportsTargetAgent } from '../operations/structured-agent-session-provider-switch-commit'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { AGENT_SESSION_WRITE_NOTICE_COPY } from '../../../../shared/agent-session/failures/agent-session-write-notice-copy'
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 
 export type StructuredSendAdmissionParams = {
@@ -106,6 +107,16 @@ export async function admitStructuredAgentSessionSend(
     targetSelection?.agent,
     record?.provider
   )
+  if (switchesAgent && context.deps.agentSwitchingEnabled?.() === false) {
+    return {
+      ok: false as const,
+      refusal: refuse(
+        'agent_session_operation_invalid',
+        { reason: 'pickSwitchOff' },
+        AGENT_SESSION_WRITE_NOTICE_COPY.pickSwitchOff
+      )
+    }
+  }
   const approvalRefusal = switchesAgent
     ? queuedPickApprovalRefusal(targetSelection!.agent, record!)
     : undefined

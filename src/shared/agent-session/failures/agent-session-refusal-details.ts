@@ -67,6 +67,8 @@ export const AGENT_SESSION_REFUSAL_REASONS = {
     'pickDropsApprovals',
     /** A pick to an agent this host cannot run. */
     'pickUnavailable',
+    /** A pick of another agent while this host's "Switch agents in chat" setting is off. */
+    'pickSwitchOff',
     // The provider
     'providerStarting',
     'goalsUnsupported',

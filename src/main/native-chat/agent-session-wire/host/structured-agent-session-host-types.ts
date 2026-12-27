@@ -207,6 +207,8 @@ export type StructuredAgentSessionHostDeps = {
   resolveSwitchAccountHome?: SwitchAccountHomeResolver
   /** Release gate for send-bound agent selections; production uses the shared gate. */
   isProviderSwitchReleased?: () => boolean
+  /** This host's "Switch agents in chat" setting; off refuses new switches, admitted ones still settle. */
+  agentSwitchingEnabled?: () => boolean
   /** Execution-host path for a new floating session. */
   resolveWorkspacePath?: (workspaceId: string) => Promise<string>
   /** Whether picking another saved Antigravity account moves this usage-limited chat; absent: never. */

@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
+import { useAppStore } from '@/store'
+import { nativeChatAgentSwitchingEnabled } from '../../../../../../../shared/native-chat/settings/native-chat-agent-switching'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import type { NativeChatComposerPickedSwitch } from '../controls/native-chat-harness-switcher-options'
@@ -58,7 +60,9 @@ export function useNativeChatHarnessSwitch(args: {
       AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY,
       true
     ) === 'supported'
-  const supported = target.kind === 'local' || remoteSupported
+  // Off: the picker lists only this agent's models and sends carry no pick of another agent.
+  const switchingOn = useAppStore((state) => nativeChatAgentSwitchingEnabled(state.settings))
+  const supported = switchingOn && (target.kind === 'local' || remoteSupported)
   // Why the draft: the pick must outlive remounts and restarts until a send carries it.
   const scopeKey = structuredAgentSessionDraftScopeKey(sessionId)
   // Unreleased or unsupported, nothing reads a pick, so typing never wakes this hook.

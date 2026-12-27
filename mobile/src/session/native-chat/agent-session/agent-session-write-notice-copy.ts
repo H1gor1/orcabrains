@@ -234,6 +234,11 @@ function baseWriteNoticeSentences(
         'session.writeNotice.pickDropsApprovals',
         "That agent can't ask before it acts, and this chat asks for approval, so the chat stays on its agent."
       ),
+    pickSwitchOff: () =>
+      t(
+        'session.writeNotice.pickSwitchOff',
+        'Switching agents in a chat is turned off on the computer running this chat, so this chat stays on its agent.'
+      ),
     pickUnavailable: () =>
       t(
         'session.writeNotice.pickUnavailable',

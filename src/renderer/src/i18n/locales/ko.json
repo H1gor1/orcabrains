@@ -20763,7 +20763,8 @@
         "clearAfterSending": "이전 메시지를 아직 보내는 중입니다. 전송이 끝나면 /clear를 실행하세요.",
         "compactAfterSending": "이전 메시지를 아직 보내는 중입니다. 전송이 끝나면 /compact를 실행하세요.",
         "pendingWork": "이 명령을 사용하기 전에 보류 중인 작업과 메시지가 완료될 때까지 기다리세요.",
-        "notDoneGoalChangeIncomplete": "목표 변경을 완료하지 못했습니다. 채팅을 확인하세요."
+        "notDoneGoalChangeIncomplete": "목표 변경을 완료하지 못했습니다. 채팅을 확인하세요.",
+        "pickSwitchOff": "이 채팅을 실행하는 컴퓨터에서 채팅 내 에이전트 전환이 꺼져 있어 이 채팅은 원래 에이전트에 머뭅니다."
       },
       "composer": {
         "planMode": "계획",
@@ -23015,7 +23016,14 @@
         "promptSuggestionsTitle": "추천 프롬프트",
         "promptSuggestionsCopy": "Claude 또는 Codex가 답한 뒤, 다음 메시지로 추측한 내용이 빈 메시지 입력란에 표시됩니다. Tab 키를 눌러 사용하세요. 추천마다 요청이 하나 더 발생하며 해당 에이전트 사용량에 포함됩니다.",
         "promptSuggestionsSearchNext": "다음 프롬프트",
-        "promptSuggestionsSearchGhost": "고스트 텍스트"
+        "promptSuggestionsSearchGhost": "고스트 텍스트",
+        "agentSwitchingTitle": "채팅에서 에이전트 전환",
+        "agentSwitchingCopy": "모델 선택기에 다른 에이전트도 표시되며, 하나를 고르면 기록을 유지한 채 채팅이 그 에이전트로 옮겨집니다. 끄면 각 채팅이 원래 에이전트에 머뭅니다. 이미 전환한 채팅은 계속 사용할 수 있습니다.",
+        "agentSwitchingSearchSwitch": "에이전트 전환",
+        "agentSwitchingSearchHarness": "에이전트 변경",
+        "agentSwitchingToggleLabel": "채팅에서 에이전트 전환 켜기/끄기",
+        "agentSwitchingUpdateFailed": "{{host}}에서 설정을 업데이트할 수 없습니다.",
+        "agentSwitchingUnsupported": "이 설정을 변경하려면 {{host}}의 Orca를 업데이트하세요."
       },
       "voice": {
         "dictationLanguage": {

@@ -110,6 +110,7 @@ const REASON_WORDS = {
     optionRejected: causeWords('optionRejected', 'retry'),
     pickDropsApprovals: causeWords('pickDropsApprovals', 'actFirst'),
     pickUnavailable: causeWords('pickUnavailable', 'actFirst'),
+    pickSwitchOff: causeWords('pickSwitchOff', 'actFirst'),
     providerStarting: AGENT_STARTING,
     goalsUnsupported: causeWords('goalsUnsupported', 'hostFinding'),
     goalsDisabled: causeWords('goalsDisabled', 'actFirst'),

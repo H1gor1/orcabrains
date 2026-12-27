@@ -20962,7 +20962,8 @@
         "clearAfterSending": "Su mensaje anterior todavía se está enviando. Ejecute /clear cuando se haya enviado.",
         "compactAfterSending": "Su mensaje anterior todavía se está enviando. Ejecute /compact cuando se haya enviado.",
         "pendingWork": "Espera a que terminen el trabajo y los mensajes pendientes antes de usar este comando.",
-        "notDoneGoalChangeIncomplete": "No se pudo terminar de cambiar el objetivo. Revisa el chat."
+        "notDoneGoalChangeIncomplete": "No se pudo terminar de cambiar el objetivo. Revisa el chat.",
+        "pickSwitchOff": "El cambio de agente en el chat está desactivado en el equipo que ejecuta este chat, así que el chat se queda con su agente."
       },
       "composer": {
         "planMode": "Planificar",
@@ -23228,7 +23229,14 @@
         "promptSuggestionsTitle": "Prompts sugeridos",
         "promptSuggestionsCopy": "Cuando Claude o Codex responde, su sugerencia para tu próximo mensaje aparece en el cuadro de mensaje vacío. Pulsa Tab para usarla. Cada sugerencia es una solicitud adicional que cuenta para tu uso de ese agente.",
         "promptSuggestionsSearchNext": "siguiente prompt",
-        "promptSuggestionsSearchGhost": "texto fantasma"
+        "promptSuggestionsSearchGhost": "texto fantasma",
+        "agentSwitchingTitle": "Cambiar de agente en el chat",
+        "agentSwitchingCopy": "El selector de modelos también muestra otros agentes, y al elegir uno el chat pasa a ese agente con su historial. Desactívalo para que cada chat se quede con su agente; los chats que ya cambiaron siguen funcionando.",
+        "agentSwitchingSearchSwitch": "cambiar agente",
+        "agentSwitchingSearchHarness": "otro agente",
+        "agentSwitchingToggleLabel": "Activar o desactivar el cambio de agente en el chat",
+        "agentSwitchingUpdateFailed": "No se pudo actualizar el ajuste en {{host}}.",
+        "agentSwitchingUnsupported": "Actualiza Orca en {{host}} para cambiar este ajuste allí."
       },
       "TerminalInteraction": {
         "copyTrimsGutterDescription": "Elimina el margen izquierdo tras el que se dibuja la salida del agente, para que el texto copiado no quede indentado. Solo se quita la indentación que comparten todas las líneas seleccionadas.",

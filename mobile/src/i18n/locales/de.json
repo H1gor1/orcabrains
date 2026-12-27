@@ -3986,7 +3986,8 @@
       "waitForCommand": "Warten, bis /compact oder /clear abgeschlossen ist.",
       "waitForStart": "Warten, bis der Agent vollständig gestartet ist.",
       "waitForTurn": "Warten, bis der Agent fertig geantwortet hat, oder ihn stoppen.",
-      "waitMoment": "Einen Moment warten."
+      "waitMoment": "Einen Moment warten.",
+      "pickSwitchOff": "Der Agentenwechsel im Chat ist auf dem Computer, auf dem dieser Chat läuft, ausgeschaltet. Der Chat bleibt daher bei seinem Agenten."
     },
     "workerAutoClose": {
       "keepOpen": "Offen halten",
