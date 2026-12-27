@@ -76,7 +76,10 @@ const devicePairCache = new Map<string, DevicePairCacheEntry>()
 export function isCowHelperSupportedPlatform(
   platform: NodeJS.Platform = process.platform
 ): boolean {
-  return platform === 'darwin' || platform === 'linux'
+  // ORCA_DISABLE_WORKTREE_COW=1 restores plain `git worktree add` and copies.
+  return (
+    process.env.ORCA_DISABLE_WORKTREE_COW !== '1' && (platform === 'darwin' || platform === 'linux')
+  )
 }
 
 export async function resolveWorktreeCowHelperPath(): Promise<string | null> {
