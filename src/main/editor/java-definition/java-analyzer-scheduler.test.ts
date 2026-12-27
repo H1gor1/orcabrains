@@ -85,6 +85,37 @@ describe('JavaAnalyzerScheduler', () => {
     expect(await defPromise).toBe('def-result')
   })
 
+  it('lets a definition preempt a running outline, which still delivers its result', async () => {
+    const scheduler = new JavaAnalyzerScheduler()
+    const order: string[] = []
+    const outline = scheduler.enqueue<string[]>(
+      'outline',
+      async (signal) => {
+        order.push('outline')
+        if (order.length > 1) {
+          return ['sym']
+        }
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+        return []
+      },
+      []
+    )
+    const definition = scheduler.enqueue(
+      'definition',
+      async () => {
+        order.push('definition')
+        return 'def'
+      },
+      null
+    )
+
+    expect(await definition).toBe('def')
+    expect(await outline).toEqual(['sym'])
+    expect(order).toEqual(['outline', 'definition', 'outline'])
+  })
+
   it('enforces single-flight hover and explicit cancellation by requestId', async () => {
     const scheduler = new JavaAnalyzerScheduler()
     const started = Promise.withResolvers<void>()
