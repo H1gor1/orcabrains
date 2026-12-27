@@ -29,8 +29,19 @@ export function registerDeferredDesktopCoreServices(
   runtime: OrcaRuntimeService,
   store: Store,
   isQuitting: () => boolean,
-  providerMaintenanceReady: Promise<void>
+  providerMaintenanceReady: Promise<void>,
+  palette: { home: string; registerCleanup: (cleanup: () => void) => void }
 ): void {
+  if (process.platform === 'linux') {
+    void providerMaintenanceReady.then(async () => {
+      const mod = isQuitting() ? null : await import('../theme/external-palette-watcher')
+      if (mod && !isQuitting()) {
+        palette.registerCleanup(
+          mod.startLinuxExternalPaletteWatcher(store, { home: palette.home }).dispose
+        )
+      }
+    })
+  }
   let cleanupRunnerPromise: Promise<WorkspaceCleanupRunner | null> | null = null
   const ensureCleanupRunner = () =>
     (cleanupRunnerPromise ??= import('../workspaces/cleanup/workspace-cleanup-runner-startup').then(
