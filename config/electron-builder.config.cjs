@@ -199,8 +199,14 @@ const emojiShortcodeDatasetResource = {
 }
 // The native dependency rebuild runs after beforePack and replaces node-pty/build.
 const journalFileLockBuildDir = 'native/journal-file-lock/.build'
+const worktreeCowCloneBuildDir = 'native/worktree-cow-clone/.build'
 const orcaSidecarBuildDir = 'native/orca-sidecar/.build'
 const orcaTerminalHostBuildDir = 'native/orca-terminal-host/.build'
+const worktreeCowCloneExtraResource = {
+  from: `${worktreeCowCloneBuildDir}/\${arch}`,
+  to: 'bin',
+  filter: ['orca-worktree-cow-clone']
+}
 function javaAnalyzerExtraResource(platform) {
   return {
     from: `native/java-analyzer/.build/${platform}-\${arch}`,
@@ -524,6 +530,22 @@ module.exports = {
           )
         }
       ),
+      ...(context.electronPlatformName !== 'win32'
+        ? [
+            import('./scripts/native-build/build-worktree-cow-clone.mjs').then(
+              ({ buildWorktreeCowClone }) => {
+                const arch = normalizeElectronArchitecture(context.arch)
+                buildWorktreeCowClone(
+                  join(__dirname, '..', worktreeCowCloneBuildDir, arch, 'orca-worktree-cow-clone'),
+                  arch,
+                  {
+                    glibcFloor: context.electronPlatformName === 'linux' ? 'desktop' : false
+                  }
+                )
+              }
+            )
+          ]
+        : []),
       import('./scripts/native-build/build-orca-sidecar.mjs').then(({ buildOrcaSidecar }) => {
         const sidecarName =
           context.electronPlatformName === 'win32' ? 'orca-sidecar.exe' : 'orca-sidecar'
@@ -747,6 +769,11 @@ module.exports = {
         'journal file lock',
         context.packager
       )
+      await signMacStandaloneHelper(
+        join(resourcesDir, 'bin', 'orca-worktree-cow-clone'),
+        'worktree cow clone',
+        context.packager
+      )
       const orcaSidecarBin = join(resourcesDir, 'bin', 'orca-sidecar')
       if (existsSync(orcaSidecarBin)) {
         await signMacStandaloneHelper(orcaSidecarBin, 'orca sidecar', context.packager)
@@ -897,6 +924,7 @@ module.exports = {
     extraResources: [
       ...commonExtraResources,
       javaAnalyzerExtraResource('darwin'),
+      worktreeCowCloneExtraResource,
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/orca',
@@ -982,6 +1010,7 @@ module.exports = {
     extraResources: [
       ...commonExtraResources,
       javaAnalyzerExtraResource('linux'),
+      worktreeCowCloneExtraResource,
       ...createPackagedRuntimeNodeModuleResources('linux'),
       {
         from: 'native/wayland-clipboard/.build/${arch}/orca-wayland-clipboard',
