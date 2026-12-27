@@ -1,6 +1,6 @@
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { separateImagePasteFromFollowingText } from '../../../../../../shared/terminal/input/image-paste-following-text'
-import { hasControlByte } from '../../../../../../shared/shell/launch/startup-command-submission'
+import { hasControlByte } from '../../../../../../shared/agent-launch/startup/startup-line-prompt-carry'
 import { shellEscapePath } from '../../../../../../shared/shell/launch/shell-path-quoting'
 import type { PtyTransport } from '../../pty-transport/pty-transport-types'
 import '../paste/terminal-bracketed-paste'
