@@ -6,6 +6,7 @@ import {
   ProviderAccountOrderSchema,
   ProviderAccountOrderUpdateSchema
 } from './provider-account-order-schema'
+import { PausedAccountsSchema } from './paused-accounts'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import {
   DEFAULT_TERMINAL_THEME_DARK,
@@ -112,21 +113,17 @@ export function nextAutomaticAccountSwitchState(
 ): Pick<AutomaticAccountSwitchSettings, 'accountCooldowns' | 'automaticAccountSwitchHandledCuts'> {
   const existing = settings.accountCooldowns?.[provider]
   const nextCooldowns: Record<string, number> = {}
-  if (existing) {
-    for (const [key, until] of Object.entries(existing)) {
-      if (Number.isFinite(until) && until > now) {
-        nextCooldowns[key] = until
-      }
+  for (const [key, until] of Object.entries(existing ?? {})) {
+    if (Number.isFinite(until) && until > now) {
+      nextCooldowns[key] = until
     }
   }
   if (Number.isFinite(resetAt) && resetAt > now) {
     nextCooldowns[cooldownKey] = Math.max(nextCooldowns[cooldownKey] ?? 0, resetAt)
   }
-  if (extraCooldowns) {
-    for (const [key, until] of Object.entries(extraCooldowns)) {
-      if (Number.isFinite(until) && until > now) {
-        nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
-      }
+  for (const [key, until] of Object.entries(extraCooldowns ?? {})) {
+    if (Number.isFinite(until) && until > now) {
+      nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
     }
   }
   const seen = readAutomaticAccountSwitchHandledCuts(settings, provider)
@@ -152,6 +149,7 @@ const HostOwnedSettingsSchema = z.object({
   codexShareHistoryAcrossAccounts: z.boolean(),
   providerAccountOrder: ProviderAccountOrderSchema,
   automaticAccountSwitching: z.boolean(),
+  pausedAccounts: PausedAccountsSchema,
   deleteChatHistoryWithWorkspace: z.boolean(),
   deleteOrcaChatsWithWorkspace: z.boolean(),
   deleteAgentTranscriptsWithWorkspace: z.boolean(),
@@ -185,6 +183,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   codexShareHistoryAcrossAccounts: true,
   providerAccountOrder: {},
   automaticAccountSwitching: false,
+  pausedAccounts: {},
   deleteChatHistoryWithWorkspace: false,
   deleteOrcaChatsWithWorkspace: false,
   deleteAgentTranscriptsWithWorkspace: false,
@@ -211,7 +210,8 @@ export const HOST_OWNED_SETTING_UPDATE_SHAPE = {
     z.union([z.boolean(), z.null().transform(() => false)]).optional()
   ),
   experimentalAccountSwitching: lazyZodSchema(() => z.literal(false).optional()),
-  providerAccountOrder: lazyZodSchema(() => ProviderAccountOrderUpdateSchema.optional())
+  providerAccountOrder: lazyZodSchema(() => ProviderAccountOrderUpdateSchema.optional()),
+  pausedAccounts: lazyZodSchema(() => PausedAccountsSchema.strict().optional())
 }
 
 /** A host's reported value, or undefined when an older host neither reports nor accepts the key. */

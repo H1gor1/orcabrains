@@ -38,6 +38,7 @@ import {
 } from '@/lib/provider-accounts/antigravity-account-switch-toasts'
 import { useAgyLoginChange } from './use-agy-login-change'
 import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
+import type { AccountsPanePaused } from '../account-pause-button'
 import {
   AntigravityAgyAccountRows,
   type AntigravityAccountAction,
@@ -49,6 +50,7 @@ export function AntigravityAccountsSection({
   owner,
   accountSwitchingEnabled,
   reorderEnabled,
+  pausedAccounts,
   target,
   label,
   ownerPlatform
@@ -56,6 +58,7 @@ export function AntigravityAccountsSection({
   owner: RuntimeClientTarget
   accountSwitchingEnabled: boolean
   reorderEnabled: boolean
+  pausedAccounts?: AccountsPanePaused
   target: AntigravityAccountTarget
   label: string
   ownerPlatform?: string | null
@@ -310,6 +313,7 @@ export function AntigravityAccountsSection({
               ? (ids) => void run('Reorder', ids)
               : undefined
           }
+          pause={chats ? pausedAccounts : undefined}
           {...(signInControls ? { signIn: signInControls } : {})}
         />
         {chats ? (

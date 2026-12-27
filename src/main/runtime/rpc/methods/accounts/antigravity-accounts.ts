@@ -28,19 +28,14 @@ import { readyAntigravityHostAcpVersion } from '../../../../antigravity/antigrav
 import { reconcileAgyLoginWatchAfterInAppSignIn } from '../../../../antigravity/agy-login-change-watch'
 import { antigravityChatSignIn } from '../../../../antigravity/antigravity-chat-account'
 import { agentModelCatalogStore } from '../../../../native-chat/agent-model-catalog/agent-model-catalog-store'
-import {
-  cancelAntigravityChatSignIn,
-  completeAntigravityChatSignIn,
-  readAntigravityChatSignInStatus,
-  startAntigravityChatSignIn,
-  subscribeAntigravityChatSignIn
-} from '../../../../antigravity/antigravity-chat-sign-in'
+import * as chatSignIn from '../../../../antigravity/antigravity-chat-sign-in'
 import {
   forgetAgyLogin,
   refreshAntigravityUsageAfterSignIn,
   syncAntigravityUsageAfterAccountMutation
 } from './agy-login-change'
 import { selectAntigravityAccount } from './antigravity-account-select'
+import { prunePausedAccountsOnStore } from '../../../../../shared/settings/paused-accounts'
 import { antigravityAccountReorderMethod } from './antigravity-account-reorder'
 import { bindStructuredAgentSessionStream } from '../structured-sessions/subscriptions/structured-agent-session-status-stream'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../../../agent-session/launch/structured-agent-launch-support'
@@ -154,11 +149,14 @@ type AccountService = Awaited<ReturnType<typeof getAntigravityAccountService>>
 const accountsAnswer =
   (
     operation: (service: AccountService) => ReturnType<AccountService['listAccounts']>,
-    syncUsage = false
+    mode: 'read' | 'sync' | 'remove' = 'read'
   ) =>
   async (target: Parameters<typeof getAntigravityAccountService>[0], ctx: RpcContext) => {
     const state = await operation(await getAntigravityAccountService(target))
-    if (syncUsage) {
+    if (target.runtime === 'host' && (mode === 'remove' || state.accounts.length > 0)) {
+      prunePausedAccountsOnStore(ctx.runtime.requireStore?.(), 'antigravity', state.accounts)
+    }
+    if (mode !== 'read') {
       void syncAntigravityUsageAfterAccountMutation(ctx.runtime, target)
     }
     return withAntigravityChatBackend(ctx.runtime, target, state)
@@ -188,13 +186,13 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
     name: 'accounts.antigravityReadCurrent',
     permission: 'accounts-admin',
     params: AntigravityAccountTargetParams,
-    handler: accountsAnswer((service) => service.readCurrentAccount(), true)
+    handler: accountsAnswer((service) => service.readCurrentAccount(), 'sync')
   }),
   defineMethod({
     name: 'accounts.antigravityAddCurrent',
     permission: 'accounts-admin',
     params: AntigravityAccountTargetParams,
-    handler: accountsAnswer((service) => service.addCurrentAccount(), true)
+    handler: accountsAnswer((service) => service.addCurrentAccount(), 'sync')
   }),
   defineMethod({
     name: 'accounts.antigravitySelect',
@@ -214,7 +212,7 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
     permission: 'accounts-admin',
     params: AntigravityAccountMutationParams,
     handler: ({ target, accountId }, ctx) =>
-      accountsAnswer((service) => service.removeAccount(accountId), true)(target, ctx)
+      accountsAnswer((service) => service.removeAccount(accountId), 'remove')(target, ctx)
   }),
   antigravityAccountReorderMethod,
   defineMethod({
@@ -243,14 +241,18 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
           current && held.activeAccountId && held.activeAccountId === held.selectedAccountId
             ? held.activeAccountId
             : null
-        const started = startAntigravityChatSignIn(agySignInHost(ctx.runtime), owner, intent)
+        const started = chatSignIn.startAntigravityChatSignIn(
+          agySignInHost(ctx.runtime),
+          owner,
+          intent
+        )
         // A refused request throws above, and one that rejoins the running flow keeps its record.
         if (selectionSignedInOver?.flowId !== started.flowId) {
           selectionSignedInOver = { flowId: started.flowId, replacing }
         }
         return started
       }
-      return startAntigravityChatSignIn(agySignInHost(ctx.runtime), owner, intent)
+      return chatSignIn.startAntigravityChatSignIn(agySignInHost(ctx.runtime), owner, intent)
     }
   }),
   defineStreamingMethod({
@@ -267,8 +269,10 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
       if (stream.isClosed()) {
         return
       }
-      dispose = subscribeAntigravityChatSignIn(() => emit(readAntigravityChatSignInStatus(owner)))
-      emit(readAntigravityChatSignInStatus(owner))
+      dispose = chatSignIn.subscribeAntigravityChatSignIn(() =>
+        emit(chatSignIn.readAntigravityChatSignInStatus(owner))
+      )
+      emit(chatSignIn.readAntigravityChatSignInStatus(owner))
       readAgySignInInBackground(ctx.runtime)
     }
   }),
@@ -277,14 +281,15 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
     name: 'accounts.antigravityChatSignInCancel',
     permission: 'accounts-admin',
     params: AntigravityChatSignInFlowParams,
-    handler: async ({ flowId }, ctx) => cancelAntigravityChatSignIn(signInOwner(ctx), flowId)
+    handler: async ({ flowId }, ctx) =>
+      chatSignIn.cancelAntigravityChatSignIn(signInOwner(ctx), flowId)
   }),
   defineMethod({
     name: 'accounts.antigravityChatSignInComplete',
     permission: 'accounts-admin',
     params: AntigravityChatSignInCompleteParams,
     handler: async ({ flowId, callbackUrl }, ctx) =>
-      completeAntigravityChatSignIn(signInOwner(ctx), flowId, callbackUrl)
+      chatSignIn.completeAntigravityChatSignIn(signInOwner(ctx), flowId, callbackUrl)
   }),
   defineMethod({
     name: 'accounts.antigravityChatAuthGet',
