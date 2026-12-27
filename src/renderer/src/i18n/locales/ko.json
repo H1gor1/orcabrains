@@ -1594,6 +1594,17 @@
         "switch": "전환",
         "unvetted": "검증되지 않은 버전은 정상적으로 작동하지 않을 수 있으며, 다운그레이드도 가능합니다."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains 전용 레이아웃, 편집기, 키맵 및 업데이트 설정입니다.",
+      "groups": {
+        "layout": "레이아웃 및 사이드바",
+        "editorAndShortcuts": "편집기 및 단축키"
+      },
+      "keymapKeywordKeymap": "키맵",
+      "keymapKeywordPreset": "프리셋",
+      "keymapKeywordShortcuts": "단축키"
     }
   },
   "menu": {

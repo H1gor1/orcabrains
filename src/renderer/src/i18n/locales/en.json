@@ -2600,6 +2600,17 @@
         "configureServerUrlPrompt": "and enter your Gitea server URL below (or set",
         "configureServerUrlPromptSuffix": ") for private repositories."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Layout, editor, keymap, and update settings specific to OrcaBrains.",
+      "groups": {
+        "layout": "Layout & sidebar",
+        "editorAndShortcuts": "Editor & shortcuts"
+      },
+      "keymapKeywordKeymap": "keymap",
+      "keymapKeywordPreset": "preset",
+      "keymapKeywordShortcuts": "shortcuts"
     }
   },
   "menu": {

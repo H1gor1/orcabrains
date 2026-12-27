@@ -1587,6 +1587,17 @@
         "switch": "切换",
         "unvetted": "未经验证的版本可能无法运行；允许降级到旧版。"
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains 专属的布局、编辑器、按键映射和更新设置。",
+      "groups": {
+        "layout": "布局与侧边栏",
+        "editorAndShortcuts": "编辑器与快捷键"
+      },
+      "keymapKeywordKeymap": "按键映射",
+      "keymapKeywordPreset": "预设",
+      "keymapKeywordShortcuts": "快捷键"
     }
   },
   "menu": {

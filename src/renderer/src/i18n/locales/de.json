@@ -2332,6 +2332,17 @@
         "switch": "Wechseln",
         "unvetted": "Ungeprüfte Versionen funktionieren möglicherweise nicht; Downgrades sind erlaubt."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Layout-, Editor-, Tastaturbelegungs- und Update-Einstellungen speziell für OrcaBrains.",
+      "groups": {
+        "layout": "Layout & Seitenleiste",
+        "editorAndShortcuts": "Editor & Tastenkürzel"
+      },
+      "keymapKeywordKeymap": "Tastaturbelegung",
+      "keymapKeywordPreset": "Voreinstellung",
+      "keymapKeywordShortcuts": "Tastenkürzel"
     }
   },
   "menu": {

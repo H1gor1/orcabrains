@@ -3322,6 +3322,17 @@
         "switch": "Alternar",
         "unvetted": "Versões não verificadas podem falhar; é possível voltar a uma versão anterior."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Configurações de layout, editor, keymap e atualizações exclusivas do OrcaBrains.",
+      "groups": {
+        "layout": "Layout e barra lateral",
+        "editorAndShortcuts": "Editor e atalhos"
+      },
+      "keymapKeywordKeymap": "keymap",
+      "keymapKeywordPreset": "predefinição",
+      "keymapKeywordShortcuts": "atalhos"
     }
   },
   "auto": {
