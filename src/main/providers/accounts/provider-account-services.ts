@@ -41,7 +41,6 @@ export function createProviderAccountServices(
   void agentView.reconcile(store.getSettings())
   const rateLimits = new RateLimitService()
   const accountSwitchingEnabled = () => true
-  rateLimits.setAccountSwitchingEnabled(accountSwitchingEnabled)
   setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
   const codexRuntimeHome = new CodexRuntimeHomeService(store)
   const codexAccounts = new CodexAccountService(

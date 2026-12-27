@@ -1,17 +1,49 @@
-import type { ProviderRateLimits } from '../../shared/agent-usage/rate-limits/rate-limit-types'
-import {
-  readStoredAntigravityQuotaEvidence,
-  type AntigravityQuotaEvidence
-} from './antigravity-quota-evidence'
 import type { AntigravityAccountVault, StoredAntigravityAccount } from './native-account-store'
 import type { AntigravityUsageReadDeps } from './native-account-usage-reading'
 import type { AntigravityNativeCredential } from './native-credential-codec'
 import { antigravityOAuthGrant } from './native-account-usage-schema'
+import {
+  ANTIGRAVITY_CREDENTIAL_CONFLICT,
+  markPublishedError
+} from './native-file-credential-exchange'
+import { AntigravityKeychainAccessError, withBriefKeychainAccess } from './native-macos-credentials'
+export type AntigravityAccountSwitchDetails = {
+  /** Native saved account displaced by the write, or null when unsigned/unsaved. */
+  displacedNativeAccountId: string | null
+  /** Saved selection before this operation. */
+  previousSelectedAccountId: string | null
+  /** True when agy's native login was written (or publication started). */
+  wroteNative: boolean
+}
+export type AntigravityAccountSwitchedCallback = (
+  previous: string | null,
+  details?: AntigravityAccountSwitchDetails
+) => void
 export class AntigravitySelectionSuperseded extends Error {}
+
+export function runBriefKeychainSelection<T>(
+  logins: { briefAccessFailed: boolean },
+  run: () => Promise<T>
+): Promise<T> {
+  return withBriefKeychainAccess(run).catch((error: unknown) => {
+    logins.briefAccessFailed ||= error instanceof AntigravityKeychainAccessError
+    throw error
+  })
+}
+
+export function isDefinitePrePublishFailure(error: unknown): boolean {
+  if (error instanceof Error && 'published' in error && error.published === true) {
+    return false
+  }
+  return (
+    error instanceof AntigravitySelectionSuperseded ||
+    error instanceof AntigravityKeychainAccessError ||
+    (error instanceof Error && error.message === ANTIGRAVITY_CREDENTIAL_CONFLICT)
+  )
+}
 export type AntigravitySelectionGuard = {
   source: string
-  reading: ProviderRateLimits
-  prepare: (evidence: AntigravityQuotaEvidence) => Promise<(() => void) | undefined>
+  prepare: () => Promise<(() => void) | undefined>
 }
 export type AntigravityCredentialBackend = AntigravityUsageReadDeps['backend'] & {
   parse?(contents: string): AntigravityNativeCredential
@@ -40,6 +72,37 @@ export async function writeAntigravitySelectionCredential(
     throw error
   }
   wrote?.()
+}
+
+export async function writeAndVerifyAntigravitySelection(
+  backend: AntigravityCredentialBackend,
+  selected: StoredAntigravityAccount,
+  current: AntigravityNativeCredential | null,
+  matches: (account: StoredAntigravityAccount, login: AntigravityNativeCredential) => boolean,
+  logins: {
+    read: () => Promise<{ current: AntigravityNativeCredential | null; fingerprint: string | null }>
+    note: (fingerprint: string | null, login: AntigravityNativeCredential | null) => void
+  },
+  wrote?: () => void,
+  beforeWrite?: () => void
+): Promise<AntigravityNativeCredential> {
+  let didWrite = false
+  if (!current || !matches(selected, current)) {
+    await writeAntigravitySelectionCredential(backend, selected, current, wrote, beforeWrite)
+    didWrite = true
+  }
+  try {
+    const { current: readback, fingerprint } = await logins.read()
+    logins.note(fingerprint, readback)
+    if (!readback || !matches(selected, readback)) {
+      throw new Error(
+        'Antigravity account switching could not be verified; refresh before retrying.'
+      )
+    }
+    return readback
+  } catch (error) {
+    throw didWrite ? markPublishedError(error) : error
+  }
 }
 
 export function requireVerifiedLogin(result: AntigravityAccountLogin): AntigravityAccountLogin {
@@ -83,9 +146,15 @@ export async function commitAntigravityAccountSelection(
       throw new AntigravitySelectionSuperseded()
     }
     deps.parseCredential(selected.credentials)
-    const { source, reading } = guard
-    const evidence = await readStoredAntigravityQuotaEvidence(deps, source, reading, deps.now)
-    const commit = evidence && deps.stillIdle() && (await guard.prepare(evidence))
+    const { source } = guard
+    const sourceAccount = vault.accounts.find((account) => account.id === source)
+    const initialGrant = antigravityOAuthGrant(current)
+    const sourceMatchesInitial =
+      previousNative === source &&
+      Boolean(sourceAccount) &&
+      initialGrant !== undefined &&
+      initialGrant === antigravityOAuthGrant(deps.parseCredential(sourceAccount!.credentials))
+    const commit = sourceMatchesInitial && deps.stillIdle() && (await guard.prepare())
     if (!commit || !deps.accountSwitchingEnabled()) {
       throw new AntigravitySelectionSuperseded()
     }
@@ -95,16 +164,16 @@ export async function commitAntigravityAccountSelection(
         throw new AntigravitySelectionSuperseded()
       }
       commit()
-      // The backend may have written the login even if its own readback fails.
       publishing = true
-      wrote()
     }
   }
   const readback = await deps
-    .switchNative(selected, current, guard ? undefined : wrote, beforeWrite)
+    .switchNative(selected, current, wrote, beforeWrite)
     .catch(async (error: unknown) => {
-      if (guard && !publishing) {
+      if (guard && (!publishing || (!reported && isDefinitePrePublishFailure(error)))) {
         await deps.store.write(vault)
+      } else if (guard && publishing && !reported) {
+        wrote()
       }
       throw error
     })

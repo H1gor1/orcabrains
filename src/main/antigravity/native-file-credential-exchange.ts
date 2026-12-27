@@ -6,6 +6,11 @@ import { stageCredentialFile } from '../credentials/credential-file-io'
 export const ANTIGRAVITY_CREDENTIAL_CONFLICT =
   'The native Antigravity credential changed during selection; refresh before retrying.'
 
+export function markPublishedError(error: unknown): Error {
+  const wrapped = error instanceof Error ? error : new Error(String(error))
+  return Object.assign(wrapped, { published: true })
+}
+
 const MV = '/usr/bin/mv'
 let exchangeSupport: Promise<boolean> | undefined
 
@@ -60,7 +65,8 @@ export async function exchangeAntigravityCredential(
     const verified = result?.code === 0 && displaced === expected && installed === contents
     keep = !verified && displaced !== contents
     if (!verified) {
-      throw new Error(ANTIGRAVITY_CREDENTIAL_CONFLICT)
+      const error = new Error(ANTIGRAVITY_CREDENTIAL_CONFLICT)
+      throw keep ? markPublishedError(error) : error
     }
   } finally {
     if (!keep) {

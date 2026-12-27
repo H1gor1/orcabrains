@@ -14,7 +14,6 @@ import { forgetAgyLogin } from './agy-login-change'
 import { answerAntigravityTerminalsAsk } from './antigravity-terminals-ask-answer'
 import type { AntigravityAccountService } from '../../../../antigravity/native-account-service'
 import type { AntigravitySelectionGuard } from '../../../../antigravity/native-account-selection-commit'
-import { cancelAutomaticAccountSwitchCuts } from '../../../../../shared/settings/host-owned-settings'
 type SelectionRuntime = Pick<
   OrcaRuntimeService,
   'getUsageRateLimits' | 'onAntigravityAccountSwitched'
@@ -37,21 +36,14 @@ export async function selectAntigravityAccount(
   if (target.runtime === 'host' && antigravitySignInHoldsNativeLogin()) {
     throw new Error('Antigravity is signing in. Select an account after it finishes.')
   }
-  const result = await applyAntigravityAccountSelection(runtime, service, params, undefined, () => {
-    const store = runtime.requireStore?.()
-    const settings = store?.getSettings()
-    if (store && settings) {
-      store.updateSettings?.(cancelAutomaticAccountSwitchCuts(settings, ['antigravity']))
-    }
-  })
+  const result = await applyAntigravityAccountSelection(runtime, service, params)
   return { ...result, ...(await withAntigravityChatBackend(runtime, target, result)) }
 }
 export async function applyAntigravityAccountSelection(
   runtime: SelectionRuntime,
   service: AntigravityAccountService,
   { target, accountId, movesRunningSessions, runningSessions }: AccountSelect,
-  guard?: AntigravitySelectionGuard,
-  onManualHostMove?: () => void
+  guard?: AntigravitySelectionGuard
 ): Promise<AntigravityAccountSelectResult> {
   // Undefined until agy's login is written; then the selection it replaced, which agy already
   // running in a terminal still holds (read in the same serialized step).
@@ -90,9 +82,6 @@ export async function applyAntigravityAccountSelection(
   // Chats and terminals here run only on the host's agy; a WSL distro's run their own.
   if (target.runtime !== 'host' || switched.previous === undefined) {
     return state
-  }
-  if (switched.previous !== accountId) {
-    onManualHostMove?.()
   }
   // What chats listed belongs to the previous account; bump sign-in revision so open chats refresh.
   forgetAgyLogin(runtime)

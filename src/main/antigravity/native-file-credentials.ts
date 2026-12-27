@@ -40,12 +40,7 @@ export async function antigravityUsesFileStoreAsync(env: NodeJS.ProcessEnv): Pro
   if (process.platform !== 'linux') {
     return false
   }
-  if (
-    await stat(DOCKER_MARKER).then(
-      () => true,
-      () => false
-    )
-  ) {
+  if (await stat(DOCKER_MARKER).catch(() => null)) {
     return true
   }
   const texts = await Promise.all(
@@ -65,17 +60,18 @@ export function forcesAntigravityFileStore(
 }
 
 /** `isAntigravityFileStorageHost` without blocking. */
-export async function isAntigravityFileStorageHostAsync(env: NodeJS.ProcessEnv): Promise<boolean> {
-  if (forcesAntigravityFileStore(env)) {
-    return true
-  }
+export async function isAntigravityFileStorageHostAsync(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform
+): Promise<boolean> {
   return (
-    process.platform === 'linux' &&
-    sessionBusAddressMissing(env) &&
-    stat(sessionBusSocket()).then(
-      (bus) => !bus.isSocket(),
-      () => true
-    )
+    forcesAntigravityFileStore(env, platform) ||
+    (platform === 'linux' &&
+      sessionBusAddressMissing(env) &&
+      stat(sessionBusSocket()).then(
+        (bus) => !bus.isSocket(),
+        () => true
+      ))
   )
 }
 
@@ -93,17 +89,16 @@ const CONTAINER_OR_WSL_MARKERS = [
 ] as const
 
 export function isAntigravityContainerOrWslHost(): boolean {
-  if (existsSync(DOCKER_MARKER)) {
-    return true
-  }
-  for (const [path, pattern] of CONTAINER_OR_WSL_MARKERS) {
-    try {
-      if (pattern.test(readFileSync(path, 'utf8'))) {
-        return true
+  return (
+    existsSync(DOCKER_MARKER) ||
+    CONTAINER_OR_WSL_MARKERS.some(([path, pattern]) => {
+      try {
+        return pattern.test(readFileSync(path, 'utf8'))
+      } catch {
+        return false
       }
-    } catch {}
-  }
-  return false
+    })
+  )
 }
 
 export async function readAntigravityCredentialFile(path: string): Promise<string | null> {
@@ -144,9 +139,7 @@ export function createAntigravityFileCredentialBackend(
     }
   }
   return {
-    ...(process.platform === 'linux'
-      ? { automaticSelection: supportsAntigravityCredentialExchange }
-      : {}),
+    automaticSelection: async () => true,
     read: () => inCredentialFileOrder(`${path}.mutation`, read),
     async write(contents, expected, beforeWrite) {
       return inCredentialFileOrder(`${path}.mutation`, async () => {
@@ -154,7 +147,11 @@ export function createAntigravityFileCredentialBackend(
         if ((await read())?.contents !== (expected ?? undefined)) {
           throw new Error(CONFLICT)
         }
-        if (beforeWrite) {
+        if (
+          beforeWrite &&
+          process.platform === 'linux' &&
+          (await supportsAntigravityCredentialExchange())
+        ) {
           return exchangeAntigravityCredential(
             path,
             contents,
@@ -165,6 +162,7 @@ export function createAntigravityFileCredentialBackend(
         }
         try {
           await mkdir(dirname(path), { recursive: true, mode: 0o700 })
+          beforeWrite?.()
           await writeCredentialFileAtomic(path, Buffer.from(contents, 'utf8'), undefined, true)
         } catch (error) {
           if (process.platform === 'win32') {
