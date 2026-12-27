@@ -73,7 +73,14 @@ export function registerLazyRareIpcHandlers(store: Store): void {
     registerEditorESLintHandlers(store, ipc)
   })
   registerLazyIpcHandleGroup(
-    ['javaDefinition:resolve', 'javaDefinition:references', 'javaDefinition:warmup'],
+    [
+      'javaDefinition:resolve',
+      'javaDefinition:references',
+      'javaDefinition:warmup',
+      'javaDefinition:hover',
+      'javaDefinition:cancelHover',
+      'javaDefinition:documentSymbols'
+    ],
     async (ipc) => {
       const { registerJavaDefinitionHandlers } =
         await import('../../editor/java-definition/java-definition-ipc')
