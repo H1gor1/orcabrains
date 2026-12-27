@@ -265,7 +265,10 @@ export async function runWorktreeAddWithMissingRegistrationRecovery(args: {
       if (!registeredPath) {
         throw firstError
       }
-      await removeMissingWorktreeRegistration(repoPath, registeredPath, options)
+      await removeMissingWorktreeRegistration(repoPath, registeredPath, {
+        ...options,
+        refuseSubmodules: true
+      })
     } catch (cleanupError) {
       if (cleanupError === firstError) {
         throw firstError

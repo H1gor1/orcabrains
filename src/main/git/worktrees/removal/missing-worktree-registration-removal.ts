@@ -10,6 +10,7 @@ import {
   doesLinkedWorktreeAdminMatchPath,
   findLinkedWorktreeGitDirectory
 } from '../../../../shared/git/worktrees/git-worktree-admin'
+import { SUBMODULE_REMOVAL_REFUSAL } from '../../../../shared/worktree/removal/removal'
 import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
 import { getLocalWorktreePathAccess } from '../../../workspaces/removal/local-worktree-filesystem'
 import { isWorktreePathMissing } from '../../../workspaces/removal/worktree-removal-safety'
@@ -75,11 +76,26 @@ async function assertWorktreeAdminUnlocked(adminDir: string, signal?: AbortSigna
   )
 }
 
+async function assertWorktreeAdminHasNoSubmodules(
+  adminDir: string,
+  signal?: AbortSignal
+): Promise<void> {
+  try {
+    await waitForPromiseWithSignal(lstat(join(adminDir, 'modules')), signal)
+  } catch (error) {
+    if (isMissingGitAdminEntry(error)) {
+      return
+    }
+    throw error
+  }
+  throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+}
+
 /** Unregisters one missing worktree by removing only its admin directory, never touching files at worktreePath. */
 export async function removeMissingWorktreeRegistration(
   repoPath: string,
   worktreePath: string,
-  options: GitWorktreeExecOptions = {}
+  options: GitWorktreeExecOptions & { refuseSubmodules?: boolean } = {}
 ): Promise<void> {
   const { adminDir, adminOptions } = await resolveLinkedWorktreeAdminDir(
     repoPath,
@@ -99,6 +115,10 @@ export async function removeMissingWorktreeRegistration(
       )
     }
     await assertWorktreeAdminUnlocked(adminDir, options.signal)
+    if (options.refuseSubmodules) {
+      // Submodule stores under the admin dir may hold the only copy of unpushed commits.
+      await assertWorktreeAdminHasNoSubmodules(adminDir, options.signal)
+    }
     await removeTree(adminDir, { signal: options.signal })
     await rmdir(dirname(adminDir)).catch(() => {})
     invalidateSparseCheckoutState(repoPath, worktreePath)
