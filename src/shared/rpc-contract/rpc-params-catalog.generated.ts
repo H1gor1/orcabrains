@@ -996,6 +996,7 @@ import {
   OptionsParams,
   QueuedMessageActionParams,
   QueuedMessagesResumeParams,
+  QueuedMessagesSendAllParams,
   RespondParams,
   SendParams,
   SetOptionParams
@@ -1021,7 +1022,6 @@ import {
   RewindParams,
   SleepWorkspaceParams,
   SubscribeTurnCompletionsParams,
-  SwitchProviderParams,
   ThreadGoalParams,
   ToolCallerParams,
   UnsubscribeParams
@@ -1284,6 +1284,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.queuedMessageSend': QueuedMessageActionParams,
   'agentSession.queuedMessageUpdate': QueuedMessageUpdateParams,
   'agentSession.queuedMessagesResume': QueuedMessagesResumeParams,
+  'agentSession.queuedMessagesSendAll': QueuedMessagesSendAllParams,
   'agentSession.readVisual': ReadVisualParams,
   'agentSession.regenerateName': OptionsParams,
   'agentSession.release': HoldParams,
@@ -1306,7 +1307,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.subscribeAvailability': AvailabilityParams,
   'agentSession.subscribeStatus': null,
   'agentSession.subscribeTurnCompletions': SubscribeTurnCompletionsParams,
-  'agentSession.switchProvider': SwitchProviderParams,
   'agentSession.threadGoal': ThreadGoalParams,
   'agentSession.toolCaller': ToolCallerParams,
   'agentSession.unsubscribe': UnsubscribeParams,

@@ -12,6 +12,7 @@ import type { AgentSessionHandoverContext } from '../host/structured-agent-sessi
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import { resolveHandover } from '../operations/structured-agent-session-operation-settlement'
+import { tellPickedMessageAdmitted } from '../operations/structured-agent-session-message-admitted'
 import { readContextStructuredAgentSessionTurnScope } from '../observations/structured-agent-session-read-work'
 import type { AgentSessionDispatchOutcome } from '../providers/structured-agent-session-adapter'
 import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -26,9 +27,9 @@ import {
 } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import {
   buildStructuredAgentSessionProviderHandoffText,
-  hasProviderHandoffBeenConsumed,
-  withProviderHandoffContext
+  hasProviderHandoffBeenConsumed
 } from '../operations/structured-agent-session-provider-handoff'
+import { withProviderHandoffContext } from '../operations/structured-agent-session-provider-handoff-prompt'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
@@ -71,6 +72,8 @@ export async function beginSubmissionHandover(
   }
   // Join only current turns; persist stopped-history carry before writing to the provider.
   const turnScope = await readContextStructuredAgentSessionTurnScope(ctx)
+  // Notify before registering handover abort/finalizer so a throwing listener cannot strand Close.
+  tellPickedMessageAdmitted(ctx, submission, body, turnScope.kind !== 'thread')
   let carried: StoppedHistoryDelivery | null = null
   let providerHandoffText: string | null = null
   let providerHandoffPending = false
@@ -86,10 +89,10 @@ export async function beginSubmissionHandover(
     let needsHandoff = rec?.providerHandoff?.contextRequired === true && !isPromptCommand(body)
     if (
       needsHandoff &&
-      rec?.providerSwitchedAt &&
+      rec?.providerSwitchedAtFence !== undefined &&
       (await hasProviderHandoffBeenConsumed(
         ctx.journal,
-        rec.providerSwitchedAt.sequence,
+        rec.providerSwitchedAtFence,
         clientMessageId,
         ctx.fence
       ))

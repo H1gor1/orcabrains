@@ -24,6 +24,7 @@ import {
   structuredWorkerOwesWork
 } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-custody'
 import { structuredAgentSettingGates } from '../launch/structured-agent-setting-gates'
+import { nativeChatAgentSwitchingEnabled } from '../../../../shared/native-chat/settings/native-chat-agent-switching'
 import { claudeCliFlagSupport } from '../../../claude/cli-capabilities/claude-cli-flag-support'
 import { nativeChatIdleStopMs } from '../../../../shared/native-chat/settings/native-chat-idle-stop'
 import { prWatchWorkspaceSources } from '../lifecycle/pr-watch-workspace-sources'
@@ -92,6 +93,9 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   ) => ReturnType<OrcaRuntimeService['botStructuredSessionHostDeps']>
   usageLimitAutoContinueHostDeps: () => StructuredHostDeps['usageLimitAutoContinue']
   resolveStructuredAgentLaunchAccountHome: NonNullable<StructuredHostDeps['launchAccountHome']>
+  resolveStructuredAgentSwitchAccountHome: NonNullable<
+    StructuredHostDeps['resolveSwitchAccountHome']
+  >
   prepareStructuredAgentLaunchAccountHome: NonNullable<
     StructuredHostDeps['prepareLaunchAccountHome']
   >
@@ -167,6 +171,10 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       ...structuredAgentSettingGates(() => context.requireStore().getSettings()),
       launchAccountHome: (record, purpose) =>
         context.resolveStructuredAgentLaunchAccountHome(record, purpose),
+      agentSwitchingEnabled: () =>
+        nativeChatAgentSwitchingEnabled(context.requireStore().getSettings()),
+      resolveSwitchAccountHome: (agent, record, permissionMode) =>
+        context.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
       canSwitchAntigravityAccount: (record) =>
         hostAntigravityChatCanSwitchAccount(
           record,

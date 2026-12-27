@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { ChevronDown, ChevronUp } from 'lucide-react-native'
+import { ChevronDown, ChevronUp, Send } from 'lucide-react-native'
 import { agentMessagePrimarySender } from '../../../../../../src/shared/agent-session/view/messages/agent-message-presentation'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { pressedStyle } from '../../../../theme/mobile-theme'
+import { pressedStyle, spacing } from '../../../../theme/mobile-theme'
+import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import { useLargeSystemText } from '../../../../theme/use-large-system-text'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
@@ -23,6 +24,7 @@ export function MobileQueuedCardHeader({
   foldable,
   attention,
   actions,
+  sendAll,
   onToggle
 }: {
   cards: readonly MobileQueuedMessageCard[]
@@ -33,12 +35,33 @@ export function MobileQueuedCardHeader({
   /** A message needs attention, which a folded card says aloud. */
   attention: boolean
   actions: ReactNode
+  sendAll?: Pick<
+    ComponentProps<typeof MobilePendingButton>,
+    'style' | 'pending' | 'disabled' | 'onPress' | 'accessibilityHint'
+  >
   onToggle: () => void
 }): React.JSX.Element {
   const styles = useThemedStyles(queuedMessageStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const largeText = useLargeSystemText()
+  const controls = sendAll ? (
+    <>
+      <MobilePendingButton
+        {...sendAll}
+        label={t('chat.queuedMessages.sendAll', 'Send all')}
+        icon={paused && <Send size={12} color={colors.textPrimary} strokeWidth={2} />}
+        labelStyle={styles.actionLabel}
+        spinnerColor={colors.textPrimary}
+      />
+      {actions}
+    </>
+  ) : (
+    actions
+  )
+  const stateStyle = [styles.headerLabel, paused && styles.headerLabelPaused, { flexShrink: 1 }]
+  const reasonStyle = [styles.headerLabel, { paddingHorizontal: spacing.md }]
+  const reason = sendAll?.accessibilityHint
   const state = paused
     ? t('chat.queuedMessages.pausedState', 'Paused')
     : t('chat.queuedMessages.queuedState', 'Queued')
@@ -91,7 +114,9 @@ export function MobileQueuedCardHeader({
           style={({ pressed }) => [styles.headerFold, pressed && foldable && pressedStyle]}
           onPress={onToggle}
         >
-          <Text style={[styles.headerLabel, paused && styles.headerLabelPaused]}>{state}</Text>
+          <Text numberOfLines={1} style={stateStyle}>
+            {state}
+          </Text>
           {cards.length > 0 ? (
             <>
               <Text style={styles.headerCount}>·</Text>
@@ -100,7 +125,7 @@ export function MobileQueuedCardHeader({
           ) : null}
           {!open && head ? <FoldedHead line={head.line} sender={headSender} /> : null}
         </Pressable>
-        {largeText ? null : actions}
+        {largeText ? null : controls}
         {foldable ? (
           // The label is the fold's one accessible control; this is its larger target.
           <Pressable
@@ -120,10 +145,14 @@ export function MobileQueuedCardHeader({
           </Pressable>
         ) : null}
       </View>
-      {/* Large text wraps the paused queue's actions onto their own line. */}
-      {largeText && actions ? (
-        <View style={[styles.headerActionsLine, styles.headerPaused]}>{actions}</View>
+      {largeText && controls ? (
+        <View style={[styles.headerActionsLine, paused && styles.headerPaused]}>{controls}</View>
       ) : null}
+      {reason && (
+        <Text style={reasonStyle} accessibilityLiveRegion="polite">
+          {reason}
+        </Text>
+      )}
     </>
   )
 }

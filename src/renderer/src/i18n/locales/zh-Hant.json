@@ -21258,7 +21258,8 @@
         "compactAfterRetry": "請先重試你之前的訊息，然後再執行 /compact。",
         "clearAfterSending": "你之前的訊息仍在傳送中。傳送完成後再執行 /clear。",
         "compactAfterSending": "你之前的訊息仍在傳送中。傳送完成後再執行 /compact。",
-        "pendingWork": "請等候待處理的工作和訊息處理完畢，再使用此命令。"
+        "pendingWork": "請等候待處理的工作和訊息處理完畢，再使用此命令。",
+        "pickSwitchOff": "執行此聊天的電腦已關閉聊天中的代理切換，因此此聊天會保留原本的代理。"
       },
       "taskList": {
         "title": "任務",
@@ -21336,7 +21337,8 @@
         "antigravityOutdated": "您的 Antigravity CLI 版本低於 1.5.15。當此對話進入閒置狀態時，背景子代理可能會被停止；已完成的背景命令可能要在您傳送下一則訊息後才會顯示。請執行 \"agy update\"，然後開始新的對話。",
         "antigravityUpdated": "Antigravity CLI 已更新。開始新對話即可使用新版本。",
         "orcaStopReboot": "{{machine}} 在此回覆進行期間重新啟動了。",
-        "orcaStopRebootUnnamed": "遠端伺服器在此回覆進行期間重新啟動了。"
+        "orcaStopRebootUnnamed": "遠端伺服器在此回覆進行期間重新啟動了。",
+        "harnessSwitched": "已從 {{from}} 切換為 {{to}}"
       },
       "composer": {
         "planMode": "規劃",
@@ -22895,6 +22897,9 @@
           "session": "工作階段"
         },
         "stillFailing": "重新連線後仍然失敗。"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "下一則訊息將使用 {{agent}}"
       }
     },
     "tab": {
@@ -23435,7 +23440,14 @@
         "promptSuggestionsTitle": "建議的提示詞",
         "promptSuggestionsCopy": "Claude 或 Codex 回覆後，它對你下一則訊息的猜測會顯示在空白的訊息框中。按 Tab 即可使用。每次猜測都是一次額外請求，會計入該代理程式的用量。",
         "promptSuggestionsSearchNext": "下一個提示詞",
-        "promptSuggestionsSearchGhost": "幽靈文字"
+        "promptSuggestionsSearchGhost": "幽靈文字",
+        "agentSwitchingTitle": "在聊天中切換代理",
+        "agentSwitchingCopy": "模型選擇器也會列出其他代理，選擇後聊天會連同紀錄轉到該代理。關閉後每個聊天都會保留原本的代理；已經切換過的聊天仍可繼續使用。",
+        "agentSwitchingSearchSwitch": "切換代理",
+        "agentSwitchingSearchHarness": "更換代理",
+        "agentSwitchingToggleLabel": "開啟或關閉聊天中的代理切換",
+        "agentSwitchingUpdateFailed": "無法更新 {{host}} 上的設定。",
+        "agentSwitchingUnsupported": "請更新 {{host}} 上的 Orca，才能在該主機上變更此設定。"
       },
       "voice": {
         "dictationLanguage": {

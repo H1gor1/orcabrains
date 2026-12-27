@@ -1,6 +1,8 @@
 import {
+  readAgentSwitchFailure,
   readAgentUpdate,
   readAttachmentProblem,
+  type AgentSessionAgentSwitchFailure,
   type AgentSessionAttachmentProblem
 } from './agent-session-failure-details'
 import type { AgentSessionAccountKind } from './agent-session-availability'
@@ -21,7 +23,11 @@ import {
   readAgentSessionRefusalReference,
   type AgentSessionRefusalReference
 } from './agent-session-wire-refusals'
-import { sliceAtCodeUnitLimit } from '../../text/surrogate-safe-text-slice'
+import {
+  isProviderDiagnostic,
+  providerDiagnostic,
+  type ProviderDiagnostic
+} from './agent-session-provider-diagnostic'
 // Write typed facts with legacy text/reason sentences that released clients print directly. Set provider detail only at composition; later strings cannot prove authorship.
 
 /** One per situation with its own honest next step; a new one needs copy before it compiles. */
@@ -104,7 +110,9 @@ export const AGENT_SESSION_FAILURE_KINDS = [
   /** The agent could not reopen the chat's saved session, so a fresh one without its memory continues it. */
   'sessionNotRestored',
   'sessionRestoredWithHistory',
-  'sessionBackendChanged'
+  'sessionBackendChanged',
+  /** A queued or sent message could not switch the chat to its picked agent. */
+  'agentSwitchFailed'
 ] as const
 export type AgentSessionFailureKind = (typeof AGENT_SESSION_FAILURE_KINDS)[number]
 
@@ -145,20 +153,10 @@ export function isSubmissionRejectionKind(value: unknown): value is SubmissionRe
   )
 }
 
-/** `person`: written by the provider for whoever reads the chat, shown inline. `log`: a stderr
- *  tail or exit status, shown only behind Details. */
-export type ProviderDiagnosticAudience = 'person' | 'log'
-
-export type ProviderDiagnostic = {
-  text: string
-  audience: ProviderDiagnosticAudience
-}
-
-/** Bound stderr dumps to the lease exit-reason cap so diagnostics always fit the record. */
-export const MAX_PROVIDER_DIAGNOSTIC_CHARS = 512
-
 export {
   AGENT_SESSION_ATTACHMENT_PROBLEM_REASONS,
+  type AgentSessionAgentSwitchFailure,
+  type AgentSessionAgentSwitchFailureCause,
   type AgentSessionAttachmentProblem,
   type AgentSessionAttachmentProblemReason
 } from './agent-session-failure-details'
@@ -202,6 +200,8 @@ export type AgentSessionFailureFact = {
   /** On `modelUnavailable`: the first agent release that can use what was refused, when the
    *  running agent reported an older one. A fixed capability boundary, never the installed version. */
   agentUpdate?: string
+  /** On `agentSwitchFailed`: the target agent and why the switch could not run. */
+  agentSwitch?: AgentSessionAgentSwitchFailure
 }
 
 export type AgentSessionBackgroundStop = 'task' | 'all'
@@ -218,14 +218,6 @@ export function isSubmissionRejectionFact(
   return isSubmissionRejectionKind(fact.kind)
 }
 
-export function providerDiagnostic(
-  text: string,
-  audience: ProviderDiagnosticAudience
-): ProviderDiagnostic | undefined {
-  const bounded = sliceAtCodeUnitLimit(text.trim(), MAX_PROVIDER_DIAGNOSTIC_CHARS).trim()
-  return bounded ? { text: bounded, audience } : undefined
-}
-
 export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
   kind: TKind,
   extra: {
@@ -240,6 +232,7 @@ export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
     backgroundStop?: AgentSessionBackgroundStop
     requestTimeout?: AgentSessionRequestTimeout
     agentUpdate?: string
+    agentSwitch?: AgentSessionAgentSwitchFailure
   } = {}
 ): AgentSessionFailureFact & { kind: TKind } {
   // Re-bounded here, so no writer can store more than the cap however it built the detail.
@@ -260,20 +253,13 @@ export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
     ...(extra.requestTimeout ? { requestTimeout: extra.requestTimeout } : {}),
     ...(kind === 'modelUnavailable' && readAgentUpdate(extra.agentUpdate)
       ? { agentUpdate: extra.agentUpdate }
-      : {})
+      : {}),
+    ...(extra.agentSwitch ? { agentSwitch: extra.agentSwitch } : {})
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export function isProviderDiagnostic(value: unknown): value is ProviderDiagnostic {
-  return (
-    isRecord(value) &&
-    typeof value.text === 'string' &&
-    (value.audience === 'person' || value.audience === 'log')
-  )
 }
 
 /** A retry as a reader meets it; undefined when it names no field. */
@@ -316,6 +302,7 @@ export function readAgentSessionFailureFact(value: unknown): AgentSessionFailure
   const usageLimit = readAgentSessionUsageLimit(value.usageLimit)
   const argumentProblem = readAgentSessionArgumentProblem(value.argumentProblem)
   const requestTimeout = readAgentSessionRequestTimeout(value.requestTimeout)
+  const agentSwitch = readAgentSwitchFailure(value.agentSwitch)
   return agentSessionFailureFact(value.kind, {
     ...(value.account === 'managed' || value.account === 'system'
       ? { account: value.account }
@@ -331,7 +318,8 @@ export function readAgentSessionFailureFact(value: unknown): AgentSessionFailure
       ? { backgroundStop: value.backgroundStop }
       : {}),
     ...(requestTimeout ? { requestTimeout } : {}),
-    ...(readAgentUpdate(value.agentUpdate) ? { agentUpdate: value.agentUpdate } : {})
+    ...(readAgentUpdate(value.agentUpdate) ? { agentUpdate: value.agentUpdate } : {}),
+    ...(agentSwitch ? { agentSwitch } : {})
   })
 }
 
@@ -343,37 +331,13 @@ export function readWholeAgentSessionFailureFact(
   return fact && structuralValuesEqualIgnoringUndefined(fact, value) ? fact : undefined
 }
 
-/** Read provider-authored diagnostics through cause chains retained by wrappers such as acquisition errors. */
-export function providerDiagnosticOf(error: unknown): ProviderDiagnostic | undefined {
-  return providerDiagnosticWithin(error, 0)
-}
-
-// One depth bound across `cause` and aggregated errors, so an error that contains itself ends.
-function providerDiagnosticWithin(error: unknown, start: number): ProviderDiagnostic | undefined {
-  let current: unknown = error
-  for (let depth = start; depth < 6 && current instanceof Error; depth += 1) {
-    if ('providerDiagnostic' in current && isProviderDiagnostic(current.providerDiagnostic)) {
-      return current.providerDiagnostic
-    }
-    if (current instanceof AggregateError) {
-      for (const inner of current.errors) {
-        const found = providerDiagnosticWithin(inner, depth + 1)
-        if (found) {
-          return found
-        }
-      }
-    }
-    current = current.cause
-  }
-  return undefined
-}
-
-/** Attaches the provider's words to the error Orca built around them. */
-export function withProviderDiagnostic<TError extends Error>(
-  error: TError,
-  diagnostic: ProviderDiagnostic | undefined
-): TError {
-  return diagnostic ? Object.assign(error, { providerDiagnostic: diagnostic }) : error
-}
-
+export {
+  MAX_PROVIDER_DIAGNOSTIC_CHARS,
+  isProviderDiagnostic,
+  providerDiagnostic,
+  providerDiagnosticOf,
+  withProviderDiagnostic,
+  type ProviderDiagnostic,
+  type ProviderDiagnosticAudience
+} from './agent-session-provider-diagnostic'
 export { agentSessionFailureDetailText } from './agent-session-failure-quoted-detail'
