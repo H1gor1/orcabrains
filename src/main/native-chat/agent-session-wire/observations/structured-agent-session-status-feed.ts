@@ -7,6 +7,7 @@ import type { SqlAgentSessionJournal } from '../../agent-session-journal/journal
 import { createStructuredAgentSessionStatusReader } from './structured-agent-session-status-reader'
 import { StructuredAgentSessionStatusSubscriptions } from './structured-agent-session-status-subscriptions'
 import {
+  resolveSwitchHeldStatusSummary,
   structuredAgentSessionNamingSnapshot,
   notifyStructuredStatusObservers,
   notifyStructuredStatusPublication,
@@ -203,20 +204,15 @@ export class StructuredAgentSessionStatusFeed {
   ): void {
     const record = this.deps.getConversation(sessionId)
     this.retireSettledChildrenOnNewTurn(sessionId, session, projection.acceptedSendKey)
-    const summary = structuredAgentSessionStatusSummary({
+    const summary = resolveSwitchHeldStatusSummary(
+      this.deps,
       sessionId,
       session,
-      starting: this.deps.starting?.(sessionId),
-      lastActivityAt: projection.lastActivityAt,
+      projection,
       record,
-      state: projection.state,
-      stopping: projection.stopping,
-      usageLimitContinue: this.deps.readUsageLimitContinue?.(sessionId, projection.usageLimitCut),
-      runningPermissionMode: this.deps.runningPermissionMode?.(sessionId),
-      childWork: this.childWorkFields(sessionId, session.params.provider),
-      namingFailure: this.deps.namingFailure?.(sessionId),
-      now: this.deps.now
-    })
+      this.childWorkFields(sessionId, session.params.provider),
+      structuredAgentSessionStatusSummary
+    )
     notifyStructuredStatusPublication(this.deps, summary)
     const publication = this.published.get(sessionId)
     const previous = publication?.summary
