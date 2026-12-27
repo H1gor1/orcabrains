@@ -227,7 +227,7 @@ export function useFileExplorerInlineInput({
                   language: detectLanguage(name),
                   mode: 'edit'
                 },
-                { suppressActiveRuntimeFallback: runtimeEnvironmentId === null }
+                { suppressActiveRuntimeFallback: runtimeEnvironmentId === null, newlyCreated: true }
               )
             }
           } catch (err) {

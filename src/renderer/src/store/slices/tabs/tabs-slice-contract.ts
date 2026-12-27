@@ -113,6 +113,8 @@ export type TabsSlice = {
       preserveAgentSession?: boolean
       /** closeFile/close-all already own content cleanup and reopen capture. */
       editorRetirementHandled?: boolean
+      /** Drop unsaved edits instead of keeping text typed while the close was in flight. */
+      discardUnsavedDraft?: boolean
     }
   ) => { closedTabId: string; wasLastTab: boolean; worktreeId: string } | null
   reorderUnifiedTabs: (

@@ -22,6 +22,7 @@ import {
 } from './purged-structured-launch-retirement'
 import { buildWorktreePurgeSurfacePatch } from './worktree-purge-surface-patch'
 import { noticeRemovedUnsavedFiles } from './removed-workspace-unsaved-files'
+import { dropKeptLateEdits } from '../../editor/buffers/editor-buffer-kept'
 
 /**
  * Purges one host's attributable surfaces under ids a twin still publishes. Worktree-keyed
@@ -128,6 +129,10 @@ export function buildHostTwinPurgeState(
       ))
   const patch: Partial<AppState> = {
     editorBufferKeepRequest,
+    editorBufferKept: dropKeptLateEdits(
+      s.editorBufferKept,
+      (kept) => twinIds.has(kept.worktreeId) && canonical(kept.worktreeId)(kept.hostId) === hostId
+    ),
     ...layout,
     // Why: a group may now show a surviving tab of another kind, so selection is derived again.
     ...(selectionRemoved ? buildActiveSurfacePatch({ ...s, ...layout }, active) : {}),
