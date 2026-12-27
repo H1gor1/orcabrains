@@ -189,8 +189,18 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
     if (adoptedStablePane) {
       followup?.onSettled?.(false)
     } else if (followup) {
+      // Never submit a terminal draft the user typed before the automatic continuation fires.
+      const assertBeforePromptWrite = () => {
+        if (
+          terminal.ptyId &&
+          this.terminalRunFacts?.readLastTypedInputAt(terminal.ptyId) !== null
+        ) {
+          throw new Error('pane_restart_input_held')
+        }
+      }
       void this.deliverStartupFollowup(terminal.handle, followup, {
         terminalCreation: terminal,
+        assertBeforePromptWrite,
         ...(opts.signal ? { signal: opts.signal } : {})
       }).then(followup.onSettled)
     }
