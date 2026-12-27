@@ -1587,6 +1587,17 @@
         "switch": "切换",
         "unvetted": "未经验证的版本可能无法运行；允许降级到旧版。"
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains 专属的布局、编辑器、按键映射和更新设置。",
+      "groups": {
+        "layout": "布局与侧边栏",
+        "editorAndShortcuts": "编辑器与快捷键"
+      },
+      "keymapKeywordKeymap": "按键映射",
+      "keymapKeywordPreset": "预设",
+      "keymapKeywordShortcuts": "快捷键"
     }
   },
   "menu": {
@@ -20452,7 +20463,8 @@
         "clearAfterSending": "你之前的消息仍在发送中，发送完成后再运行 /clear",
         "compactAfterSending": "你之前的消息仍在发送中，发送完成后再运行 /compact",
         "pendingWork": "在使用此命令之前，请等待挂起的工作和消息完成",
-        "mailOwnerUnconfirmed": "Orca 无法确认此消息是否仍是发给此聊天的"
+        "mailOwnerUnconfirmed": "Orca 无法确认此消息是否仍是发给此聊天的",
+        "pickSwitchOff": "运行此聊天的电脑已关闭聊天中的智能体切换，因此此聊天保留原来的智能体。"
       },
       "composer": {
         "planMode": "规划",
@@ -22751,7 +22763,14 @@
         "promptSuggestionsTitle": "建议的提示词",
         "promptSuggestionsCopy": "Claude 或 Codex 回复后，它对你下一条消息的猜测会显示在空的消息框中。按 Tab 即可使用。每次猜测都是一次额外请求，会计入该智能体的用量",
         "promptSuggestionsSearchNext": "下一条提示词",
-        "promptSuggestionsSearchGhost": "幽灵文本"
+        "promptSuggestionsSearchGhost": "幽灵文本",
+        "agentSwitchingTitle": "在聊天中切换智能体",
+        "agentSwitchingCopy": "模型选择器还会列出其他智能体，选择后聊天会连同历史记录转到该智能体。关闭后每个聊天都保留原来的智能体；已经切换过的聊天仍可继续使用。",
+        "agentSwitchingSearchSwitch": "切换智能体",
+        "agentSwitchingSearchHarness": "更换智能体",
+        "agentSwitchingToggleLabel": "开启或关闭聊天中的智能体切换",
+        "agentSwitchingUpdateFailed": "无法更新 {{host}} 上的设置",
+        "agentSwitchingUnsupported": "请更新 {{host}} 上的 Orca 以在那里更改此设置"
       },
       "voice": {
         "dictationLanguage": {
@@ -25445,6 +25464,7 @@
     "fileDrop": {
       "copyUploadedPaths": "复制路径",
       "copyUploadedPathsFailed": "无法复制已上传文件的路径",
+      "skippedControlPaths": "此 Windows 终端已跳过包含控制字符的路径。",
       "uploadedWithoutPaste": "上传完成，但无法将路径粘贴到终端"
     },
     "newerDaemonBanner": {
@@ -26426,7 +26446,9 @@
       "5468defe61": "折叠/展开所有项目",
       "botItemPrevious": "上一个事项",
       "botItemNext": "下一个事项",
-      "pageSearch": "在此页面中搜索"
+      "pageSearch": "在此页面中搜索",
+      "editorNavigateBack": "后退导航",
+      "editorNavigateForward": "前进导航"
     },
     "group": {
       "global": "全局",

@@ -43,6 +43,7 @@ export function nativeChatComposerSendState(
           | 'sendBlockedReason'
           | 'threadGoal'
           | 'sendFollowUp'
+          | 'harnessSwitch'
           | 'steerInterrupts'
           | 'optionSnapshot'
           | 'mcpPanel'
@@ -95,7 +96,10 @@ export function nativeChatComposerSendState(
       ? !input.canStop
       : draftHeld || !hasDraft
   // The send's own resolver, so the hint withdraws wherever Cmd/Ctrl+Enter would send no differently.
-  const followUp = transport?.sendFollowUp
+  const switchesAgent = transport?.harnessSwitch?.pickedTargetSelection !== undefined
+  const followUp = switchesAgent
+    ? { action: 'queue' as const, offersChoice: false }
+    : transport?.sendFollowUp
   const alternateSend: NativeChatFollowUpBehavior | undefined =
     input.messageDelivery && !input.editSession && followUp?.offersChoice
       ? followUp.action === 'queue'

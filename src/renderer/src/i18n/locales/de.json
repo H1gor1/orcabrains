@@ -2332,6 +2332,17 @@
         "switch": "Wechseln",
         "unvetted": "Ungeprüfte Versionen funktionieren möglicherweise nicht; Downgrades sind erlaubt."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Layout-, Editor-, Tastaturbelegungs- und Update-Einstellungen speziell für OrcaBrains.",
+      "groups": {
+        "layout": "Layout & Seitenleiste",
+        "editorAndShortcuts": "Editor & Tastenkürzel"
+      },
+      "keymapKeywordKeymap": "Tastaturbelegung",
+      "keymapKeywordPreset": "Voreinstellung",
+      "keymapKeywordShortcuts": "Tastenkürzel"
     }
   },
   "menu": {
@@ -21511,7 +21522,8 @@
         "compactAfterRetry": "Die vorherige Nachricht erneut senden und anschließend /compact ausführen.",
         "clearAfterSending": "Die vorherige Nachricht wird noch gesendet. Nach dem Senden /clear ausführen.",
         "compactAfterSending": "Die vorherige Nachricht wird noch gesendet. Nach dem Senden /compact ausführen.",
-        "pendingWork": "Vor der Verwendung dieses Befehls warten, bis ausstehende Arbeiten und Nachrichten abgeschlossen sind."
+        "pendingWork": "Vor der Verwendung dieses Befehls warten, bis ausstehende Arbeiten und Nachrichten abgeschlossen sind.",
+        "pickSwitchOff": "Der Agentenwechsel im Chat ist auf dem Computer, auf dem dieser Chat läuft, ausgeschaltet. Der Chat bleibt daher bei seinem Agenten."
       },
       "taskList": {
         "title": "Aufgaben",
@@ -21591,7 +21603,8 @@
         "antigravityOutdated": "Ihre Antigravity CLI ist älter als 1.5.15. Ein Hintergrund-Subagent kann beendet werden, wenn dieser Chat inaktiv wird, und ein beendeter Hintergrundbefehl wird möglicherweise erst nach Ihrer nächsten Nachricht angezeigt. Führen Sie \"agy update\" aus und starten Sie dann einen neuen Chat.",
         "antigravityUpdated": "Antigravity CLI wurde aktualisiert. Starten Sie einen neuen Chat, um die neue Version zu verwenden.",
         "orcaStopReboot": "{{machine}} wurde während dieser Antwort neu gestartet.",
-        "orcaStopRebootUnnamed": "Der entfernte Server wurde während dieser Antwort neu gestartet."
+        "orcaStopRebootUnnamed": "Der entfernte Server wurde während dieser Antwort neu gestartet.",
+        "harnessSwitched": "Von {{from}} zu {{to}} gewechselt"
       },
       "composer": {
         "send": "Senden",
@@ -23212,6 +23225,9 @@
           "session": "Sitzung"
         },
         "stillFailing": "Nach dem erneuten Verbinden weiterhin fehlerhaft."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Wechsel zu {{agent}} für deine nächste Nachricht"
       }
     },
     "tab": {
@@ -23763,7 +23779,14 @@
         "promptSuggestionsTitle": "Vorgeschlagene Prompts",
         "promptSuggestionsCopy": "Nachdem Claude oder Codex geantwortet hat, erscheint ein Vorschlag für deine nächste Nachricht im leeren Eingabefeld. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag ist eine zusätzliche Anfrage, die auf die Nutzung dieses Agenten angerechnet wird.",
         "promptSuggestionsSearchNext": "nächster Prompt",
-        "promptSuggestionsSearchGhost": "Geistertext"
+        "promptSuggestionsSearchGhost": "Geistertext",
+        "agentSwitchingTitle": "Agenten im Chat wechseln",
+        "agentSwitchingCopy": "Die Modellauswahl listet auch andere Agenten auf. Wählst du einen aus, wechselt der Chat mit seinem Verlauf zu diesem Agenten. Schalte es aus, damit jeder Chat bei seinem Agenten bleibt; bereits gewechselte Chats funktionieren weiter.",
+        "agentSwitchingSearchSwitch": "Agent wechseln",
+        "agentSwitchingSearchHarness": "Agent ändern",
+        "agentSwitchingToggleLabel": "Agentenwechsel im Chat umschalten",
+        "agentSwitchingUpdateFailed": "Die Einstellung konnte auf {{host}} nicht aktualisiert werden.",
+        "agentSwitchingUnsupported": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern."
       },
       "voice": {
         "dictationLanguage": {
@@ -25517,6 +25540,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Pfade kopieren",
       "copyUploadedPathsFailed": "Die Pfade der hochgeladenen Dateien konnten nicht kopiert werden.",
+      "skippedControlPaths": "Dieses Windows-Terminal hat Pfade mit Steuerzeichen übersprungen.",
       "uploadedWithoutPaste": "Upload abgeschlossen, aber die Pfade konnten nicht in das Terminal eingefügt werden."
     },
     "newerDaemonBanner": {
@@ -25906,6 +25930,12 @@
       "cancel": "Abbrechen",
       "save": "Speichern",
       "unsupportedHost": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern."
+    },
+    "order": {
+      "handle": "{{account}} neu anordnen",
+      "moveDown": "Nach unten verschieben",
+      "moveUp": "Nach oben verschieben",
+      "saveFailed": "Die Kontoreihenfolge konnte nicht gespeichert werden"
     }
   },
   "fileSearch": {
@@ -26943,7 +26973,9 @@
       "botItemBack": "Zurück zu den Elementen",
       "botItemPrevious": "Vorheriges Element",
       "botItemNext": "Nächstes Element",
-      "pageSearch": "Diese Seite durchsuchen"
+      "pageSearch": "Diese Seite durchsuchen",
+      "editorNavigateBack": "Zurück navigieren",
+      "editorNavigateForward": "Vorwärts navigieren"
     },
     "group": {
       "global": "Global",

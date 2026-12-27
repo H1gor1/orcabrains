@@ -3986,7 +3986,8 @@
       "waitForStart": "Ajanın başlatılmasının tamamlanmasını bekleyin.",
       "waitForTurn": "Ajanın yanıtını tamamlamasını bekleyin veya durdurun.",
       "waitMoment": "Biraz bekleyin.",
-      "mailOwnerUnconfirmed": "Orca bu mesajın hâlâ bu sohbet için olduğunu doğrulayamadı."
+      "mailOwnerUnconfirmed": "Orca bu mesajın hâlâ bu sohbet için olduğunu doğrulayamadı.",
+      "pickSwitchOff": "Bu sohbeti çalıştıran bilgisayarda sohbette ajan değiştirme kapalı, bu yüzden sohbet kendi ajanında kalıyor."
     },
     "workerAutoClose": {
       "keepOpen": "Açık tut",

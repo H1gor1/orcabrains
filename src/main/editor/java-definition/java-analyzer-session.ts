@@ -12,8 +12,15 @@ import {
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import type {
   JavaDefinition,
-  JavaDefinitionRequest
+  JavaDefinitionRequest,
+  JavaDocumentSymbol,
+  JavaDocumentSymbolRequest,
+  JavaHover,
+  JavaHoverRequest
 } from '../../../shared/editor-language/java-definition-contract'
+import { parseJavaDocumentSymbols, parseJavaHover } from './java-analyzer-lsp-parsers'
+import { sendCancellableJavaRequest } from './java-analyzer-cancellable-request'
+import { JavaAnalyzerScheduler } from './java-analyzer-scheduler'
 import {
   javaAnalyzerPosition,
   javaAnalyzerSourcePath,
@@ -21,6 +28,8 @@ import {
 } from './java-analyzer-target'
 
 const SERVER_TIMEOUT_MS = 6_000
+const HOVER_TIMEOUT_MS = 1_500
+const OUTLINE_TIMEOUT_MS = 3_000
 const IMPORT_TIMEOUT_MS = 90_000
 const IMPORT_WAIT_MS = 2_000
 const IMPORT_PROGRESS_TOKEN = 'java-analyzer/load'
@@ -30,7 +39,10 @@ export class JavaAnalyzerSession {
   private readonly child
   private readonly connection: MessageConnection
   private readonly ready: Promise<void>
-  private tail = Promise.resolve()
+  private readonly scheduler = new JavaAnalyzerScheduler()
+  private readySettled = false
+  private supportsHover = false
+  private supportsDocumentSymbol = false
   closed = false
 
   constructor(
@@ -73,21 +85,35 @@ export class JavaAnalyzerSession {
     this.connection.listen()
     this.ready = this.withDeadline(async () => {
       await Promise.all([this.withDeadline(() => this.initialize()), imported.promise])
+      this.readySettled = true
     }, IMPORT_TIMEOUT_MS)
     void this.ready.catch(close)
+  }
+
+  get isReady(): boolean {
+    return this.readySettled && !this.closed
   }
 
   private async initialize(): Promise<void> {
     const rootUri = pathToFileURL(this.root).href
     const { capabilities } = await this.connection.sendRequest<{
-      capabilities?: { positionEncoding?: string; definitionProvider?: unknown }
+      capabilities?: {
+        positionEncoding?: string
+        definitionProvider?: unknown
+        hoverProvider?: unknown
+        documentSymbolProvider?: unknown
+      }
     }>('initialize', {
       processId: process.pid,
       rootUri,
       workspaceFolders: [{ uri: rootUri, name: basename(this.root) }],
       capabilities: {
         general: { positionEncodings: ['utf-16'] },
-        window: { workDoneProgress: true }
+        window: { workDoneProgress: true },
+        textDocument: {
+          hover: { contentFormat: ['markdown', 'plaintext'] },
+          documentSymbol: { hierarchicalDocumentSymbolSupport: true }
+        }
       },
       initializationOptions: {
         maven: { useCli: false },
@@ -103,6 +129,8 @@ export class JavaAnalyzerSession {
     ) {
       throw new Error('Java analyzer does not support UTF-16 definition requests')
     }
+    this.supportsHover = Boolean(capabilities.hoverProvider)
+    this.supportsDocumentSymbol = Boolean(capabilities.documentSymbolProvider)
     await this.connection.sendNotification('initialized', {})
   }
 
@@ -116,22 +144,47 @@ export class JavaAnalyzerSession {
   }
 
   resolve(request: JavaDefinitionRequest): Promise<JavaDefinition | null> {
-    const next = this.tail.then(() => this.lookup(request))
-    this.tail = next.then(
-      () => {},
-      () => {}
+    return this.scheduler.enqueue('definition', () => this.lookup(request), null)
+  }
+
+  hover(request: JavaHoverRequest): Promise<JavaHover | null> {
+    if (!this.isReady || !this.supportsHover) {
+      return Promise.resolve(null)
+    }
+    return this.scheduler.enqueue(
+      'hover',
+      (signal) => this.lookupHover(request, signal),
+      null,
+      request.requestId
     )
-    return next
+  }
+
+  cancelHover(requestId?: string): void {
+    this.scheduler.cancelHover(requestId)
+  }
+
+  async documentSymbols(request: JavaDocumentSymbolRequest): Promise<JavaDocumentSymbol[]> {
+    // Wait for the import outside the queue so an outline never delays a definition.
+    if (!(await this.waitReady().catch(() => false)) || !this.supportsDocumentSymbol) {
+      return []
+    }
+    return this.scheduler.enqueue(
+      'outline',
+      (signal) => this.lookupDocumentSymbols(request, signal),
+      []
+    )
+  }
+
+  private waitReady(): Promise<boolean> {
+    return withTimeout(
+      this.ready.then(() => true),
+      IMPORT_WAIT_MS,
+      false
+    )
   }
 
   private async lookup(request: JavaDefinitionRequest): Promise<JavaDefinition | null> {
-    if (
-      !(await withTimeout(
-        this.ready.then(() => true),
-        IMPORT_WAIT_MS,
-        false
-      ))
-    ) {
+    if (!(await this.waitReady())) {
       return null
     }
     const sourcePath = await javaAnalyzerSourcePath(this.root, request.relativePath)
@@ -164,11 +217,74 @@ export class JavaAnalyzerSession {
     })
   }
 
+  private async withOpenDocument<T>(
+    relativePath: string,
+    text: string,
+    signal: AbortSignal,
+    fallback: T,
+    run: (uri: string) => Promise<T>
+  ): Promise<T> {
+    const sourcePath = await javaAnalyzerSourcePath(this.root, relativePath)
+    if (signal.aborted || this.closed) {
+      return fallback
+    }
+    const uri = pathToFileURL(sourcePath).href
+    await this.connection.sendNotification('textDocument/didOpen', {
+      textDocument: { uri, languageId: 'java', version: 1, text }
+    })
+    try {
+      return await run(uri)
+    } finally {
+      if (!this.closed) {
+        await this.connection
+          .sendNotification('textDocument/didClose', { textDocument: { uri } })
+          .catch(() => {})
+      }
+    }
+  }
+
+  private async lookupHover(
+    request: JavaHoverRequest,
+    signal: AbortSignal
+  ): Promise<JavaHover | null> {
+    if (signal.aborted || !this.isReady || !this.supportsHover) {
+      return null
+    }
+    return this.withOpenDocument(request.relativePath, request.text, signal, null, async (uri) => {
+      const raw = await sendCancellableJavaRequest(
+        this.connection,
+        'textDocument/hover',
+        { textDocument: { uri }, position: javaAnalyzerPosition(request.text, request.offset) },
+        signal,
+        HOVER_TIMEOUT_MS
+      )
+      return raw ? parseJavaHover(raw) : null
+    })
+  }
+
+  private async lookupDocumentSymbols(
+    request: JavaDocumentSymbolRequest,
+    signal: AbortSignal
+  ): Promise<JavaDocumentSymbol[]> {
+    return this.withOpenDocument(request.relativePath, request.text, signal, [], async (uri) =>
+      parseJavaDocumentSymbols(
+        await sendCancellableJavaRequest<unknown[]>(
+          this.connection,
+          'textDocument/documentSymbol',
+          { textDocument: { uri } },
+          signal,
+          OUTLINE_TIMEOUT_MS
+        )
+      )
+    )
+  }
+
   dispose(): void {
     if (this.closed) {
       return
     }
     this.closed = true
+    this.scheduler.dispose()
     this.connection.dispose()
     this.child.stdin.destroy()
     void forceTerminateProcessTree(this.child).catch(() => {})

@@ -37,6 +37,8 @@ type CreditExtraUsageBalance = ExtraUsageBalanceBase & {
 export type ExtraUsageBalance = CurrencyExtraUsageBalance | CreditExtraUsageBalance
 
 export type RateLimitBucket = RateLimitWindow & {
+  /** Stable provider bucket id when reported (e.g. Antigravity gemini-weekly, 3p-5h). */
+  id?: string
   name: string
   /** Named quota pool shared by sibling models (e.g. Antigravity model groups). */
   group?: string

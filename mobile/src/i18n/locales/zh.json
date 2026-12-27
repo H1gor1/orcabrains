@@ -3979,7 +3979,8 @@
       "waitForCommand": "请等待 /compact 或 /clear 完成",
       "waitForStart": "请等待智能体完成启动",
       "waitForTurn": "请等待智能体完成回复，或将其停止",
-      "waitMoment": "请稍候"
+      "waitMoment": "请稍候",
+      "pickSwitchOff": "运行此聊天的电脑已关闭聊天中的智能体切换，因此此聊天保留原来的智能体。"
     },
     "workerAutoClose": {
       "keepOpen": "保持打开",

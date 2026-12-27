@@ -27,7 +27,6 @@ import { LeftSidebarAppearanceSetting } from './LeftSidebarAppearanceSetting'
 import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-format-search'
 import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 import { AppearanceStatusBarToggles } from './AppearanceStatusBarToggles'
-import { WorktreeCardStyleSetting } from './WorktreeCardStyleSetting'
 
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -40,8 +39,6 @@ type AppearanceWindowSidebarSectionProps = {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void
   tilingWindowModeEntry?: SettingsSearchEntry
-  swapSidebarPositionsEntry?: SettingsSearchEntry
-  worktreeCardStyleEntry?: SettingsSearchEntry
   /** Absent when the drawn cards ignore the layout. */
   workspaceCardLayoutEntry?: SettingsSearchEntry
   forceVisiblePrimary?: boolean
@@ -52,8 +49,6 @@ export function AppearanceWindowSidebarSection({
   settings,
   updateSettings,
   tilingWindowModeEntry,
-  swapSidebarPositionsEntry,
-  worktreeCardStyleEntry,
   workspaceCardLayoutEntry,
   forceVisiblePrimary = false
 }: AppearanceWindowSidebarSectionProps): React.JSX.Element {
@@ -120,18 +115,6 @@ export function AppearanceWindowSidebarSection({
           />
         </SearchableSetting>
       )}
-      {swapSidebarPositionsEntry ? (
-        <SearchableSetting {...swapSidebarPositionsEntry} forceVisible={forceVisiblePrimary}>
-          <SettingsSwitchRow
-            label={swapSidebarPositionsEntry.title}
-            description={swapSidebarPositionsEntry.description}
-            checked={settings.swapSidebarPositions === true}
-            onChange={() =>
-              updateSettings({ swapSidebarPositions: settings.swapSidebarPositions !== true })
-            }
-          />
-        </SearchableSetting>
-      ) : null}
       <SearchableSetting
         title={leftSidebarAppearanceEntry.title}
         description={leftSidebarAppearanceEntry.description}
@@ -141,15 +124,6 @@ export function AppearanceWindowSidebarSection({
       >
         <LeftSidebarAppearanceSetting settings={settings} updateSettings={updateSettings} />
       </SearchableSetting>
-
-      {worktreeCardStyleEntry ? (
-        <WorktreeCardStyleSetting
-          entry={worktreeCardStyleEntry}
-          settings={settings}
-          updateSettings={updateSettings}
-          forceVisible={forceVisiblePrimary}
-        />
-      ) : null}
 
       <SearchableSetting
         title={statusBarTitle}

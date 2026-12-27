@@ -9,6 +9,10 @@ import { writeJournalDomainCurrentItem } from './journal-domain-current-item'
 import { runJournalTransaction } from './database/journal-database'
 import { readJournalDomainContinuation } from './journal-sql-continuation-context'
 import type { JournalContinuationBoundary } from './journal-reads'
+import {
+  boundPayload,
+  PROVIDER_FRAME_PAYLOAD_LIMITS
+} from './item-lifecycle/journal-payload-bounds'
 
 const target = { sessionId: 'chat', epoch: 'epoch' }
 const fence = { beforeFence: 2, excludeSubmission: 'current' }
@@ -390,5 +394,216 @@ it('recovers an accepted prompt behind command receipts and declined prompts', (
       }
     })
     expect(handoff(db, 128 * 1024, 256).items[0]?.itemId).toBe('delivered')
+  })
+})
+
+it('pins the earliest delivered prompt when more than 256 rows follow it', () => {
+  const first = message('first-prompt', 1, 'user', [
+    { type: 'text', text: 'Original request and constraints.' }
+  ])
+  const later = message('later-prompt', 280, 'user', [{ type: 'text', text: 'Continue step 4.' }])
+  const reply = message('later-reply', 281, 'assistant', [
+    { type: 'text', text: 'Working on step 4.' }
+  ])
+  withJournal([first, ...toolTail(2, 270), later, reply], (db) => {
+    const context = handoff(db)
+    expect(context.truncated).toBe(true)
+    expect(context.items.at(0)?.itemId).toBe('first-prompt')
+    expect(context.items.map(({ itemId }) => itemId)).toEqual(
+      expect.arrayContaining(['first-prompt', 'later-prompt', 'later-reply'])
+    )
+  })
+})
+
+it('does not restore an older plan frame when a newer plan frame does not fit the budget', () => {
+  const olderHead = JSON.stringify({ plan: [{ step: 'Stale step', status: 'pending' }] })
+  const newerHead = JSON.stringify({
+    plan: [{ step: `Current step ${'c'.repeat(700)}`, status: 'inProgress' }]
+  })
+  const prompt = message('prompt', 1, 'user', [
+    { type: 'text', text: `Ship the fix ${'p'.repeat(450)}` }
+  ])
+  const olderPlan = item('older-plan', 2, {
+    kind: 'status',
+    text: 'Plan updated',
+    providerFrame: {
+      provider: 'codex',
+      kind: 'notification:turn/plan/updated',
+      payload: {
+        head: olderHead,
+        byteLength: Buffer.byteLength(olderHead, 'utf8'),
+        digest: 'd-older',
+        truncated: false
+      }
+    }
+  })
+  const newerPlan = item('newer-plan', 3, {
+    kind: 'status',
+    text: 'Plan updated',
+    providerFrame: {
+      provider: 'codex',
+      kind: 'notification:turn/plan/updated',
+      payload: {
+        head: newerHead,
+        byteLength: Buffer.byteLength(newerHead, 'utf8'),
+        digest: 'd-newer',
+        truncated: false
+      }
+    }
+  })
+  const reply = message('reply', 4, 'assistant', [{ type: 'text', text: 'Working on it.' }])
+  withJournal([prompt, olderPlan, newerPlan, reply], (db) => {
+    const context = handoff(db, 1_550)
+    const ids = context.items.map(({ itemId }) => itemId)
+    expect(ids).toEqual(['prompt', 'reply'])
+  })
+})
+
+it('preserves a newer valid plan frame when an older plan frame exceeds the row size cap', () => {
+  const planItem = (itemId: string, sequence: number, step: string) => {
+    const head = JSON.stringify({ plan: [{ step, status: 'inProgress' }] })
+    return item(itemId, sequence, {
+      kind: 'status',
+      text: 'Plan updated',
+      providerFrame: {
+        provider: 'codex',
+        kind: 'notification:turn/plan/updated',
+        payload: {
+          head,
+          byteLength: Buffer.byteLength(head, 'utf8'),
+          digest: itemId,
+          truncated: false
+        }
+      }
+    })
+  }
+  const prompt = message('prompt', 1, 'user', [{ type: 'text', text: 'Continue work.' }])
+  const oldestPlan = planItem('oldest-plan', 2, 'Oldest step')
+  const oversizedPlan = planItem('oversized-plan', 3, `Huge step ${'h'.repeat(70_000)}`)
+  const newerPlan = planItem('newer-plan', 4, 'Current step')
+  const reply = message('reply', 5, 'assistant', [{ type: 'text', text: 'On it.' }])
+  withJournal([prompt, oldestPlan, oversizedPlan, newerPlan, reply], (db) => {
+    const ids = handoff(db).items.map(({ itemId }) => itemId)
+    expect(ids).toEqual(['prompt', 'newer-plan', 'reply'])
+  })
+})
+
+it('does not let a dropped failed TodoWrite suppress an older completed TodoWrite', () => {
+  const prompt = message('prompt', 1, 'user', [
+    { type: 'text', text: `Ship the fix ${'p'.repeat(450)}` }
+  ])
+  const olderTodo = item('older-todo', 2, {
+    kind: 'tool-call',
+    name: 'TodoWrite',
+    callId: 'c-old',
+    state: 'completed',
+    input: { todos: [{ content: 'Keep this task', status: 'in_progress' }] }
+  })
+  const failedTodo = item('failed-todo', 3, {
+    kind: 'tool-call',
+    name: 'TodoWrite',
+    callId: 'c-fail',
+    state: 'failed',
+    input: { todos: [{ content: `Failed task ${'f'.repeat(700)}`, status: 'pending' }] }
+  })
+  const reply = message('reply', 4, 'assistant', [{ type: 'text', text: 'Working on it.' }])
+  withJournal([prompt, olderTodo, failedTodo, reply], (db) => {
+    const ids = handoff(db, 1_550).items.map(({ itemId }) => itemId)
+    expect(ids).toEqual(['prompt', 'older-todo', 'reply'])
+  })
+})
+
+it('suppresses older plans behind a truncated Codex plan frame while keeping a newer intact plan', () => {
+  const planItem = (itemId: string, sequence: number, step: string) => {
+    const payload = boundPayload(
+      JSON.stringify({ plan: [{ step, status: 'inProgress' }] }),
+      PROVIDER_FRAME_PAYLOAD_LIMITS
+    )
+    return item(itemId, sequence, {
+      kind: 'status',
+      text: 'Plan updated',
+      providerFrame: {
+        provider: 'codex',
+        kind: 'notification:turn/plan/updated',
+        payload
+      }
+    })
+  }
+  const prompt = message('prompt', 1, 'user', [{ type: 'text', text: 'Continue work.' }])
+  const olderPlan = planItem('older-plan', 2, 'Stale older step')
+  const truncatedPlan = planItem('truncated-plan', 3, `Huge step ${'x'.repeat(20_000)}`)
+  expect(
+    truncatedPlan.body.kind === 'status' && truncatedPlan.body.providerFrame?.payload.truncated
+  ).toBe(true)
+  const reply = message('reply', 5, 'assistant', [{ type: 'text', text: 'Working on it.' }])
+
+  withJournal([prompt, olderPlan, truncatedPlan, reply], (db) => {
+    const ids = handoff(db).items.map(({ itemId }) => itemId)
+    expect(ids).toEqual(['prompt', 'reply'])
+  })
+
+  const newerPlan = planItem('newer-plan', 4, 'Intact newer step')
+  withJournal([prompt, olderPlan, truncatedPlan, newerPlan, reply], (db) => {
+    const ids = handoff(db).items.map(({ itemId }) => itemId)
+    expect(ids).toEqual(['prompt', 'newer-plan', 'reply'])
+  })
+})
+
+it('keeps an agreement made before a long run of tool calls, when the hand-over asks for it', () => {
+  const pairs = Array.from({ length: 10 }, (_, index) => [
+    message(`ask-${index}`, 2 * index + 1, 'user', [{ type: 'text', text: `Question ${index}` }]),
+    message(`answer-${index}`, 2 * index + 2, 'assistant', [
+      {
+        type: 'text',
+        text: index === 4 ? 'DECISION: keep the old schema.' : 'Answer. '.repeat(200)
+      }
+    ])
+  ]).flat()
+  const newest = [
+    message('newest-ask', 321, 'user', [{ type: 'text', text: 'Run the checks.' }]),
+    message('newest-answer', 322, 'assistant', [{ type: 'text', text: 'All passed.' }])
+  ]
+  const boundary = { ...fence, maxReplyBytes: 128 * 1024, maxScanRows: 256 }
+  // Small tool rows leave bytes to spare; larger ones would use up the whole reply.
+  for (const outputBytes of [2, 2_000, 30_000]) {
+    withJournal([...pairs, ...toolTail(21, 300, outputBytes), ...newest], (db) => {
+      const { items } = read(db, { ...boundary, excludeStatus: true, fillEarlierMessages: true })
+      const ids = items.map(({ itemId }) => itemId)
+      expect(ids.filter((id) => !id.startsWith('tool-'))).toEqual(
+        [...pairs, ...newest].map(({ itemId }) => itemId)
+      )
+      expect(ids).toEqual(expect.arrayContaining(['tool-296', 'tool-297', 'tool-298', 'tool-299']))
+      expect(Buffer.byteLength(JSON.stringify(items))).toBeLessThanOrEqual(128 * 1024)
+      // Other readers of the bounded tail are not charged for it.
+      expect(handoff(db).items.some(({ itemId }) => itemId === 'answer-4')).toBe(false)
+    })
+  }
+  // Many short replies between the tool calls must not push the decision out either.
+  const first = message('first-ask', 1, 'user', [{ type: 'text', text: 'Start.' }])
+  const decision = message('decision', 2, 'user', [{ type: 'text', text: 'Keep the old schema.' }])
+  const narrated = toolTail(3, 600).flatMap((tool, index) => [
+    { ...tool, sequence: 2 * index + 3 },
+    message(`note-${index}`, 2 * index + 4, 'assistant', [{ type: 'text', text: 'Next check.' }])
+  ])
+  const latest = message('latest-ask', 1203, 'user', [{ type: 'text', text: 'Go on.' }])
+  withJournal([first, decision, ...narrated, latest], (db) => {
+    const { items } = read(db, { ...boundary, excludeStatus: true, fillEarlierMessages: true })
+    expect(items.some(({ itemId }) => itemId === 'decision')).toBe(true)
+  })
+  // Nor may the replies between the tool calls push out the newest results.
+  const turns = toolTail(0, 240, 300).flatMap((tool, index) => {
+    const turn = Math.floor(index / 3)
+    const start = 5 * turn + 1
+    const row = { ...tool, sequence: start + 1 + (index % 3) }
+    if (index % 3 === 0) {
+      return [message(`ask-${turn}`, start, 'user', [{ type: 'text', text: 'Go on.' }]), row]
+    }
+    const answer = [{ type: 'text' as const, text: 'a'.repeat(4096) }]
+    return index % 3 === 1 ? [row] : [row, message(`reply-${turn}`, start + 4, 'assistant', answer)]
+  })
+  withJournal(turns, (db) => {
+    const { items } = read(db, { ...boundary, excludeStatus: true, fillEarlierMessages: true })
+    const newestTools = Array.from({ length: 20 }, (_, index) => `tool-${220 + index}`)
+    expect(items.map(({ itemId }) => itemId)).toEqual(expect.arrayContaining(newestTools))
   })
 })

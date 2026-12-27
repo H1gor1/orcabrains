@@ -62,6 +62,7 @@ export const AGENT_SESSION_SEND_ANSWERS_PROOF_RUNTIME_CAPABILITY =
 // the next eligible card; null/missing means none. Per-card holds: send_failed conversion or kept.
 export const AGENT_SESSION_QUEUED_MESSAGES_RUNTIME_CAPABILITY =
   'agent-session.queued-messages.v2' as const
+export const AGENT_SESSION_QUEUE_BATCH_RUNTIME_CAPABILITY = 'agent-session.queue-batch.v1' as const
 // Advertise in-place update/edit holds separately from mid-turn queueing: kept/mail cards remain editable while queueing is off. Never fall back to copy/delete.
 export const AGENT_SESSION_QUEUED_MESSAGE_EDIT_RUNTIME_CAPABILITY =
   'agent-session.queued-message-edit.v1' as const
@@ -159,8 +160,8 @@ export const AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY =
 // The host appends CI result lines to chats that opened or pushed to a PR; older hosts write none.
 export const AGENT_SESSION_PR_EVENTS_RUNTIME_CAPABILITY = 'agent-session.pr-events.v1' as const
 
-// The host supports switching harnesses in place within an existing chat via agentSession.switchProvider.
-export const AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY = 'agent-session.switch-provider.v1' as const
+// The host takes targetSelection on agentSession.send. v1 named the removed agentSession.switchProvider RPC; never advertise it.
+export const AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY = 'agent-session.switch-provider.v2' as const
 
 // Individual client flags must not retain the unused host capability aggregate.
 export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
@@ -185,6 +186,7 @@ export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
     AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
     AGENT_SESSION_SEND_ANSWERS_PROOF_RUNTIME_CAPABILITY,
     AGENT_SESSION_QUEUED_MESSAGES_RUNTIME_CAPABILITY,
+    AGENT_SESSION_QUEUE_BATCH_RUNTIME_CAPABILITY,
     AGENT_SESSION_QUEUED_COMMANDS_RUNTIME_CAPABILITY,
     AGENT_SESSION_QUEUED_MESSAGE_EDIT_RUNTIME_CAPABILITY,
     AGENT_SESSION_QUEUED_MESSAGE_REORDER_RUNTIME_CAPABILITY,

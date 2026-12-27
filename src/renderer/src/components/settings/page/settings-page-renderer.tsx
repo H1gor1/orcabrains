@@ -61,6 +61,7 @@ import {
   renderPluginsSettingsSection
 } from './settings-advanced-section-renderers'
 import { renderProjectSettingsSections } from './settings-project-section-renderer'
+import { renderOrcaBrainsSettingsSection } from '../orcabrains/settings-orcabrains-section-renderer'
 import { renderBotsSettingsSections } from '../bots/settings-bots-section-renderer'
 import { botIdFromSettingsSectionId, isBotsSettingsSection } from '../bots/bot-settings-section-ids'
 import {
@@ -184,6 +185,7 @@ export function renderSettingsPage(
                   {renderOrcaAccountSettingsSection(context, t)}
                   {renderSetupGuideSettingsSection(context, t)}
                   {renderGeneralSettingsSection(context, t)}
+                  {renderOrcaBrainsSettingsSection(context, t)}
                   {renderWorkspaceCleanupSettingsSection(context, t)}
                   {renderIntegrationsSettingsSection(context, t)}
                   {renderBotsSettingsSections(context)}

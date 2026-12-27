@@ -4,6 +4,8 @@ import { editorTabContentTypeForMode } from '../tabs/editor-tab-content-type'
 import { isLiveLinkOpenGroup as isLiveEditorOpenGroup } from '../../../../lib/links/placement/link-open-intent'
 import { EDITOR_FOCUS_REQUEST_TTL_MS } from '../types/pending-editor-reveal'
 import { takeNextEditorFocusRequestToken } from '../focus/editor-focus-reveal'
+import { editorBufferIdForFile } from '../buffers/editor-buffer-identity-cache'
+import { dropKeptLateEdits } from '../buffers/editor-buffer-kept'
 import { applyOpenFileToState } from './open-file-apply'
 import type { OpenFileApplyScratch } from './open-file-apply'
 import {
@@ -37,10 +39,23 @@ export function createOpenFileAction(
     }
     set((s) => {
       const patch = applyOpenFileToState(s, file, options, scratch, linkIntent)
-      if (!scratch.refused) {
-        intent.register(scratch.editorItemFileId)
+      if (scratch.refused) {
+        return patch
       }
-      return patch
+      intent.register(scratch.editorItemFileId)
+      const created = options?.newlyCreated
+        ? patch.openFiles?.find((open) => open.id === scratch.editorItemFileId)
+        : undefined
+      const createdId = created && editorBufferIdForFile(created, s)
+      return createdId === undefined
+        ? patch
+        : {
+            ...patch,
+            editorBufferKept: dropKeptLateEdits(
+              s.editorBufferKept,
+              (_workspace, recordId) => recordId === createdId
+            )
+          }
     })
     if (scratch.refused) {
       intent.finish(null)

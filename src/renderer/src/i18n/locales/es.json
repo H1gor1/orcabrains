@@ -1633,6 +1633,17 @@
         "switch": "Cambiar",
         "unvetted": "Las versiones sin verificar pueden fallar; puedes volver a una versión anterior."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Configuración de diseño, editor, mapa de teclas y actualizaciones específica de OrcaBrains.",
+      "groups": {
+        "layout": "Diseño y barra lateral",
+        "editorAndShortcuts": "Editor y atajos"
+      },
+      "keymapKeywordKeymap": "mapa de teclas",
+      "keymapKeywordPreset": "preajuste",
+      "keymapKeywordShortcuts": "atajos"
     }
   },
   "menu": {
@@ -20962,7 +20973,8 @@
         "clearAfterSending": "Su mensaje anterior todavía se está enviando. Ejecute /clear cuando se haya enviado.",
         "compactAfterSending": "Su mensaje anterior todavía se está enviando. Ejecute /compact cuando se haya enviado.",
         "pendingWork": "Espera a que terminen el trabajo y los mensajes pendientes antes de usar este comando.",
-        "notDoneGoalChangeIncomplete": "No se pudo terminar de cambiar el objetivo. Revisa el chat."
+        "notDoneGoalChangeIncomplete": "No se pudo terminar de cambiar el objetivo. Revisa el chat.",
+        "pickSwitchOff": "El cambio de agente en el chat está desactivado en el equipo que ejecuta este chat, así que el chat se queda con su agente."
       },
       "composer": {
         "planMode": "Planificar",
@@ -21672,7 +21684,8 @@
         "antigravityOutdated": "Tu Antigravity CLI es anterior a la versión 1.5.15. Un subagente en segundo plano puede detenerse cuando este chat queda inactivo, y es posible que un comando en segundo plano terminado no aparezca hasta tu siguiente mensaje. Ejecuta \"agy update\" y luego inicia un chat nuevo.",
         "antigravityUpdated": "Antigravity CLI actualizada. Inicia un chat nuevo para usar la nueva versión.",
         "orcaStopReboot": "{{machine}} se reinició mientras esta respuesta estaba en curso.",
-        "orcaStopRebootUnnamed": "El servidor remoto se reinició mientras esta respuesta estaba en curso."
+        "orcaStopRebootUnnamed": "El servidor remoto se reinició mientras esta respuesta estaba en curso.",
+        "harnessSwitched": "Se cambió de {{from}} a {{to}}"
       },
       "providerFrame": {
         "byteCount_one": "{{count}} byte",
@@ -22707,6 +22720,9 @@
           "session": "Sesión"
         },
         "stillFailing": "Sigue fallando tras reconectar."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Se cambiará a {{agent}} para tu próximo mensaje"
       }
     },
     "tab": {
@@ -23224,7 +23240,14 @@
         "promptSuggestionsTitle": "Prompts sugeridos",
         "promptSuggestionsCopy": "Cuando Claude o Codex responde, su sugerencia para tu próximo mensaje aparece en el cuadro de mensaje vacío. Pulsa Tab para usarla. Cada sugerencia es una solicitud adicional que cuenta para tu uso de ese agente.",
         "promptSuggestionsSearchNext": "siguiente prompt",
-        "promptSuggestionsSearchGhost": "texto fantasma"
+        "promptSuggestionsSearchGhost": "texto fantasma",
+        "agentSwitchingTitle": "Cambiar de agente en el chat",
+        "agentSwitchingCopy": "El selector de modelos también muestra otros agentes, y al elegir uno el chat pasa a ese agente con su historial. Desactívalo para que cada chat se quede con su agente; los chats que ya cambiaron siguen funcionando.",
+        "agentSwitchingSearchSwitch": "cambiar agente",
+        "agentSwitchingSearchHarness": "otro agente",
+        "agentSwitchingToggleLabel": "Activar o desactivar el cambio de agente en el chat",
+        "agentSwitchingUpdateFailed": "No se pudo actualizar el ajuste en {{host}}.",
+        "agentSwitchingUnsupported": "Actualiza Orca en {{host}} para cambiar este ajuste allí."
       },
       "TerminalInteraction": {
         "copyTrimsGutterDescription": "Elimina el margen izquierdo tras el que se dibuja la salida del agente, para que el texto copiado no quede indentado. Solo se quita la indentación que comparten todas las líneas seleccionadas.",
@@ -25405,6 +25428,12 @@
       "cancel": "Cancelar",
       "save": "Guardar",
       "unsupportedHost": "Actualiza Orca en {{host}} para cambiar este ajuste allí."
+    },
+    "order": {
+      "handle": "Reordenar {{account}}",
+      "moveDown": "Bajar",
+      "moveUp": "Subir",
+      "saveFailed": "No se pudo guardar el orden de las cuentas"
     }
   },
   "osDocumentOpen": {
@@ -25861,6 +25890,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Copiar rutas",
       "copyUploadedPathsFailed": "No se pudieron copiar las rutas de los archivos subidos.",
+      "skippedControlPaths": "Este terminal de Windows omitió las rutas que contienen caracteres de control.",
       "uploadedWithoutPaste": "Subida completada, pero no se pudieron pegar las rutas en el terminal."
     },
     "newerDaemonBanner": {
@@ -27167,7 +27197,9 @@
       "botItemBack": "Volver a los elementos",
       "botItemPrevious": "Elemento anterior",
       "botItemNext": "Elemento siguiente",
-      "pageSearch": "Buscar en esta página"
+      "pageSearch": "Buscar en esta página",
+      "editorNavigateBack": "Navegar hacia atrás",
+      "editorNavigateForward": "Navegar hacia adelante"
     },
     "group": {
       "global": "Global",

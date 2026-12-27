@@ -49,8 +49,8 @@ export class StructuredAgentSessionHost {
     (sessionId) => this.background.read(sessionId),
     (sessionId) => this.runtimeState?.startFlights.projectsStarting(sessionId) ?? false,
     this.sessions,
-    (sessionId, cut) => usageLimit.published(this, sessionId, cut),
-    (sessionId, readers) => this.runtimeState?.currentEventSink(sessionId)?.liveText(readers) ?? []
+    usageLimit.deliveryHooks(this),
+    (id, readers) => this.runtimeState?.currentEventSink(id)?.liveText(readers) ?? []
   )
   private readonly tasks = new StructuredAgentSessionTaskQueue()
   private readonly runtimeState: StructuredAgentSessionHostRuntimeState
@@ -260,6 +260,7 @@ export class StructuredAgentSessionHost {
   send = this.conversationCommands.send
 
   queuedMessageSend = this.queued.queuedMessageSend
+  queuedMessagesSendAll = this.queued.queuedMessagesSendAll
   queuedMessageDelete = this.queued.queuedMessageDelete
   queuedMessageMove = this.queued.queuedMessageMove
   queuedMessagesResume = this.queued.queuedMessagesResume

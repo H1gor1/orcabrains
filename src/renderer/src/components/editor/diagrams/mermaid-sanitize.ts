@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify'
 export const mermaidSvgSanitizeConfig: Config = {
   USE_PROFILES: { html: true, svg: true, mathMl: true },
   FORBID_TAGS: [
+    'style',
     'form',
     'input',
     'button',

@@ -2011,6 +2011,17 @@
         "switch": "Basculer",
         "unvetted": "Les versions non vérifiées peuvent ne pas fonctionner ; le retour à une version antérieure est possible."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Paramètres de disposition, d'éditeur, de raccourcis clavier et de mises à jour propres à OrcaBrains.",
+      "groups": {
+        "layout": "Disposition et barre latérale",
+        "editorAndShortcuts": "Éditeur et raccourcis"
+      },
+      "keymapKeywordKeymap": "disposition clavier",
+      "keymapKeywordPreset": "préréglage",
+      "keymapKeywordShortcuts": "raccourcis"
     }
   },
   "menu": {
@@ -21330,7 +21341,8 @@
         "clearAfterSending": "Votre message précédent est encore en cours d'envoi. Lancez /clear une fois qu'il est parti.",
         "compactAfterSending": "Votre message précédent est encore en cours d'envoi. Lancez /compact une fois qu'il est parti.",
         "pendingWork": "Attendez la fin du travail et des messages en attente avant d'utiliser cette commande.",
-        "notDoneGoalChangeIncomplete": "Impossible de terminer la modification de l’objectif. Consultez le chat."
+        "notDoneGoalChangeIncomplete": "Impossible de terminer la modification de l’objectif. Consultez le chat.",
+        "pickSwitchOff": "Le changement d’agent dans le chat est désactivé sur l’ordinateur qui exécute ce chat, donc le chat garde son agent."
       },
       "composer": {
         "planMode": "Planifier",
@@ -21836,7 +21848,8 @@
         "antigravityOutdated": "Votre Antigravity CLI est antérieure à la version 1.5.15. Un sous-agent en arrière-plan peut être arrêté lorsque cette discussion devient inactive, et une commande en arrière-plan terminée peut ne s’afficher qu’après votre prochain message. Exécutez \"agy update\", puis démarrez une nouvelle discussion.",
         "antigravityUpdated": "Antigravity CLI mise à jour. Démarrez une nouvelle discussion pour utiliser la nouvelle version.",
         "orcaStopReboot": "{{machine}} a redémarré pendant cette réponse.",
-        "orcaStopRebootUnnamed": "Le serveur distant a redémarré pendant cette réponse."
+        "orcaStopRebootUnnamed": "Le serveur distant a redémarré pendant cette réponse.",
+        "harnessSwitched": "Changement d’agent effectué. Avant : {{from}}. Maintenant : {{to}}."
       },
       "providerFrame": {
         "byteCount_one": "{{count}} octet",
@@ -23075,6 +23088,9 @@
           "session": "Session"
         },
         "stillFailing": "Échoue toujours après la reconnexion."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Passage à {{agent}} pour votre prochain message"
       }
     },
     "tab": {
@@ -23772,7 +23788,14 @@
         "promptSuggestionsTitle": "Prompts suggérés",
         "promptSuggestionsCopy": "Après une réponse de Claude ou de Codex, sa suggestion pour votre prochain message s’affiche dans la zone de message vide. Appuyez sur Tab pour l’utiliser. Chaque suggestion est une requête supplémentaire qui compte dans votre utilisation de cet agent.",
         "promptSuggestionsSearchNext": "prochain prompt",
-        "promptSuggestionsSearchGhost": "texte fantôme"
+        "promptSuggestionsSearchGhost": "texte fantôme",
+        "agentSwitchingTitle": "Changer d’agent dans le chat",
+        "agentSwitchingCopy": "Le sélecteur de modèle liste aussi les autres agents ; en choisir un fait passer le chat à cet agent avec son historique. Désactivez cette option pour que chaque chat garde son agent ; les chats déjà changés continuent de fonctionner.",
+        "agentSwitchingSearchSwitch": "changer d’agent",
+        "agentSwitchingSearchHarness": "autre agent",
+        "agentSwitchingToggleLabel": "Activer ou désactiver le changement d’agent dans le chat",
+        "agentSwitchingUpdateFailed": "Impossible de mettre à jour le paramètre sur {{host}}.",
+        "agentSwitchingUnsupported": "Mettez à jour Orca sur {{host}} pour y modifier ce paramètre."
       },
       "voice": {
         "dictationLanguage": {
@@ -26138,6 +26161,12 @@
       "cancel": "Annuler",
       "save": "Enregistrer",
       "unsupportedHost": "Mettez à jour Orca sur {{host}} pour y modifier ce paramètre."
+    },
+    "order": {
+      "handle": "Réorganiser {{account}}",
+      "moveDown": "Descendre",
+      "moveUp": "Monter",
+      "saveFailed": "Impossible d’enregistrer l’ordre des comptes"
     }
   },
   "osDocumentOpen": {
@@ -26210,6 +26239,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Copier les chemins",
       "copyUploadedPathsFailed": "Impossible de copier les chemins des fichiers téléversés.",
+      "skippedControlPaths": "Ce terminal Windows a ignoré les chemins contenant des caractères de contrôle.",
       "uploadedWithoutPaste": "Téléversement terminé, mais les chemins n’ont pas pu être collés dans le terminal."
     },
     "newerDaemonBanner": {
@@ -27157,7 +27187,9 @@
       "botItemBack": "Retour aux éléments",
       "botItemPrevious": "Élément précédent",
       "botItemNext": "Élément suivant",
-      "pageSearch": "Rechercher dans cette page"
+      "pageSearch": "Rechercher dans cette page",
+      "editorNavigateBack": "Naviguer en arrière",
+      "editorNavigateForward": "Naviguer en avant"
     },
     "group": {
       "global": "Global",

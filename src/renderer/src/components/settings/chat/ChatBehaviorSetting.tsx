@@ -21,6 +21,7 @@ import {
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatUsageLimitContinueSetting } from './NativeChatUsageLimitContinueSetting'
+import { NativeChatHostSettingSwitch } from './NativeChatHostSettingSwitch'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getChatBehaviorEntriesByKey, getChatBehaviorTitle } from './chat-behavior-search'
 import { getChatPermissionSearchEntry } from './chat-permission-search'
@@ -53,6 +54,9 @@ export function ChatBehaviorSetting({
       hostScope.target,
       AGENT_SESSION_USAGE_LIMIT_AUTO_CONTINUE_RUNTIME_CAPABILITY
     ) === 'supported'
+  // Only force-on locally; older remote hosts may still treat switching and auto-continue separately.
+  const automaticSwitchingOn =
+    hostScope.target.kind === 'local' && settings.automaticAccountSwitching === true
   const entries = getChatBehaviorEntriesByKey()
   const rows = [
     ...(settings.nativeChatPermissionMode !== undefined
@@ -61,6 +65,7 @@ export function ChatBehaviorSetting({
     entries.resumeOnRestart,
     entries.idleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
+    entries.agentSwitching,
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
@@ -128,14 +133,60 @@ export function ChatBehaviorSetting({
           forceVisible={forceVisible}
           className="max-w-none"
         >
-          <NativeChatUsageLimitContinueSetting
-            settings={settings}
-            hostScope={hostScope}
-            label={entries.autoContinueAfterUsageLimit.title}
-            description={entries.autoContinueAfterUsageLimit.description}
-          />
+          {automaticSwitchingOn ? (
+            <SettingsSwitchRow
+              label={entries.autoContinueAfterUsageLimit.title}
+              description={t(
+                'components.settings.nativeChat.usageLimitContinueForcedBySwitching',
+                'Always on while Switch accounts automatically is on.'
+              )}
+              checked
+              disabled
+              ariaLabel={entries.autoContinueAfterUsageLimit.title}
+              onChange={() => {}}
+            />
+          ) : (
+            <NativeChatUsageLimitContinueSetting
+              settings={settings}
+              hostScope={hostScope}
+              label={entries.autoContinueAfterUsageLimit.title}
+              description={entries.autoContinueAfterUsageLimit.description}
+            />
+          )}
         </SearchableSetting>
       ) : null}
+      <SearchableSetting
+        {...entries.agentSwitching}
+        id={entries.agentSwitching.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <NativeChatHostSettingSwitch
+          settings={settings}
+          hostScope={hostScope}
+          settingKey="nativeChatAgentSwitching"
+          label={entries.agentSwitching.title}
+          description={entries.agentSwitching.description}
+          ariaLabel={t(
+            'components.settings.nativeChat.agentSwitchingToggleLabel',
+            'Toggle switching agents in chat'
+          )}
+          updateFailedMessage={(host) =>
+            t(
+              'components.settings.nativeChat.agentSwitchingUpdateFailed',
+              "Couldn't update the setting on {{host}}.",
+              { host }
+            )
+          }
+          unsupportedMessage={(host) =>
+            t(
+              'components.settings.nativeChat.agentSwitchingUnsupported',
+              'Update Orca on {{host}} to change this setting there.',
+              { host }
+            )
+          }
+        />
+      </SearchableSetting>
       {hostQueuesMessages ? (
         <SearchableSetting
           {...entries.queueFollowUps}

@@ -13,6 +13,7 @@ import type {
   RuntimeTargetUsageProvider,
   RuntimeTargetUsageRead
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { indexAccountUsageObservations } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { RateLimitServiceAccountRefresh } from './service-account-refresh'
 
 // Why: a hung WSL probe must not pin the renderer's owner usage read forever.
@@ -23,6 +24,17 @@ const PROVIDERS: readonly RuntimeTargetUsageProvider[] = ['claude', 'codex']
 type ProviderRead = { reading: ProviderRateLimits | null; readingAccountId?: string | null }
 
 export abstract class RateLimitServiceTargetUsageRead extends RateLimitServiceAccountRefresh {
+  /** Account recovery uses only attributed data already in memory. */
+  cachedAccountUsage(provider: 'claude' | 'codex', forSwitch = false) {
+    if (!forSwitch && !this.isProviderUsageEnabled(provider)) {
+      return indexAccountUsageObservations<ProviderRateLimits>(null, [])
+    }
+    const inactive = provider === 'claude' ? this.inactiveClaudeCache : this.inactiveCodexCache
+    return indexAccountUsageObservations(
+      this.usageReading(provider),
+      [...inactive].map(([accountId, rateLimits]) => ({ accountId, rateLimits }))
+    )
+  }
   /** A WSL distro's selected-account readings; never switches this desktop's fetch target or publishes state (#42644). */
   async readUsageForRuntimeTarget(
     target: RateLimitRuntimeTarget,

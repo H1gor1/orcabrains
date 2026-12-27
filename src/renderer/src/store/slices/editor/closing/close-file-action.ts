@@ -1,5 +1,6 @@
 import { closedEditorFileSnapshot } from './closed-editor-file-snapshot'
 import { closedEditorTabOrder } from './recently-closed-editor-tabs'
+import { keepEditsTypedWhileClosing } from './keep-edits-typed-while-closing'
 import { findAdjacentOpenFileId } from '../tabs/editor-tab-close-target'
 import {
   editorContentIsReferenced,
@@ -109,6 +110,12 @@ export function createCloseFileAction(
           ? getRecentlyClosedTabPosition(get(), placementId ?? preClose.worktreeId, fileId)
           : undefined
       const cleanUp = (): void => {
+        const keepEditorBuffer =
+          opts?.keepEditorBuffer ??
+          (opts?.discardUnsavedDraft || opts?.captureRecentlyClosed === false
+            ? undefined
+            : keepEditsTypedWhileClosing(get, state, [...fileIdsToClose]))
+        const deletesFromDisk = shouldDeleteFromDisk && !keepEditorBuffer?.viewIds.has(fileId)
         set((s) => {
           // Switch point: the frame that dropped the tab may have dropped its record already.
           const closedFile =
@@ -138,17 +145,6 @@ export function createCloseFileAction(
             (key) =>
               !newFiles.some((file) => file.id === key || file.markdownPreviewSourceFileId === key)
           )
-          const newMarkdownFrontmatterVisible =
-            visibilityKeysToRemove.length > 0
-              ? removeMarkdownVisibilityKeys(s.markdownFrontmatterVisible, visibilityKeysToRemove)
-              : s.markdownFrontmatterVisible
-          const newMarkdownTableOfContentsVisible =
-            visibilityKeysToRemove.length > 0
-              ? removeMarkdownVisibilityKeys(
-                  s.markdownTableOfContentsVisible,
-                  visibilityKeysToRemove
-                )
-              : s.markdownTableOfContentsVisible
           let newActiveId = s.activeFileId
           const newActiveFileIdByWorktree = { ...s.activeFileIdByWorktree }
 
@@ -237,7 +233,7 @@ export function createCloseFileAction(
             closedFile &&
             wtRecent &&
             opts?.captureRecentlyClosed !== false &&
-            !shouldDeleteFromDisk &&
+            !deletesFromDisk &&
             closedFile.mode !== 'markdown-preview'
           ) {
             const snap = closedEditorFileSnapshot(closedFile)
@@ -281,8 +277,14 @@ export function createCloseFileAction(
             markdownViewMode: newMarkdownViewMode,
             markdownRichModeSizeOverride: newMarkdownRichModeSizeOverride,
             editorViewMode: newEditorViewMode,
-            markdownFrontmatterVisible: newMarkdownFrontmatterVisible,
-            markdownTableOfContentsVisible: newMarkdownTableOfContentsVisible,
+            markdownFrontmatterVisible: removeMarkdownVisibilityKeys(
+              s.markdownFrontmatterVisible,
+              visibilityKeysToRemove
+            ),
+            markdownTableOfContentsVisible: removeMarkdownVisibilityKeys(
+              s.markdownTableOfContentsVisible,
+              visibilityKeysToRemove
+            ),
             ...closedEditorTabOrder(
               s,
               worktreeId ? new Map([[worktreeId, closedTabOrderIds]]) : new Map()
@@ -294,12 +296,12 @@ export function createCloseFileAction(
                 : s.pendingEditorFocusRequest,
             recentlyClosedEditorTabsByWorktree: nextRecentlyClosed,
             recentlyClosedTabKindsByWorktree: nextRecentlyClosedKinds,
-            editorBufferKeepRequest: opts?.keepEditorBuffer
+            editorBufferKeepRequest: keepEditorBuffer
           }
         })
 
         // Eagerly created empty untitled paths are bindable placeholders; delete them after close to avoid disk clutter.
-        if (shouldDeleteFromDisk && preClose && typeof window !== 'undefined') {
+        if (deletesFromDisk && preClose && typeof window !== 'undefined') {
           deleteUntouchedUntitledFile(get, preClose)
         }
       }

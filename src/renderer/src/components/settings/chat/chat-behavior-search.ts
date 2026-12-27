@@ -46,6 +46,24 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       )
     ]
   },
+  agentSwitching: {
+    targetSectionId: 'chat-agent-switching',
+    title: translate('components.settings.nativeChat.agentSwitchingTitle', 'Switch agents in chat'),
+    description: translate(
+      'components.settings.nativeChat.agentSwitchingCopy',
+      'The model picker also lists other agents, and picking one moves the chat to that agent with its history. Turn off to keep each chat on its agent; chats that already switched keep working.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.agentSwitchingSearchSwitch',
+        'switch agent'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.agentSwitchingSearchHarness',
+        'change agent'
+      )
+    ]
+  },
   idleStop: {
     targetSectionId: 'chat-idle-stop',
     title: translate('components.settings.nativeChat.idleStopTitle', 'Stop idle agents after'),

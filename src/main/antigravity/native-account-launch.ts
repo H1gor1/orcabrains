@@ -9,7 +9,39 @@ import {
   agyLaunchIsForeign,
   assertHostCredentialAuthority
 } from './agy-launch-credential-authority'
-import { noteAgyTerminalAuthority } from './agy-terminal-authority'
+import { envValue } from './antigravity-chat-credential'
+import { agyTerminalIsForeign, noteAgyTerminalAuthority } from './agy-terminal-authority'
+
+export type AntigravityTerminalAccountNotice = {
+  selectedAccount?: string
+  actualAccount?: string
+  reason: string
+}
+
+function mergeLaunchEnv(args: {
+  env?: NodeJS.ProcessEnv
+  envIsComplete?: boolean
+  envToDelete?: readonly string[]
+}): Record<string, string> {
+  const merged: Record<string, string> = {}
+  const base = args.envIsComplete ? args.env : { ...process.env, ...args.env }
+  for (const [k, v] of Object.entries(base ?? {})) {
+    if (v !== undefined) {
+      merged[k] = v
+    }
+  }
+  for (const key of args.envToDelete ?? []) {
+    delete merged[key]
+  }
+  return merged
+}
+
+function envSelectsAgyAdcAuth(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(
+    envValue(env, 'GOOGLE_APPLICATION_CREDENTIALS')?.trim() ||
+    envValue(env, 'CLOUDSDK_AUTH_ACCESS_TOKEN')?.trim()
+  )
+}
 
 /** The selected account ('' when none) agy's login was found or put on; undefined when this launch
  *  doesn't select one, null when `quiet` left the login unread. */
@@ -143,6 +175,94 @@ export async function restoreSelectedAntigravityAccount(
   return login
 }
 
+/** Terminal launch path: records pane authority and restores the selected account on a best-effort
+ *  basis, matching chats so account state never aborts terminal spawn. */
+export async function prepareAntigravityAccountForTerminalLaunch(args: {
+  launchAgent?: string
+  command?: string
+  connectionId?: string | null
+  isWsl?: boolean
+  env?: NodeJS.ProcessEnv
+  envIsComplete?: boolean
+  envToDelete?: readonly string[]
+}): Promise<AgyPreparedLogin | { foreign: true } | undefined> {
+  // Client snapshots never select accounts for a relay or a client-selected distro.
+  if (args.connectionId || args.isWsl) {
+    return undefined
+  }
+  const paneKey = args.env ? envValue(args.env, 'ORCA_PANE_KEY') : undefined
+  const agent =
+    args.launchAgent ??
+    (args.command ? recognizeAgentProcessFromCommandLine(args.command)?.agent : null)
+  if (!paneKey && agent !== 'antigravity') {
+    return undefined
+  }
+  const launchEnv = mergeLaunchEnv(args)
+  if (paneKey) {
+    noteAgyTerminalAuthority(paneKey, launchEnv, args.envToDelete)
+  }
+  if (agent !== 'antigravity') {
+    return undefined
+  }
+  if (envSelectsAgyAdcAuth(launchEnv)) {
+    return { foreign: true }
+  }
+  // Skip waiting on foreign-authority probes and vault selection when no saved vault exists.
+  if (!(await credentialFileExists(getAntigravityAccountVaultPath()))) {
+    return undefined
+  }
+  if (
+    await (paneKey
+      ? agyTerminalIsForeign(paneKey)
+      : agyLaunchIsForeign(launchEnv, { envToDelete: args.envToDelete }))
+  ) {
+    return { foreign: true }
+  }
+  return restoreSelectedAntigravityAccount(launchEnv)
+}
+
+/** Notice payload when a terminal agy launch fell back to agy's current login. */
+export function antigravityTerminalAccountNotice(
+  login: AgyPreparedLogin | { foreign: true } | undefined
+): AntigravityTerminalAccountNotice | undefined {
+  if (!login || 'foreign' in login || login.failure === undefined) {
+    return undefined
+  }
+  const selectedAccount = login.target
+    ? (AGY_HOST_SELECTION.email(login.target) ?? undefined)
+    : undefined
+  const actualAccount =
+    login.key && login.key !== UNNAMED_LOGIN
+      ? (AGY_HOST_SELECTION.email(login.key) ?? undefined)
+      : undefined
+  return {
+    ...(selectedAccount ? { selectedAccount } : {}),
+    ...(actualAccount ? { actualAccount } : {}),
+    reason: login.failure
+  }
+}
+
+/** Runs terminal Antigravity preparation once during spawn assembly and marks local handoff. */
+export async function prepareAntigravityAccountForSpawnOptions(args: {
+  launchAgent?: string
+  command?: string
+  connectionId?: string | null
+  isWsl?: boolean
+  env?: NodeJS.ProcessEnv
+  envToDelete?: readonly string[]
+  isDaemonHostSpawn: boolean
+  spawnOptions: { antigravityAccountPrepared?: true; command?: string }
+  onAccountPrepared?: (accountId: string, selectionRevision: number) => void
+}): Promise<AntigravityTerminalAccountNotice | undefined> {
+  const prepared = await prepareAntigravityAccountForTerminalLaunch(args)
+  if (!args.connectionId && !args.isDaemonHostSpawn) {
+    args.spawnOptions.antigravityAccountPrepared = true
+  }
+  if (prepared && !('foreign' in prepared) && prepared.key && prepared.key !== UNNAMED_LOGIN) {
+    args.onAccountPrepared?.(prepared.key, AGY_HOST_SELECTION.selectionRevision())
+  }
+  return antigravityTerminalAccountNotice(prepared)
+}
 // The last agy Orca started on a previous account may have written its login back as it ran.
 AGY_HOST_SELECTION.onOldLoginsGone(() => {
   void prepareAntigravityAccountForLaunch({

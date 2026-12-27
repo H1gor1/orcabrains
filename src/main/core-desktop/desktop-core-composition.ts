@@ -273,7 +273,8 @@ export async function composeDesktopCore(
     runtime,
     store,
     native.isQuitting,
-    providerMaintenanceReady
+    providerMaintenanceReady,
+    { home: paths.home, registerCleanup: deps.registerCleanup }
   )
   scheduleDeferredMaintenance(runtime, store, deps, () => releaseProviderMaintenance())
   native.startThemeAndSpeech(WORKTREE_TRASH_SWEEP_FALLBACK_MS)

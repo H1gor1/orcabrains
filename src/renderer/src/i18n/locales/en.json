@@ -1,4 +1,18 @@
 {
+  "queueBatch": {
+    "changed": "The queue changed. Check the latest messages and try again.",
+    "stopping": "Wait for the agent to stop before sending the queue.",
+    "working": "Wait for the agent to finish before sending the queue.",
+    "unavailable": "Wait for the conversation to be ready before sending the queue.",
+    "prompt": "Answer the pending request before sending the queue.",
+    "editing": "Finish editing the queued message before sending the queue.",
+    "held": "A queued message is held and must be sent on its own.",
+    "command": "Queued slash commands must be sent on their own.",
+    "separate": "A queued message must be delivered separately.",
+    "settings": "Queued messages use different settings.",
+    "limits": "The queued messages exceed the limits for one message.",
+    "incomplete": "The full queue must be loaded to send all messages."
+  },
   "agentLaunch": {
     "connectSsh": "Connect to this workspace’s SSH host, then try again.",
     "sshUnavailable": "Terminal launch is unavailable on this SSH host. Open a terminal in the workspace and start the agent there.",
@@ -2586,6 +2600,17 @@
         "configureServerUrlPrompt": "and enter your Gitea server URL below (or set",
         "configureServerUrlPromptSuffix": ") for private repositories."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Layout, editor, keymap, and update settings specific to OrcaBrains.",
+      "groups": {
+        "layout": "Layout & sidebar",
+        "editorAndShortcuts": "Editor & shortcuts"
+      },
+      "keymapKeywordKeymap": "keymap",
+      "keymapKeywordPreset": "preset",
+      "keymapKeywordShortcuts": "shortcuts"
     }
   },
   "menu": {
@@ -21825,6 +21850,10 @@
         "sessionBackendChanged": "Antigravity is signed in differently now, so this chat continues in a new conversation that includes its earlier messages.",
         "sessionRestoredWithHistory": "{{agent}} couldn't reopen its earlier session, so this chat continues in a new conversation that includes its earlier messages.",
         "sessionNotRestored": "{{agent}} couldn't reopen its earlier session, so this chat continues in a new one. {{agent}} doesn't remember the earlier messages.",
+        "agentSwitchUnavailable": "{{targetAgent}} isn't available on the computer running this chat, so this chat stays on {{agent}}. Install {{targetAgent}} there or pick another agent.",
+        "agentSwitchNoAccount": "Couldn't switch to {{targetAgent}}: it isn't signed in here. Sign in to {{targetAgent}}, then send this message again. This chat is still on {{agent}}.",
+        "agentSwitchDropsApprovals": "{{targetAgent}} can't ask before it acts, so this chat stays on {{agent}} while it asks for approval.",
+        "agentSwitchFailed": "Couldn't switch agents, so this chat stays on {{agent}}.",
         "argumentsUnsupportedOption": "Saved Arguments contain an unsupported option ({{option}}).",
         "argumentsMissingValue": "Saved Arguments need a value for {{option}}.",
         "argumentsMultipleValues": "Saved Arguments give {{option}} more than one value.",
@@ -21895,6 +21924,9 @@
         "messageTooLarge": "It is over the 256 KB limit for one message.",
         "shortenMessage": "Shorten or split it, then send it again.",
         "optionRejected": "The agent didn't accept this setting.",
+        "pickDropsApprovals": "That agent can't ask before it acts, and this chat asks for approval, so the chat stays on its agent.",
+        "pickSwitchOff": "Switching agents in a chat is turned off on the computer running this chat, so this chat stays on its agent.",
+        "pickUnavailable": "That agent isn't available on the computer running this chat, so this chat stays on its agent. Install it there or pick another agent.",
         "goalsUnsupported": "This agent doesn't support goals.",
         "goalsDisabled": "Goals are turned off in this agent's config, so the goal wasn't changed.",
         "agentRefused": "The agent turned this down.",
@@ -22674,6 +22706,7 @@
       "queuedMessages": {
         "steer": "Steer",
         "send": "Send",
+        "sendAll": "Send all",
         "steerHint": "Send now, while the agent keeps working",
         "interrupt": "Interrupt & send",
         "interruptHint": "Stop the agent's current turn and send this message now",
@@ -23050,10 +23083,17 @@
         "statusHasUsageAutoScheduled": "{{agent}} has usage again. Automatic continuation is scheduled; open More actions to cancel it.",
         "statusCanContinueNowAutoScheduled": "{{agent}} can continue now. Automatic continuation is scheduled; open More actions to cancel it.",
         "statusAccountOutOfQuotaAuto": "{{account}} is out of quota until {{time}}. Orca will continue this chat at {{autoTime}}.",
-        "statusUnnamedAccountOutOfQuotaAuto": "That account is out of quota until {{time}}. Orca will continue this chat at {{autoTime}}."
+        "statusUnnamedAccountOutOfQuotaAuto": "That account is out of quota until {{time}}. Orca will continue this chat at {{autoTime}}.",
+        "continueAutomatically": "Continue automatically",
+        "switchingAutomatically": "Switching accounts automatically",
+        "continuesAt": "Continues at {{time}}",
+        "switchAccountsAutomatically": "Switch accounts automatically",
+        "resumeOnReset": "Resume when usage resets",
+        "resumeOnResetAt": "Resume when usage resets ({{time}})"
       },
       "usageLimitAutoContinue": {
         "cancelFailed": "Couldn't cancel automatic continuation. Try again.",
+        "resumeFailed": "Couldn't re-enable automatic continuation. Try again.",
         "scheduled": "Orca will continue this chat at {{time}}."
       },
       "botRequest": {
@@ -23485,6 +23525,8 @@
         "signedIn": "Signed in. Send again.",
         "notSent": "Not sent: {{agent}} isn't signed in.",
         "notSignedIn": "{{agent}} isn't signed in.",
+        "notSignedInOnAccount": "{{agent}} isn't signed in on {{account}}.",
+        "switchedAccountNotSignedIn": "Orca switched this chat to {{account}}, which isn't signed in.",
         "opensAntigravitySettings": "Opens Settings → Accounts → Antigravity",
         "signIn": "Sign in",
         "signsInClaudeAccount": "Signs in this Claude account",
@@ -23652,8 +23694,13 @@
       },
       "harnessSwitch": {
         "switchTo": "Switch to {{agent}}",
-        "pendingNextTurn": "Switches to {{agent}} for your next message",
-        "failed": "Could not switch agent"
+        "pendingNextTurn": "Switches to {{agent}} for your next message"
+      },
+      "media": {
+        "remoteImageCopied": "Copied URL",
+        "copyRemoteImageUrl": "Copy image URL",
+        "loadRemoteImage": "Load image",
+        "openRemoteImageInBrowser": "Open in browser"
       }
     },
     "tab": {
@@ -24193,6 +24240,7 @@
         "usageLimitContinueToggleLabel": "Toggle continuing chats when a usage limit resets",
         "usageLimitContinueUnsupported": "Update Orca on {{host}} to change this setting there.",
         "usageLimitContinueUpdateFailed": "Couldn't update the setting on {{host}}.",
+        "usageLimitContinueForcedBySwitching": "Always on while Switch accounts automatically is on.",
         "idleStopTitle": "Stop idle agents after",
         "idleStopCopy": "Ends a chat's agent once the chat has been idle this long, to free memory. The chat stays, and your next message starts the agent again. Choose Never for agents that keep working in the background between turns.",
         "idleStopSearchIdle": "idle",
@@ -24220,7 +24268,14 @@
         "composerDetailsSearchComposer": "composer",
         "composerDetailsSearchRow": "bottom row",
         "composerDetailsSearchBranch": "branch",
-        "composerDetailsSearchFolder": "folder"
+        "composerDetailsSearchFolder": "folder",
+        "agentSwitchingTitle": "Switch agents in chat",
+        "agentSwitchingCopy": "The model picker also lists other agents, and picking one moves the chat to that agent with its history. Turn off to keep each chat on its agent; chats that already switched keep working.",
+        "agentSwitchingSearchSwitch": "switch agent",
+        "agentSwitchingSearchHarness": "change agent",
+        "agentSwitchingToggleLabel": "Toggle switching agents in chat",
+        "agentSwitchingUpdateFailed": "Couldn't update the setting on {{host}}.",
+        "agentSwitchingUnsupported": "Update Orca on {{host}} to change this setting there."
       },
       "voice": {
         "dictationLanguage": {
@@ -25997,6 +26052,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Copy paths",
       "copyUploadedPathsFailed": "Could not copy uploaded paths.",
+      "skippedControlPaths": "This Windows terminal skipped paths containing control characters.",
       "uploadedWithoutPaste": "Upload finished, but the paths couldn't be pasted into the terminal."
     },
     "newerDaemonBanner": {
@@ -26114,6 +26170,16 @@
     "addTypedPathCode": "Add <path/>"
   },
   "accounts": {
+    "automaticSwitchReason": {
+      "noOtherAccount": "{{agent}} is out of usage. You only have one {{agent}} account saved, so there's nothing to switch to.",
+      "allCoolingDown": "All saved {{agent}} accounts are out of usage. This chat will continue once one resets.",
+      "allPaused": "{{agent}} is out of usage and your other accounts are paused. Resume one in Settings to switch.",
+      "notSignedIn": "{{agent}} is out of usage. Your other accounts need signing in again before Orca can switch.",
+      "couldNotCheck": "Couldn't check the other {{agent}} accounts, so this chat stays on this one.",
+      "historyCannotMove": "{{agent}} is out of usage, but this chat can't continue on another account. Start a new chat to use one.",
+      "onwardMoved": "{{from}} isn't signed in. Switched to {{to}}.",
+      "onwardStopped": "{{from}} isn't signed in, and no other {{agent}} account is ready. Sign in to {{from}} to continue."
+    },
     "wslAccountNotApplied": {
       "title": "Account selection not applied in {{distro}}",
       "description": "Agents there use the distro's default Claude and Codex accounts until Orca in WSL is updated."
@@ -26389,6 +26455,12 @@
       "unsupportedHost": "Update Orca on {{host}} to change this setting there."
     },
     "lastSignedInTooltip": "Last signed in: {{value0}}",
+    "order": {
+      "handle": "Reorder {{account}}",
+      "moveDown": "Move down",
+      "moveUp": "Move up",
+      "saveFailed": "Could not save account order"
+    },
     "search": {
       "placeholder": "Search accounts…",
       "ariaLabel": "Search accounts",
@@ -26397,6 +26469,18 @@
       "matchCount": "{{value0}} of {{value1}}",
       "clear": "Clear search",
       "clearButton": "Clear"
+    },
+    "automaticSwitch": {
+      "saveFailed": "Could not save automatic account switching",
+      "title": "Switch accounts automatically"
+    },
+    "pause": {
+      "pause": "Pause account from auto switching",
+      "resume": "Resume account for auto switching"
+    },
+    "directory": {
+      "autoShort": "Auto-switch",
+      "auto": "Try the next eligible account when a usage limit is reached."
     }
   },
   "fileSearch": {
@@ -27480,7 +27564,9 @@
       "botItemBack": "Back to items",
       "botItemPrevious": "Previous item",
       "botItemNext": "Next item",
-      "pageSearch": "Search this page"
+      "pageSearch": "Search this page",
+      "editorNavigateBack": "Navigate back",
+      "editorNavigateForward": "Navigate forward"
     },
     "group": {
       "global": "Global",

@@ -2332,6 +2332,17 @@
         "switch": "Geç",
         "unvetted": "Doğrulanmamış sürümler çalışmayabilir; eski sürümlere dönmek mümkündür."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains'e özel düzen, düzenleyici, tuş haritası ve güncelleme ayarları.",
+      "groups": {
+        "layout": "Düzen ve kenar çubuğu",
+        "editorAndShortcuts": "Düzenleyici ve kısayollar"
+      },
+      "keymapKeywordKeymap": "tuş haritası",
+      "keymapKeywordPreset": "ön ayar",
+      "keymapKeywordShortcuts": "kısayollar"
     }
   },
   "menu": {
@@ -21511,7 +21522,8 @@
         "clearAfterSending": "Önceki mesajınız hâlâ gönderiliyor. Gönderildikten sonra /clear komutunu çalıştırın.",
         "compactAfterSending": "Önceki mesajınız hâlâ gönderiliyor. Gönderildikten sonra /compact komutunu çalıştırın.",
         "pendingWork": "Bu komutu kullanmadan önce bekleyen işlerin ve mesajların tamamlanmasını bekleyin.",
-        "mailOwnerUnconfirmed": "Orca bu mesajın hâlâ bu sohbet için olduğunu doğrulayamadı."
+        "mailOwnerUnconfirmed": "Orca bu mesajın hâlâ bu sohbet için olduğunu doğrulayamadı.",
+        "pickSwitchOff": "Bu sohbeti çalıştıran bilgisayarda sohbette ajan değiştirme kapalı, bu yüzden sohbet kendi ajanında kalıyor."
       },
       "taskList": {
         "title": "Görevler",
@@ -21591,7 +21603,8 @@
         "antigravityOutdated": "Antigravity CLI sürümünüz 1.5.15'ten eski. Bu sohbet boşta kaldığında arka plandaki bir alt aracı durdurulabilir ve biten bir arka plan komutu bir sonraki mesajınıza kadar görünmeyebilir. \"agy update\" komutunu çalıştırın, ardından yeni bir sohbet başlatın.",
         "antigravityUpdated": "Antigravity CLI güncellendi. Yeni sürümü kullanmak için yeni bir sohbet başlatın.",
         "orcaStopReboot": "Bu yanıt sürerken {{machine}} yeniden başlatıldı.",
-        "orcaStopRebootUnnamed": "Bu yanıt sürerken uzak sunucu yeniden başlatıldı."
+        "orcaStopRebootUnnamed": "Bu yanıt sürerken uzak sunucu yeniden başlatıldı.",
+        "harnessSwitched": "Geçiş tamamlandı: {{from}} yerine {{to}}"
       },
       "composer": {
         "planMode": "Planla",
@@ -23212,6 +23225,9 @@
       "explicitChatWslRunAsHost": "{{distro}} dağıtımını ana bilgisayar olarak çalıştır",
       "signIn": {
         "title": "Sohbete başlamak için {{agent}} oturumunuzu açın"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Sonraki mesajınızda bu ajana geçilecek: {{agent}}"
       }
     },
     "tab": {
@@ -23763,7 +23779,14 @@
         "ciResultLinesTitle": "CI sonuç satırları",
         "ciResultLinesCopy": "Ajanın açtığı veya push ettiği bir pull request'te CI tamamlandığında sohbette bir sonuç satırı gösterilir.",
         "ciResultLinesSearchChecks": "kontroller",
-        "ciResultLinesSearchPr": "PR"
+        "ciResultLinesSearchPr": "PR",
+        "agentSwitchingTitle": "Sohbette ajan değiştir",
+        "agentSwitchingCopy": "Model seçici diğer ajanları da listeler; birini seçmek sohbeti geçmişiyle birlikte o ajana taşır. Her sohbetin kendi ajanında kalması için kapatın; zaten değiştirilmiş sohbetler çalışmaya devam eder.",
+        "agentSwitchingSearchSwitch": "ajan değiştir",
+        "agentSwitchingSearchHarness": "başka ajan",
+        "agentSwitchingToggleLabel": "Sohbette ajan değiştirmeyi aç veya kapat",
+        "agentSwitchingUpdateFailed": "{{host}} üzerindeki ayar güncellenemedi.",
+        "agentSwitchingUnsupported": "Bu ayarı orada değiştirmek için {{host}} üzerindeki Orca'yı güncelleyin."
       },
       "voice": {
         "dictationLanguage": {
@@ -25509,6 +25532,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Yolları kopyala",
       "copyUploadedPathsFailed": "Yüklenen dosyaların yolları kopyalanamadı.",
+      "skippedControlPaths": "Bu Windows terminali denetim karakterleri içeren yolları atladı.",
       "uploadedWithoutPaste": "Yükleme tamamlandı ancak yollar terminale yapıştırılamadı."
     },
     "newerDaemonBanner": {
@@ -25906,6 +25930,12 @@
       "cancel": "İptal",
       "save": "Kaydet",
       "unsupportedHost": "Bu ayarı orada değiştirmek için {{host}} üzerindeki Orca'yı güncelleyin."
+    },
+    "order": {
+      "handle": "{{account}} hesabının sırasını değiştir",
+      "moveDown": "Aşağı taşı",
+      "moveUp": "Yukarı taşı",
+      "saveFailed": "Hesap sırası kaydedilemedi"
     }
   },
   "fileSearch": {
@@ -26775,7 +26805,9 @@
       "tabNewBrowserSplitRight": "Sağdaki yeni bölmede tarayıcı sekmesi aç",
       "5468defe61": "Tüm projeleri daralt veya genişlet",
       "botItemBack": "Öğelere dön",
-      "pageSearch": "Bu sayfada ara"
+      "pageSearch": "Bu sayfada ara",
+      "editorNavigateBack": "Geri git",
+      "editorNavigateForward": "İleri git"
     },
     "group": {
       "global": "Genel",

@@ -2,7 +2,11 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type {
   JavaDefinition,
-  JavaDefinitionRequest
+  JavaDefinitionRequest,
+  JavaDocumentSymbol,
+  JavaDocumentSymbolRequest,
+  JavaHover,
+  JavaHoverRequest
 } from '../../../shared/editor-language/java-definition-contract'
 import { resolveExecutableCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { JavaAnalyzerSession } from './java-analyzer-session'
@@ -100,6 +104,39 @@ export class JavaAnalyzerPool {
 
   async resolve(root: string, request: JavaDefinitionRequest): Promise<JavaDefinition | null> {
     return (await this.use(root, (session) => session.resolve(request))) ?? null
+  }
+
+  async documentSymbols(
+    root: string,
+    request: JavaDocumentSymbolRequest
+  ): Promise<JavaDocumentSymbol[]> {
+    return (await this.use(root, (session) => session.documentSymbols(request))) ?? []
+  }
+
+  async hover(root: string, request: JavaHoverRequest): Promise<JavaHover | null> {
+    if (this.disposed) {
+      return null
+    }
+    // Hover never spawns a new session or evicts another workspace's warm session.
+    const entry = this.sessions.get(root)
+    if (!entry) {
+      return null
+    }
+    const session = await entry.session
+    if (!session || !session.isReady) {
+      return null
+    }
+    return session.hover(request).catch(() => null)
+  }
+
+  cancelHover(requestId?: string): void {
+    for (const entry of this.sessions.values()) {
+      void entry.session.then((session) => {
+        if (session && !session.closed) {
+          session.cancelHover(requestId)
+        }
+      })
+    }
   }
 
   private async use<T>(

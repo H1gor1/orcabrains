@@ -3974,7 +3974,8 @@
       "waitForCommand": "請等待 /compact 或 /clear 完成。",
       "waitForStart": "請等待代理程式完成啟動。",
       "waitForTurn": "請等待代理程式完成回覆，或將其停止。",
-      "waitMoment": "請稍候。"
+      "waitMoment": "請稍候。",
+      "pickSwitchOff": "執行此聊天的電腦已關閉聊天中的代理切換，因此此聊天會保留原本的代理。"
     },
     "workerAutoClose": {
       "keepOpen": "保持開啟",

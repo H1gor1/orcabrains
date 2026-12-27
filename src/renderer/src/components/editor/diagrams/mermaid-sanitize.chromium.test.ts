@@ -50,10 +50,10 @@ async function sanitizeInChromium(svg: string): Promise<string> {
 }
 
 describe.skipIf(!chromiumAvailable)('sanitizeMermaidSvg (Chromium)', () => {
-  it('removes form controls while preserving HTML and MathML labels', async () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><foreignObject width="300" height="120"><div xmlns="http://www.w3.org/1999/xhtml"><form><input name="probe" /><button>Submit</button></form><b>Safe</b><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math></div></foreignObject></svg>`
+  it('removes style tags and form controls while preserving HTML and MathML labels', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><style>body{display:none}</style><foreignObject width="300" height="120"><div xmlns="http://www.w3.org/1999/xhtml"><style>.x{color:red}</style><form><input name="probe" /><button>Submit</button></form><b>Safe</b><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math></div></foreignObject></svg>`
     const out = await sanitizeInChromium(svg)
-    expect(out).not.toMatch(/<(?:form|input|button)\b/i)
+    expect(out).not.toMatch(/<(?:style|form|input|button)\b/i)
     expect(out).toContain('<b>Safe</b>')
     expect(out).toContain('<math')
   })

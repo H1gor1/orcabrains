@@ -207,6 +207,30 @@ describe('RateLimitService provider refresh races', () => {
     expect(fetchZcodeRateLimits).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes the newly inactive Codex account while the previous selection is still resolving', async () => {
+    const service = new RateLimitService()
+    const home = Promise.withResolvers<{ kind: 'ready'; managedHomePath: string }>()
+    let inactive = 'a'
+    service.setInactiveCodexAccountsResolver(() => [
+      {
+        id: inactive,
+        resolveHome: () =>
+          inactive === 'a' ? home.promise : { kind: 'ready' as const, managedHomePath: 'b' }
+      }
+    ])
+
+    const preview = service.fetchInactiveCodexAccountsOnOpen()
+    inactive = 'b'
+    await service.refreshForCodexAccountChange('b')
+    vi.mocked(fetchCodexRateLimits).mockResolvedValueOnce(okReading('codex', 63))
+    const refresh = service.fetchInactiveCodexAccountsOnOpen(true)
+    home.resolve({ kind: 'ready', managedHomePath: 'a' })
+    await Promise.all([preview, refresh])
+
+    expect((await service.getState()).inactiveCodexAccounts).toMatchObject([
+      { accountId: 'b', rateLimits: { session: { usedPercent: 63 } } }
+    ])
+  })
   it('does not probe hidden native-chat previews with the Claude TUI and paired stream enabled', async () => {
     const service = new RateLimitService()
     wirePolicy(service, { disabledTuiAgents: [], statusBarVisible: false })

@@ -1585,6 +1585,17 @@
         "switch": "切り替え",
         "unvetted": "未検証のバージョンは正常に動作しない場合があります。ダウングレードも可能です。"
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "OrcaBrains 固有のレイアウト、エディター、キーマップ、アップデート設定。",
+      "groups": {
+        "layout": "レイアウトとサイドバー",
+        "editorAndShortcuts": "エディターとショートカット"
+      },
+      "keymapKeywordKeymap": "キーマップ",
+      "keymapKeywordPreset": "プリセット",
+      "keymapKeywordShortcuts": "ショートカット"
     }
   },
   "menu": {
@@ -20553,7 +20564,8 @@
         "clearAfterSending": "以前のメッセージはまだ送信中です。送信が終わったら /clear を実行してください。",
         "compactAfterSending": "以前のメッセージはまだ送信中です。送信が終わったら /compact を実行してください。",
         "pendingWork": "このコマンドを使用する前に、保留中の作業とメッセージが完了するまで待ってください。",
-        "notDoneGoalChangeIncomplete": "目標の変更を完了できませんでした。チャットを確認してください。"
+        "notDoneGoalChangeIncomplete": "目標の変更を完了できませんでした。チャットを確認してください。",
+        "pickSwitchOff": "このチャットを実行しているコンピュータでチャット内の Agent 切り替えがオフになっているため、このチャットは元の Agent のままです。"
       },
       "composer": {
         "planMode": "計画",
@@ -21005,7 +21017,8 @@
         "antigravityOutdated": "Antigravity CLI が 1.5.15 より古いため、このチャットがアイドル状態になるとバックグラウンドのサブ Agentが停止される可能性があり、終了したバックグラウンドコマンドは次のメッセージを送るまで表示されないことがあります。\"agy update\" を実行してから、新規チャットを開始してください。",
         "antigravityUpdated": "Antigravity CLI を更新しました。新しいバージョンを使うには新規チャットを開始してください。",
         "orcaStopReboot": "この応答の処理中に {{machine}} が再起動しました。",
-        "orcaStopRebootUnnamed": "この応答の処理中にリモートサーバーが再起動しました。"
+        "orcaStopRebootUnnamed": "この応答の処理中にリモートサーバーが再起動しました。",
+        "harnessSwitched": "{{from}} から {{to}} に切り替えました"
       },
       "providerFrame": {
         "byteCount_other": "{{count}} バイト"
@@ -22183,6 +22196,9 @@
           "session": "セッション"
         },
         "stillFailing": "再接続後も失敗しています。"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "次のメッセージでは {{agent}} に切り替わります"
       }
     },
     "tab": {
@@ -22729,7 +22745,14 @@
         "promptSuggestionsTitle": "プロンプトの提案",
         "promptSuggestionsCopy": "Claude または Codex が返信すると、次のメッセージの候補が空のメッセージ欄に表示されます。Tab キーで入力できます。候補ごとに追加のリクエストが発生し、その Agent の使用量に含まれます。",
         "promptSuggestionsSearchNext": "次のプロンプト",
-        "promptSuggestionsSearchGhost": "ゴーストテキスト"
+        "promptSuggestionsSearchGhost": "ゴーストテキスト",
+        "agentSwitchingTitle": "チャット内で Agent を切り替える",
+        "agentSwitchingCopy": "モデルピッカーに他の Agent も表示され、選ぶと履歴を保ったままチャットがその Agent に移ります。オフにすると各チャットは元の Agent のままになります。すでに切り替えたチャットはそのまま使えます。",
+        "agentSwitchingSearchSwitch": "Agent を切り替え",
+        "agentSwitchingSearchHarness": "Agent を変更",
+        "agentSwitchingToggleLabel": "チャット内の Agent 切り替えを切り替える",
+        "agentSwitchingUpdateFailed": "{{host}} の設定を更新できませんでした。",
+        "agentSwitchingUnsupported": "この設定を変更するには、{{host}} の Orca を更新してください。"
       },
       "voice": {
         "dictationLanguage": {
@@ -25351,6 +25374,12 @@
       "cancel": "キャンセル",
       "save": "保存",
       "unsupportedHost": "この設定を変更するには、{{host}} の Orca を更新してください。"
+    },
+    "order": {
+      "handle": "{{account}} の順序を変更",
+      "moveDown": "下へ移動",
+      "moveUp": "上へ移動",
+      "saveFailed": "アカウントの順序を保存できませんでした"
     }
   },
   "osDocumentOpen": {
@@ -25423,6 +25452,7 @@
     "fileDrop": {
       "copyUploadedPaths": "パスをコピー",
       "copyUploadedPathsFailed": "アップロードしたファイルのパスをコピーできませんでした。",
+      "skippedControlPaths": "この Windows ターミナルでは、制御文字を含むパスをスキップしました。",
       "uploadedWithoutPaste": "アップロードは完了しましたが、パスをターミナルに貼り付けられませんでした。"
     },
     "newerDaemonBanner": {
@@ -26347,7 +26377,9 @@
       "botItemBack": "アイテムに戻る",
       "botItemPrevious": "前の項目",
       "botItemNext": "次の項目",
-      "pageSearch": "このページを検索"
+      "pageSearch": "このページを検索",
+      "editorNavigateBack": "戻る",
+      "editorNavigateForward": "進む"
     },
     "group": {
       "global": "グローバル",

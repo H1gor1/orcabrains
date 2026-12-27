@@ -2442,6 +2442,17 @@
         "switch": "Переключить",
         "unvetted": "Непроверенные сборки могут не работать; переход на более раннюю сборку разрешён."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Настройки компоновки, редактора, раскладки клавиш и обновлений OrcaBrains.",
+      "groups": {
+        "layout": "Компоновка и боковая панель",
+        "editorAndShortcuts": "Редактор и горячие клавиши"
+      },
+      "keymapKeywordKeymap": "раскладка",
+      "keymapKeywordPreset": "пресет",
+      "keymapKeywordShortcuts": "горячие клавиши"
     }
   },
   "menu": {
@@ -22145,7 +22156,8 @@
         "compactAfterRetry": "Повторно отправьте предыдущее сообщение, затем выполните /compact.",
         "clearAfterSending": "Предыдущее сообщение ещё отправляется. После его отправки выполните /clear.",
         "compactAfterSending": "Предыдущее сообщение ещё отправляется. После его отправки выполните /compact.",
-        "pendingWork": "Дождитесь завершения текущей работы и отправки сообщений перед выполнением этой команды."
+        "pendingWork": "Дождитесь завершения текущей работы и отправки сообщений перед выполнением этой команды.",
+        "pickSwitchOff": "Смена агента в чате выключена на компьютере, где работает этот чат, поэтому чат остаётся со своим агентом."
       },
       "taskList": {
         "title": "Задачи",
@@ -24563,7 +24575,14 @@
         "promptSuggestionsTitle": "Предлагаемые промпты",
         "promptSuggestionsCopy": "После ответа Claude или Codex вариант вашего следующего сообщения появляется в пустом поле ввода. Нажмите Tab, чтобы использовать его. Каждый вариант — это дополнительный запрос, который учитывается в вашем использовании этого агента.",
         "promptSuggestionsSearchNext": "следующий промпт",
-        "promptSuggestionsSearchGhost": "призрачный текст"
+        "promptSuggestionsSearchGhost": "призрачный текст",
+        "agentSwitchingTitle": "Смена агента в чате",
+        "agentSwitchingCopy": "В выборе модели также показываются другие агенты; при выборе одного из них чат переходит к этому агенту вместе с историей. Выключите, чтобы каждый чат оставался со своим агентом; уже переключённые чаты продолжат работать.",
+        "agentSwitchingSearchSwitch": "сменить агента",
+        "agentSwitchingSearchHarness": "другой агент",
+        "agentSwitchingToggleLabel": "Включить или выключить смену агента в чате",
+        "agentSwitchingUpdateFailed": "Не удалось обновить параметр на {{host}}.",
+        "agentSwitchingUnsupported": "Обновите Orca на {{host}}, чтобы изменить там этот параметр."
       },
       "voice": {
         "dictationLanguage": {
@@ -26371,6 +26390,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Копировать пути",
       "copyUploadedPathsFailed": "Не удалось скопировать пути загруженных файлов.",
+      "skippedControlPaths": "Этот терминал Windows пропустил пути с управляющими символами.",
       "uploadedWithoutPaste": "Загрузка завершена, но не удалось вставить пути в терминал."
     },
     "newerDaemonBanner": {
@@ -27677,7 +27697,9 @@
       "botItemBack": "Назад к элементам",
       "botItemPrevious": "Предыдущий элемент",
       "botItemNext": "Следующий элемент",
-      "pageSearch": "Поиск по этой странице"
+      "pageSearch": "Поиск по этой странице",
+      "editorNavigateBack": "Перейти назад",
+      "editorNavigateForward": "Перейти вперёд"
     },
     "group": {
       "browser": "Браузер",

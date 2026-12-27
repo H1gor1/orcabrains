@@ -227,9 +227,7 @@ export function getGeneralPaneSearchEntries(
     ...getGeneralDestinationSearchEntries(),
     ...(options.includeProjectRuntime === false ? [] : getGeneralProjectRuntimeSearchEntries()),
     ...getGeneralEditorSearchEntries(),
-    ...getGeneralCliSearchEntries(),
-    ...getGeneralUpdateSearchEntries(),
-    ...getGeneralSupportSearchEntries()
+    ...getGeneralCliSearchEntries()
   ]
 }
 
@@ -237,12 +235,11 @@ export const getGeneralWorkspaceSearchEntries = createLocalizedCatalog(() =>
   getGeneralWorkspaceSearchDescriptors().map(({ entry }) => entry)
 )
 
-export const getGeneralDestinationSearchEntries = createLocalizedCatalog(() => [
-  ...(['folder', 'worktrees', 'open-in', 'editor'] as const).map((page) => ({
+export const getGeneralDestinationSearchEntries = createLocalizedCatalog(() =>
+  (['folder', 'worktrees', 'open-in', 'editor'] as const).map((page) => ({
     title: getGeneralSubPageTitle(page, translate)
-  })),
-  ...getGeneralUpdatesHeadingSearchEntries()
-])
+  }))
+)
 
 export const getGeneralUpdatesHeadingSearchEntries = createLocalizedCatalog(() => [
   {

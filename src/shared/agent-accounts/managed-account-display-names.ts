@@ -79,6 +79,19 @@ export function getManagedAccountInlineLabel(account: NamedAccount): string {
   return name && name !== account.email ? `${name} (${account.email})` : account.email
 }
 
+type OptionalEmailNamedAccount = { email?: string | null; displayName?: string | null }
+
+export function getOptionalEmailAccountInlineLabel(
+  account: OptionalEmailNamedAccount,
+  fallback: string
+): string {
+  const name = account.displayName?.trim()
+  if (name) {
+    return account.email && name !== account.email ? `${name} (${account.email})` : name
+  }
+  return account.email || fallback
+}
+
 type ClaudeOrganization = { organizationName?: string | null; organizationUuid?: string | null }
 
 const englishOrganizationSuffix = (suffix: string): string => `Organization ···${suffix}`

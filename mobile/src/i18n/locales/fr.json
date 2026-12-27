@@ -4102,7 +4102,8 @@
       "waitForCommand": "Attendez la fin du /compact ou /clear.",
       "waitForStart": "Attendez que l'agent ait fini de démarrer.",
       "waitForTurn": "Attendez que l'agent ait fini de répondre, ou arrêtez-le.",
-      "waitMoment": "Patientez un instant."
+      "waitMoment": "Patientez un instant.",
+      "pickSwitchOff": "Le changement d’agent dans le chat est désactivé sur l’ordinateur qui exécute ce chat, donc le chat garde son agent."
     },
     "workerAutoClose": {
       "keepOpen": "Garder ouvert",

@@ -4102,7 +4102,8 @@
       "waitForStart": "Aguarde o agente terminar de iniciar.",
       "waitForTurn": "Aguarde o agente terminar de responder ou interrompa-o.",
       "waitMoment": "Aguarde um momento.",
-      "mailOwnerUnconfirmed": "Orca não conseguiu confirmar se esta mensagem ainda se destina a este chat."
+      "mailOwnerUnconfirmed": "Orca não conseguiu confirmar se esta mensagem ainda se destina a este chat.",
+      "pickSwitchOff": "A troca de agente no chat está desativada no computador que executa este chat, então o chat continua no seu agente."
     },
     "workerAutoClose": {
       "keepOpen": "Manter aberto",

@@ -4,7 +4,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsRow, SettingsSegmentedControl } from '../form-controls/SettingsFormControls'
 import type { SettingsSearchEntry } from '../search/settings-search'
-import { WORKTREE_CARD_STYLE_SETTING_ID } from './appearance-worktree-card-style-search'
+import { ORCABRAINS_SETTING_ANCHORS } from './orcabrains-setting-anchors'
 import { saveWorktreeCardStyle } from '@/components/sidebar/workspace-card/template/save-worktree-card-style'
 import { useWorktreeCardStyleLabels } from '@/components/sidebar/workspace-card/template/use-worktree-card-style-labels'
 import {
@@ -33,7 +33,7 @@ export function WorktreeCardStyleSetting({
       title={entry.title}
       description={entry.description}
       keywords={entry.keywords}
-      id={WORKTREE_CARD_STYLE_SETTING_ID}
+      id={ORCABRAINS_SETTING_ANCHORS.worktreeCardStyle}
       forceVisible={forceVisible}
     >
       <SettingsRow

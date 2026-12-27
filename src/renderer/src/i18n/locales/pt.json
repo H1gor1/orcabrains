@@ -3322,6 +3322,17 @@
         "switch": "Alternar",
         "unvetted": "Versões não verificadas podem falhar; é possível voltar a uma versão anterior."
       }
+    },
+    "orcabrains": {
+      "title": "OrcaBrains",
+      "description": "Configurações de layout, editor, keymap e atualizações exclusivas do OrcaBrains.",
+      "groups": {
+        "layout": "Layout e barra lateral",
+        "editorAndShortcuts": "Editor e atalhos"
+      },
+      "keymapKeywordKeymap": "keymap",
+      "keymapKeywordPreset": "predefinição",
+      "keymapKeywordShortcuts": "atalhos"
     }
   },
   "auto": {
@@ -22506,7 +22517,8 @@
         "accountNotMoved": "Não foi possível mover este chat para {{to}}: {{reason}}",
         "forkedFrom": "Ramificado de",
         "modelFallback": "Claude mudou de modelo: {{from}} → {{to}}.",
-        "forkedFromUnknown": "Ramificado de outro chat"
+        "forkedFromUnknown": "Ramificado de outro chat",
+        "harnessSwitched": "Mudou de {{from}} para {{to}}"
       },
       "composer": {
         "planMode": "Planejar",
@@ -23292,7 +23304,8 @@
         "compactAfterSending": "Sua mensagem anterior ainda está sendo enviada. Execute /compact após o envio.",
         "pendingWork": "Aguarde a conclusão do trabalho e das mensagens pendentes antes de usar este comando.",
         "notDoneGoalChangeIncomplete": "Não foi possível concluir a alteração do objetivo. Verifique o chat.",
-        "mailOwnerUnconfirmed": "Orca não conseguiu confirmar se esta mensagem ainda se destina a este chat."
+        "mailOwnerUnconfirmed": "Orca não conseguiu confirmar se esta mensagem ainda se destina a este chat.",
+        "pickSwitchOff": "A troca de agente no chat está desativada no computador que executa este chat, então o chat continua no seu agente."
       },
       "newRowsAnnouncement": "Novas mensagens chegaram enquanto você estava ausente",
       "newRowsMarker": "Novas",
@@ -24414,7 +24427,10 @@
         "reviewChanges_other": "Revisar {{count}} mudanças",
         "reviewChanges_many": "Revisar {{count}} mudanças"
       },
-      "tookOver": "Assumiu {{workspace}}"
+      "tookOver": "Assumiu {{workspace}}",
+      "harnessSwitch": {
+        "pendingNextTurn": "Mudará para {{agent}} na sua próxima mensagem"
+      }
     },
     "tab": {
       "bar": {
@@ -24982,7 +24998,14 @@
         "promptSuggestionsTitle": "Prompts sugeridos",
         "promptSuggestionsCopy": "Depois que o Claude ou o Codex responde, o palpite dele para a sua próxima mensagem aparece na caixa de mensagem vazia. Pressione Tab para usá-lo. Cada palpite é uma solicitação extra que conta para o seu uso desse agente.",
         "promptSuggestionsSearchNext": "próximo prompt",
-        "promptSuggestionsSearchGhost": "texto fantasma"
+        "promptSuggestionsSearchGhost": "texto fantasma",
+        "agentSwitchingTitle": "Trocar de agente no chat",
+        "agentSwitchingCopy": "O seletor de modelos também lista outros agentes, e escolher um leva o chat para esse agente com o histórico. Desative para manter cada chat no seu agente; chats que já trocaram continuam funcionando.",
+        "agentSwitchingSearchSwitch": "trocar agente",
+        "agentSwitchingSearchHarness": "mudar agente",
+        "agentSwitchingToggleLabel": "Ativar ou desativar a troca de agente no chat",
+        "agentSwitchingUpdateFailed": "Não foi possível atualizar a configuração em {{host}}.",
+        "agentSwitchingUnsupported": "Atualize o Orca em {{host}} para alterar esta configuração lá."
       },
       "voice": {
         "dictationLanguage": {
@@ -26009,6 +26032,7 @@
     "fileDrop": {
       "copyUploadedPaths": "Copiar caminhos",
       "copyUploadedPathsFailed": "Não foi possível copiar os caminhos dos arquivos enviados.",
+      "skippedControlPaths": "Este terminal do Windows ignorou os caminhos que contêm caracteres de controle.",
       "uploadedWithoutPaste": "Envio concluído, mas não foi possível colar os caminhos no terminal."
     },
     "newerDaemonBanner": {
@@ -26409,6 +26433,12 @@
       "cancel": "Cancelar",
       "save": "Salvar",
       "unsupportedHost": "Atualize o Orca em {{host}} para alterar esta configuração lá."
+    },
+    "order": {
+      "handle": "Reordenar {{account}}",
+      "moveDown": "Mover para baixo",
+      "moveUp": "Mover para cima",
+      "saveFailed": "Não foi possível salvar a ordem das contas"
     }
   },
   "fileSearch": {
@@ -27232,7 +27262,9 @@
       "botItemPrevious": "Item anterior",
       "botItemNext": "Próximo item",
       "pageSearch": "Buscar nesta página",
-      "botItemBack": "Voltar aos itens"
+      "botItemBack": "Voltar aos itens",
+      "editorNavigateBack": "Navegar para trás",
+      "editorNavigateForward": "Navegar para frente"
     },
     "group": {
       "global": "Global",

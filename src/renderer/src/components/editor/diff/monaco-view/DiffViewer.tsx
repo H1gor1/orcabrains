@@ -8,7 +8,6 @@ import {
   diffViewStateCache,
   setWithLRU
 } from '@/components/editor/model-lifetime/retention/editor-view-state-cache'
-import { monacoTypographyOptions } from '@/lib/editor/appearance/editor-typography'
 import { useEditorTypography } from '@/lib/editor/appearance/use-editor-typography'
 import { useContextualCopySetup } from '../../contextual-copy/useContextualCopySetup'
 import { useDiffCommentDecorator } from '../../../diff-comments/useDiffCommentDecorator'
@@ -21,29 +20,20 @@ import {
   installEditorSaveShortcut,
   installMonacoEditorFindShortcut
 } from '../../commands/editor-shortcuts'
-import { diffEditorScrollbarOptions } from './diff-editor-scrollbar-options'
+import { useDiffNavigationContext } from '../../commands/use-editor-navigation-context'
 import { LargeDiffFallback } from '../large-files/LargeDiffFallback'
 import { getLargeDiffRenderLimit } from '../../../../../../shared/source-control/diff/large-diff-render-limit'
 import { useDiffViewerLargeDiffLifecycle } from '../large-files/useDiffViewerLargeDiffLifecycle'
 import { useDiffViewerFirstChangeAutoScroll } from './useDiffViewerFirstChangeAutoScroll'
 import { getDiffViewerLargeDiffSaveAction } from '../large-files/diff-viewer-large-diff-save-action'
 import type { DiffViewerProps } from './diff-viewer-props'
-import { buildDiffEditorWhitespaceOptions } from './diff-editor-whitespace-options'
-import {
-  buildDiffEditorWordWrapOptions,
-  syncDiffEditorOriginalWordWrap
-} from './diff-editor-word-wrap-options'
-import { buildDiffEditorHideUnchangedOptions } from './diff-editor-hide-unchanged-options'
+import { syncDiffEditorOriginalWordWrap } from './diff-editor-word-wrap-options'
+import { buildDiffEditorConstructionOptions } from './diff-editor-construction-options'
 import { restoreDiffViewStateWhileLayoutSettles } from './diff-view-state-restore'
 import { useDiffEditorRegistration } from '../review/diff-navigation-context'
 import { preserveDiffViewStateAcrossModelSwaps } from './diff-model-swap-view-state'
-import { monacoFindOptions } from '../../monaco/monaco-find-options'
-import { buildEditorUnicodeHighlightOptions } from '../../monaco/editor-unicode-highlight-options'
 import { usePluginSyntaxLanguage } from '../../monaco/use-plugin-syntax-language'
-import {
-  PLUGIN_SYNTAX_EDITOR_OPTIONS,
-  applyModelLanguage
-} from '@/lib/monaco-languages/plugin-syntax-editor-options'
+import { applyModelLanguage } from '@/lib/monaco-languages/plugin-syntax-editor-options'
 import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { cn } from '@/lib/class-names'
 import { wholeFileDiffTintClass } from './whole-file-diff-tint'
@@ -108,6 +98,15 @@ export default function DiffViewer({
     const models = diffEditorRef.current?.getModel()
     applyModelLanguage([models?.original, models?.modified], language)
   }, [modifiedEditor, language])
+  useDiffNavigationContext(
+    diffEditorRef,
+    modifiedEditor,
+    worktreeId,
+    filePath,
+    relativePath,
+    modelKey,
+    modelOwnerKey
+  )
 
   const renderLimit = useMemo(
     () => largeDiffRenderLimit ?? getLargeDiffRenderLimit({ originalContent, modifiedContent }),
@@ -364,26 +363,16 @@ export default function DiffViewer({
 
   // Why: @monaco-editor/react calls updateOptions whenever this object's identity changes.
   const editorOptions = useMemo<editor.IDiffEditorConstructionOptions>(
-    () => ({
-      dropIntoEditor: { enabled: false },
-      readOnly: !editable,
-      originalEditable: false,
-      renderSideBySide: sideBySide,
-      minimap: { enabled: false },
-      scrollBeyondLastLine: false,
-      ...PLUGIN_SYNTAX_EDITOR_OPTIONS,
-      ...monacoTypographyOptions(diffTypography),
-      lineNumbers: 'on',
-      ...buildDiffEditorWordWrapOptions(diffWordWrap),
-      ...buildDiffEditorWhitespaceOptions(diffShowWhitespace),
-      ...buildDiffEditorHideUnchangedOptions(diffCollapseUnchangedRegions),
-      automaticLayout: true,
-      renderOverviewRuler: true,
-      scrollbar: diffEditorScrollbarOptions,
-      padding: { top: 0 },
-      find: monacoFindOptions,
-      unicodeHighlight: buildEditorUnicodeHighlightOptions(language)
-    }),
+    () =>
+      buildDiffEditorConstructionOptions({
+        language,
+        editable,
+        sideBySide,
+        diffTypography,
+        diffWordWrap,
+        diffShowWhitespace,
+        diffCollapseUnchangedRegions
+      }),
     [
       language,
       editable,

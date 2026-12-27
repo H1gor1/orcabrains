@@ -1,20 +1,7 @@
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-
-export const getSwapSidebarPositionsEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
-  title: translate('settings.appearance.swapSidebarPositions.title', 'Swap sidebar positions'),
-  description: translate(
-    'settings.appearance.swapSidebarPositions.description',
-    'Show Worktrees on the right and Files and Git on the left.'
-  ),
-  keywords: [
-    ...translateSearchKeyword('settings.appearance.swapSidebarPositions.keyword.layout', 'layout'),
-    ...translateSearchKeyword('settings.appearance.swapSidebarPositions.keyword.panels', 'panels')
-  ]
-}))
 
 export const getLeftSidebarAppearanceEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
   title: translate(
@@ -201,7 +188,5 @@ export const getSidebarEntries = createLocalizedCatalog((): SettingsSearchEntry[
 ])
 
 export function getSidebarSearchEntries(): SettingsSearchEntry[] {
-  return isWebClientLocation()
-    ? getSidebarEntries()
-    : [...getSidebarEntries(), getSwapSidebarPositionsEntry()]
+  return getSidebarEntries()
 }

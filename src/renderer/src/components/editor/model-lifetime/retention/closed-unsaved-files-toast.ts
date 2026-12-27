@@ -82,7 +82,11 @@ export async function reopenClosedUnsavedFiles(
         }
       )
       const store = useAppStore.getState()
-      const fileId = store.openFile(fileInfo, { preview: false, focusEditor: !asDirtyDrafts })
+      const fileId = store.openFile(fileInfo, {
+        preview: false,
+        focusEditor: !asDirtyDrafts,
+        newlyCreated: true
+      })
       if (asDirtyDrafts) {
         const runtimeEnvironmentId = useAppStore
           .getState()
