@@ -232,10 +232,22 @@ export function resolveHostOwnedSetting<K extends HostOwnedSettingKey>(
   return readHostOwnedSetting(settings, key) ?? HOST_OWNED_SETTING_FALLBACKS[key]
 }
 
+/** Whether the host that sent `settings` accepts a write to `key` (settings.update is strict). */
+export function hostAcceptsSettingWrite(
+  settings: Readonly<Record<string, unknown>>,
+  key: HostOwnedSettingKey
+): boolean {
+  const accepted = settings.hostSettingWrites
+  return Array.isArray(accepted) ? accepted.includes(key) : key in settings
+}
+
 /** Every key, always present, so a client can tell this host accepts it (settings.update is strict). */
 export function projectHostOwnedSettings(
   settings: Readonly<Record<string, unknown>>
-): HostOwnedSettings & { experimentalAccountSwitching?: boolean } {
+): HostOwnedSettings & {
+  experimentalAccountSwitching?: boolean
+  hostSettingWrites: (HostOwnedSettingKey | 'experimentalAccountSwitching')[]
+} {
   const automaticAccountSwitching = resolveHostOwnedSetting(settings, 'automaticAccountSwitching')
   return {
     ...HostOwnedSettingsSchema.parse(
@@ -243,6 +255,10 @@ export function projectHostOwnedSettings(
         HOST_OWNED_SETTING_KEYS.map((key) => [key, resolveHostOwnedSetting(settings, key)])
       )
     ),
-    experimentalAccountSwitching: automaticAccountSwitching
+    experimentalAccountSwitching: automaticAccountSwitching,
+    hostSettingWrites: [
+      ...HOST_OWNED_SETTING_KEYS,
+      ...(automaticAccountSwitching ? (['experimentalAccountSwitching'] as const) : [])
+    ]
   }
 }

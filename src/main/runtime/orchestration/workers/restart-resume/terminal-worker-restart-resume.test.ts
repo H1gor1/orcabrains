@@ -431,11 +431,7 @@ describe('TerminalWorkerRestartResume', () => {
   it('rebinds a replaced worker without sending a second continue prompt when skipContinueForHeldPane is set', async () => {
     const dispatchId = lostWorker('working')
     const { resume, sendPrompt } = owner()
-    expect(
-      resume.holdInPlace(dispatchId, 'tab_lost:leaf_lost', 'pty-lost:old', vi.fn(), {
-        replaced: true
-      })
-    ).toBe(true)
+    expect(resume.holdInPlace(dispatchId, 'tab_lost:leaf_lost', 'pty-lost:old', vi.fn())).toBe(true)
     resume.skipContinueForHeldPane('tab_lost:leaf_lost')
     resume.observePaneAgents([{ paneKey: 'tab_lost:leaf_lost', sessionId: 'thread-1' }])
     await vi.waitFor(() =>

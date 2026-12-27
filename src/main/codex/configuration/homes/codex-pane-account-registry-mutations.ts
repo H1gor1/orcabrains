@@ -26,6 +26,10 @@ export class CodexPaneAccountRegistryMutations {
 
   constructor(private readonly dependencies: MutationStoreDependencies) {}
 
+  getPendingRecord(ptyId: string): CodexPaneAccountRecord | null | undefined {
+    return this.pending.get(ptyId)
+  }
+
   record(ptyId: string, record: CodexPaneAccountRecord | null): void {
     this.writeEpoch += 1
     this.hadWriteSinceReset = true

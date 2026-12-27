@@ -11,7 +11,10 @@ import { makePaneSpawnReservationKey } from '../pane/spawn-reservation'
 import { assemblePtySpawnLaunchOptions, seedPtySpawnSize } from '../spawn/spawn-options-assembly'
 import { assemblePtySpawnEnvDeletions } from '../spawn/spawn-env-deletions'
 import { isRuntimeWslBackgroundStart, type RuntimePtySpawnState } from './spawn-state'
-import { prepareAntigravityAccountForLaunch } from '../../../antigravity/native-account-launch'
+import {
+  prepareAntigravityAccountForLaunch,
+  prepareAntigravityAccountForSpawnOptions
+} from '../../../antigravity/native-account-launch'
 
 export async function buildRuntimePtySpawnOptions(
   ctx: RuntimePtySpawnState

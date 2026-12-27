@@ -149,7 +149,9 @@ export class StructuredAgentSessionClientDelivery {
       (p) => p?.usageLimitCut ?? (sweep ? p?.signedOutContinue : null) ?? null
     )
   reobserveTurnEnd = (id: string): void => {
-    this.statusFeed.publish(id, undefined, undefined, this.observeTurnCompletion)
+    this.statusFeed.publish(id, undefined, undefined, (p) =>
+      this.turnCompletionFeed.observeProjection(id, p)
+    )
   }
 
   drainStatusWrites = (): Promise<void> => this.savedStatus.drain()
@@ -160,15 +162,14 @@ export class StructuredAgentSessionClientDelivery {
   publishConversationName = (id: string): void => this.statusFeed.publishConversationName(id)
   publishRecordNotes = (id: string): void => this.statusFeed.publishRecordNotes(id)
 
-  private readonly observeTurnCompletion: NonNullable<
-    Parameters<StructuredAgentSessionStatusFeed['publish']>[3]
-  > = (p, id) => this.turnCompletionFeed.observeProjection(id, p)
   publishChildWork = (
     id: string,
     evidence: AgentChildWorkEvidence[],
     producer?: StructuredAgentSessionChildWorkProducer
   ): void => {
-    this.statusFeed.publishChildWork(id, evidence, producer, this.observeTurnCompletion)
+    this.statusFeed.publishChildWork(id, evidence, producer, (p) =>
+      this.turnCompletionFeed.observeProjection(id, p)
+    )
     this.sessions.get(id)?.workChanged?.()
   }
 

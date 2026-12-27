@@ -30,7 +30,7 @@ export function AntigravitySavedAccountCard({
   adc: boolean
   expiredTag: string
   expired: boolean
-  cardError: string | null
+  cardError: React.ReactNode
   signInAlert: React.ReactNode
   note: string | null
   busy: boolean

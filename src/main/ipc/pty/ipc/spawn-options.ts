@@ -3,6 +3,7 @@ import { beginPtySpawnForWorktree } from '../host-env/fresh-spawn-routing'
 import { makePaneSpawnReservationKey } from '../pane/spawn-reservation'
 import { assemblePtySpawnLaunchOptions, seedPtySpawnSize } from '../spawn/spawn-options-assembly'
 import { assemblePtySpawnEnvDeletions } from '../spawn/spawn-env-deletions'
+import { prepareAntigravityAccountForSpawnOptions } from '../../../antigravity/native-account-launch'
 import type { PtyIpcSpawnState } from './spawn-state'
 
 /** Carries deletions to provider-owned environments, including persistent older daemons. */

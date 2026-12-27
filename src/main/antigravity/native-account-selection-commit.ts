@@ -19,6 +19,15 @@ export type AntigravityAccountSwitchedCallback = (
   previous: string | null,
   details?: AntigravityAccountSwitchDetails
 ) => void
+export function createVaultMutationLock() {
+  let tail: Promise<unknown> = Promise.resolve()
+  return <T>(run: () => Promise<T>): Promise<T> => {
+    const next = tail.then(run, run)
+    tail = next.catch(() => undefined)
+    return next
+  }
+}
+
 export class AntigravitySelectionSuperseded extends Error {}
 
 export function runBriefKeychainSelection<T>(
@@ -132,7 +141,16 @@ export async function commitAntigravityAccountSelection(
   if (!selected) {
     throw new Error('Antigravity account was not found.')
   }
-  const wrote = () => switched?.(vault.selectedAccountId ?? null)
+  const previousNative = current
+    ? (vault.accounts.find((account) => deps.matches(account, current))?.id ?? null)
+    : null
+  let reported = false
+  const wrote = () => {
+    if (!reported) {
+      reported = true
+      switched?.(vault.selectedAccountId ?? null)
+    }
+  }
   let beforeWrite: (() => void) | undefined
   let publishing = false
   if (guard) {

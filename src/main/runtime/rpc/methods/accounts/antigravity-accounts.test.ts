@@ -156,6 +156,9 @@ it('reconciles paused Antigravity IDs against live host accounts on remove and l
   const list = eraseRpcMethods(ANTIGRAVITY_ACCOUNT_METHODS).find(
     (method) => method.name === 'accounts.antigravityList'
   )!
+  const remove = eraseRpcMethods(ANTIGRAVITY_ACCOUNT_METHODS).find(
+    (method) => method.name === 'accounts.antigravityRemove'
+  )!
   if ('stream' in list || 'stream' in remove) {
     throw new Error('list/remove streams')
   }

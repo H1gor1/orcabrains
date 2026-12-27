@@ -9,7 +9,39 @@ import {
   agyLaunchIsForeign,
   assertHostCredentialAuthority
 } from './agy-launch-credential-authority'
-import { noteAgyTerminalAuthority } from './agy-terminal-authority'
+import { envValue } from './antigravity-chat-credential'
+import { agyTerminalIsForeign, noteAgyTerminalAuthority } from './agy-terminal-authority'
+
+export type AntigravityTerminalAccountNotice = {
+  selectedAccount?: string
+  actualAccount?: string
+  reason: string
+}
+
+function mergeLaunchEnv(args: {
+  env?: NodeJS.ProcessEnv
+  envIsComplete?: boolean
+  envToDelete?: readonly string[]
+}): Record<string, string> {
+  const merged: Record<string, string> = {}
+  const base = args.envIsComplete ? args.env : { ...process.env, ...args.env }
+  for (const [k, v] of Object.entries(base ?? {})) {
+    if (v !== undefined) {
+      merged[k] = v
+    }
+  }
+  for (const key of args.envToDelete ?? []) {
+    delete merged[key]
+  }
+  return merged
+}
+
+function envSelectsAgyAdcAuth(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(
+    envValue(env, 'GOOGLE_APPLICATION_CREDENTIALS')?.trim() ||
+    envValue(env, 'CLOUDSDK_AUTH_ACCESS_TOKEN')?.trim()
+  )
+}
 
 /** The selected account ('' when none) agy's login was found or put on; undefined when this launch
  *  doesn't select one, null when `quiet` left the login unread. */
@@ -186,12 +218,7 @@ export async function prepareAntigravityAccountForTerminalLaunch(args: {
   ) {
     return { foreign: true }
   }
-  return restoreSelectedAntigravityAccount(args.env ?? {}, args.envToDelete, {
-    envIsComplete: args.envIsComplete,
-    source: 'terminal',
-    skipNotePane: true,
-    authorityVerified: true
-  })
+  return restoreSelectedAntigravityAccount(launchEnv)
 }
 
 /** Notice payload when a terminal agy launch fell back to agy's current login. */
@@ -224,7 +251,7 @@ export async function prepareAntigravityAccountForSpawnOptions(args: {
   env?: NodeJS.ProcessEnv
   envToDelete?: readonly string[]
   isDaemonHostSpawn: boolean
-  spawnOptions: { antigravityAccountPrepared?: true }
+  spawnOptions: { antigravityAccountPrepared?: true; command?: string }
   onAccountPrepared?: (accountId: string, selectionRevision: number) => void
 }): Promise<AntigravityTerminalAccountNotice | undefined> {
   const prepared = await prepareAntigravityAccountForTerminalLaunch(args)

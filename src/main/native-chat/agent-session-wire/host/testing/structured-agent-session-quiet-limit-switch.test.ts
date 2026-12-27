@@ -294,7 +294,7 @@ it('keeps published status working while switching, folds Failed after into Move
   const userKey = (id: string) => agentJournalItemKey({ provider: 'orca', clientMessageId: id })
   const ctx = await setupQuietSwitchRig('claude')
   const addUser = (id: string) =>
-    ctx.rig.journal().appendItem(
+    ctx.journal.appendItem(
       { provider: 'orca', clientMessageId: id },
       { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'check files' }] },
       {
@@ -321,7 +321,7 @@ it('keeps published status working while switching, folds Failed after into Move
     releaseSwitch()
     expect(await verdict).toBe('moved')
     await eventually(async () => {
-      const { items } = await readTestJournalSnapshot(ctx.rig.journal())
+      const { items } = await readTestJournalSnapshot(ctx.journal)
       expect(selectStructuredAgentSettledTurns(items).get(userKey('user-silent'))).toBeNull()
     })
     ctx.bumpState()
@@ -338,7 +338,7 @@ it('keeps published status working while switching, folds Failed after into Move
         turnOutcome: 'failure'
       })
     )
-    const { items } = await readTestJournalSnapshot(ctx.rig.journal())
+    const { items } = await readTestJournalSnapshot(ctx.journal)
     expect(selectStructuredAgentSettledTurns(items).get(userKey('user-stays'))?.verdict).toBe(
       'failure'
     )

@@ -33,6 +33,10 @@ function readRegistryOrNull(): CodexPaneAccountRegistryFile | null {
     cachedRegistry = parseRegistry(null)
     return cachedRegistry
   }
+  return cacheRegistryJson(rawRegistry)
+}
+
+function cacheRegistryJson(rawRegistry: string): CodexPaneAccountRegistryFile {
   // Cache salvaged/corrupt parse results; rereading unchanged bytes cannot recover more state.
   const parsedRegistry = parseRegistryJson(rawRegistry)
   cachedRegistryIsAuthoritative = isAuthoritativeRegistry(parsedRegistry)

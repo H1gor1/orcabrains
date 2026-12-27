@@ -1,4 +1,4 @@
-import type { RateLimitState } from './service-types'
+import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { RateLimitServiceState } from './service-state'
 
 export abstract class RateLimitServicePublication extends RateLimitServiceState {

@@ -9,12 +9,9 @@ import type { RuntimePtyController } from '../../../runtime/terminal/lifecycle/r
 import type { RuntimePtySpawnState } from '../runtime/spawn-state'
 import { ptyIncarnationById } from '../provider/ownership-state'
 import { tryGetProviderForPty } from '../provider/registry'
-import {
-  CODEX_WINDOWS_RESTART_KEPT_RUNNING,
-  CODEX_WINDOWS_RESTART_UNAVAILABLE,
-  type PrepareCodexResumeHomeArgs,
-  type PreparedCodexResumeHome
-} from './codex-resume'
+import type { PrepareCodexResumeHomeArgs, PreparedCodexResumeHome } from './codex-resume'
+const CODEX_WINDOWS_RESTART_KEPT_RUNNING = 'codex_windows_restart_kept_running'
+const CODEX_WINDOWS_RESTART_UNAVAILABLE = 'codex_windows_restart_unavailable'
 type RuntimeCodexRestartEntry = {
   resumeOnSelectedAccount: boolean
   prepared?: PreparedCodexResumeHome | null
@@ -59,11 +56,7 @@ export async function readCodexRestartOwner(ptyId: string) {
     Boolean(provider) &&
     tryGetProviderForPty(ptyId) === provider &&
     ptyIncarnationById.get(ptyId) === incarnation
-  const wsl =
-    isCurrent() &&
-    (record
-      ? record.selectionKey.startsWith('wsl:')
-      : provider?.hasProvenWslPty?.(ptyId, incarnation) === true)
+  const wsl = isCurrent() && Boolean(record && record.selectionKey.startsWith('wsl:'))
   return { record, isCurrent, wsl }
 }
 export async function prepareWindowsCodexAccountRestart(args: {
@@ -100,31 +93,21 @@ export async function prepareWindowsCodexAccountRestart(args: {
   ) {
     throw new Error(CODEX_WINDOWS_RESTART_KEPT_RUNNING)
   }
-  const prepareHome = (
-    useSelectedAccount: boolean,
-    accountRestart?: PrepareCodexResumeHomeArgs['accountRestart']
-  ) =>
+  const prepareHome = (useSelectedAccount: boolean) =>
     args.prepareCodexResumeHome({
       launchAgent: 'codex',
       providerSession,
       target: { runtime: 'host' },
       launchEnv: args.launchEnv,
-      useSelectedAccount,
-      ...(accountRestart && { accountRestart })
+      useSelectedAccount
     })
-  const prepared = prepareHome(true, {
-    ptyId: args.replacesPtyId,
-    homeRoute: owner.record?.homeRoute,
-    allowIdlePreStopCheck: windowsFallbackLockProvenPtyIds.has(args.replacesPtyId),
-    stop: async () => {
-      if (!owner.isCurrent()) {
-        throw new Error('terminal_pane_owner_changed')
-      }
-      args.beforeStop?.()
-      windowsFallbackLockProvenPtyIds.delete(args.replacesPtyId)
-      await runStop()
-    }
-  })
+  if (!owner.isCurrent()) {
+    throw new Error('terminal_pane_owner_changed')
+  }
+  args.beforeStop?.()
+  windowsFallbackLockProvenPtyIds.delete(args.replacesPtyId)
+  await runStop()
+  const prepared = prepareHome(true)
   const fallbackOldSession = () => ({ keptOldAccount: true as const, prepared: prepareHome(false) })
   try {
     const resolved = prepared ? await prepared.preparation : null
@@ -134,7 +117,7 @@ export async function prepareWindowsCodexAccountRestart(args: {
       }
       throw new Error(CODEX_WINDOWS_RESTART_KEPT_RUNNING)
     }
-    return { prepared, ...(resolved.windowsRestartKeptOldAccount && { keptOldAccount: true }) }
+    return { prepared }
   } catch (error) {
     if (stopStarted && args.hasStopResult()) {
       return fallbackOldSession()
@@ -148,11 +131,7 @@ export async function stopAgentPaneWithOptionalCodexAccountPrep<Refusal extends 
   ptyController: RuntimePtyController
   useCodexAccountPrep: boolean
   intentionalPtyStops: {
-    mark: (
-      ptyId: string,
-      reason: 'replaced-resume' | 'replaced',
-      inc: string | null
-    ) => (s: boolean) => void
+    mark: (ptyId: string, reason: 'replaced', inc: string | null) => (s: boolean) => void
   }
   pty: { ptyId: string; worktreeId: string; incarnationId?: string | null }
   tabId: string
@@ -202,15 +181,12 @@ export async function stopAgentPaneWithOptionalCodexAccountPrep<Refusal extends 
     })
     const settleStop = args.intentionalPtyStops.mark(
       pty.ptyId,
-      providerSession ? 'replaced-resume' : 'replaced',
+      'replaced',
       pty.incarnationId ?? null
     )
     stopAttempted = true
     try {
-      historyKept =
-        (await ptyController.stopAndWait?.(pty.ptyId, { keepHistory: true }).catch(() => false)) ===
-        true
-      stopped = historyKept || (await ptyController.stopAndWait?.(pty.ptyId)) === true
+      stopped = (await ptyController.stopAndWait?.(pty.ptyId)) === true
     } finally {
       settleStop(stopped)
     }

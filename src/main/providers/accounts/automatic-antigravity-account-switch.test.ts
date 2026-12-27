@@ -13,7 +13,7 @@ import { createAntigravityFileCredentialBackend } from '../../antigravity/native
 import {
   ANTIGRAVITY_CREDENTIAL_CONFLICT,
   markPublishedError
-} from '../../antigravity/native-file-credential-stage'
+} from '../../antigravity/native-file-credential-exchange'
 import { AntigravityKeychainAccessError } from '../../antigravity/native-macos-credentials'
 import { AntigravityAccountService } from '../../antigravity/native-account-service'
 import type {

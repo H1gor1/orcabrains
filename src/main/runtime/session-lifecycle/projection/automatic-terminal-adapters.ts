@@ -4,6 +4,7 @@ import {
   claudeLaunchAccountId,
   type ClaudeHostFolders
 } from '../../../../shared/agent-accounts/claude/claude-pane-account-folder'
+import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import { antigravityQuotaFailure } from '../../../acp/acp-dialects/antigravity-quota-notice'
 import { AGY_HOST_SELECTION } from '../../../antigravity/agy-account-selection'
 import { agyCooldownKey, agyQuotaGroup } from '../../../antigravity/agy-quota-group'
@@ -26,7 +27,18 @@ type RestartedClaudeEntry = {
   session: AgentProviderSessionMetadata
   accountId: string | null | undefined
 }
-type AgyNote = { account: string; conversationId: string | null; exit: () => void; inferred?: true }
+type AgyNote = { account: string; conversationId: string | null; inferred?: true }
+
+const toAgyPane = (
+  t: { pty: RuntimePtyWorktreeRecord; session: AgentProviderSessionMetadata | null },
+  paneKey: string
+): AutomaticSwitchTerminalPane => ({
+  agent: 'antigravity',
+  pty: t.pty,
+  paneKey,
+  session: t.session,
+  ...(!t.session ? { cannotFollow: true } : {})
+})
 
 export type AutomaticTerminalRuntime = {
   readonly ptysById: ReadonlyMap<string, RuntimePtyWorktreeRecord>
@@ -287,12 +299,9 @@ export function createAntigravityAutomaticTerminalAdapter(
         return
       }
       explicitlyNotedPtyIds.add(ptyId)
-      const release = AGY_HOST_SELECTION.track(accountId)
-      const exit = () => (explicitlyNotedPtyIds.delete(ptyId), release())
       rt.agyTerminalNotes.set(ptyId, {
         account: accountId,
-        conversationId: context?.session?.id ?? null,
-        exit
+        conversationId: context?.session?.id ?? null
       })
     }
   }

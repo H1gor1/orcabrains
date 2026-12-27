@@ -27,6 +27,7 @@ import {
 import type { AntigravityUsageReadDeps } from './native-account-usage-reading'
 import {
   AntigravitySelectionSuperseded,
+  createVaultMutationLock,
   type AntigravityAccountLogin,
   commitAntigravityAccountSelection,
   type AntigravityCredentialBackend,

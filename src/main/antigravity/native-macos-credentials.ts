@@ -8,7 +8,7 @@ import {
   type AntigravityNativeCredential
 } from './native-credential-codec'
 import { ANTIGRAVITY_KEYCHAIN_PROMPT_WAIT_MS } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-import { markPublishedError } from './native-file-credential-stage'
+import { markPublishedError } from './native-file-credential-exchange'
 
 function requireMacOS(): void {
   if (process.platform !== 'darwin') {

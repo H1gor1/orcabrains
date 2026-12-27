@@ -21,6 +21,7 @@ export type StoredAntigravityAccount = AntigravityAccountSummary & {
   credentials: string
   /** Last-known successful quota readings cached per runtime target so inactive rows never swap agy's login. */
   usage?: StoredAntigravityUsage[]
+  signedOutAt?: number
 }
 /** agy's login as Orca last read it, keyed by the fingerprint its keychain item had then, so a
  *  later listing can name it without reading the secret, which may raise a keychain dialog. */

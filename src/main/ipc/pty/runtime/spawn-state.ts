@@ -9,6 +9,7 @@ import type { SpawnIntent } from '../../../../shared/terminal/pty/admission/spaw
 import type { IPtyProvider, PtySpawnOptions } from '../../../providers/pty/provider-contract'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import type { CodexPaneHomeRoute } from '../../../codex/configuration/homes/codex-pane-account-registry-types'
+import type { AntigravityTerminalAccountNotice } from '../../../antigravity/native-account-launch'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { ClaudeRuntimeAuthPreparation } from '../../../claude-accounts/runtime-auth/runtime-auth-types'
 import type { StablePaneOwner } from '../pane/stable-owner'
@@ -247,6 +248,7 @@ export function createRuntimePtySpawnState(
     preparedProvisionalExecutionContext: false,
     releaseWorktreeSpawn: undefined,
     reportPtySpawnCommitted: () => {},
+    antigravityAccountNotice: undefined,
     preSpawnHiddenMarkId: null
   }
 }
