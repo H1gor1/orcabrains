@@ -40,7 +40,12 @@ export abstract class OrcaRuntimeWithRestartAgentPaneInPlace extends OrcaRuntime
    *  runs `session` and should move. A null `providerSession` starts the agent afresh. */
   async restartAgentPaneInPlace(
     ptyId: string,
-    session: { agent: TuiAgent; providerSession: AgentProviderSessionMetadata | null },
+    session: {
+      agent: TuiAgent
+      providerSession: AgentProviderSessionMetadata | null
+      followupPrompt?: string
+      alreadyAtRest?: boolean
+    },
     stillCurrent: () => boolean | Promise<boolean> = () => true,
     beforeStop: (current: RuntimePtyWorktreeRecord) => boolean = () => true
   ): Promise<AgentPaneRestartResult> {
@@ -190,6 +195,9 @@ export abstract class OrcaRuntimeWithRestartAgentPaneInPlace extends OrcaRuntime
         if (!stopped) {
           return refuse('stop_failed')
         }
+        if (session.alreadyAtRest) {
+          this.terminalWorkerRestartResume.skipContinueForHeldPane(ownPaneKey)
+        }
         // The saved binding still names the stopped terminal, which the create would try to reattach.
         const released = await retireReplacedPaneBinding(this.store, {
           ptyId,
@@ -207,6 +215,17 @@ export abstract class OrcaRuntimeWithRestartAgentPaneInPlace extends OrcaRuntime
             command: resume.command,
             env: resume.env,
             startupCommandDelivery: resume.startupCommandDelivery,
+            ...(session.followupPrompt
+              ? {
+                  startupFollowup: {
+                    agent: session.agent,
+                    prompt: session.followupPrompt,
+                    onFailed: () => {
+                      this.terminalWorkerRestartResume.reportRestingPane(ownPaneKey)
+                    }
+                  }
+                }
+              : {}),
             launchConfig: resume.launchConfig,
             launchAgent: resume.launchAgent,
             launchRuntime: resume.launchRuntime,

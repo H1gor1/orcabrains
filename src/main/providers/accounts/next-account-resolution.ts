@@ -14,14 +14,17 @@ import type {
   CodexManagedAccount
 } from '../../../shared/agent-accounts/managed-account-types'
 import { getObservedAccountUsage } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
-import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
 import { memoizeStringResult } from '../../../shared/collections/string-result-cache'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { readPausedAccountIds } from '../../../shared/settings/paused-accounts'
 import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
-import { canonicalPath, readRecoveryHistory } from './account-recovery-history'
+import {
+  canonicalPath,
+  readRecoveryHistory,
+  type RecoveryHistorySubject
+} from './account-recovery-history'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import {
   STALE_THRESHOLD_MS,
@@ -70,8 +73,12 @@ function freshAccountReading(
   return reading && now - reading.updatedAt <= STALE_THRESHOLD_MS ? reading : null
 }
 
-const recoveryModelWindow = (chats: readonly { record: AgentSessionRecord }[]) =>
-  chats.some(({ record }) => /^(?:claude-)?fable(?:-|$)/i.test(record.options?.model ?? ''))
+const recoveryModelWindow = (chats: readonly RecoveryHistorySubject[]) =>
+  chats.some((entry) =>
+    /^(?:claude-)?fable(?:-|$)/i.test(
+      entry.record?.options?.model ?? ('model' in entry ? (entry.model ?? '') : '')
+    )
+  )
     ? 'fableWeekly'
     : undefined
 
@@ -97,7 +104,7 @@ export async function resolveNextHostAccount(input: {
   cooldowns: Readonly<Record<string, number>> | undefined
   launchEnv: NodeJS.ProcessEnv
   activeAccount: { id: string | null; home: string; coveredBySystemDefault?: boolean }
-  affectedChats: readonly { record: AgentSessionRecord; transcriptPath?: string }[]
+  affectedChats: readonly RecoveryHistorySubject[]
   now: number
   assertCurrent?: () => void
   verifyAccount?: (

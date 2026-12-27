@@ -80,14 +80,16 @@ export async function switchAntigravityAfterLimit(
   }
   const handled = readAutomaticAccountSwitchHandledCuts(settings, 'antigravity')
   const eligibleCuts = input.cuts.flatMap((trigger) => {
-    const parsed = parseEligibleAgySwitchCut(trigger, after, now, handled, {
-      cutId: automaticSwitchCutIdentity(trigger.id, trigger.cut),
-      isCurrent: input.isCurrent,
-      source:
-        trigger.onward?.accountId ??
-        usageLimitCutLaunch(trigger.record.launchedAccount, trigger.cut.fence).accountId,
-      sameHome: sameAccountHome(trigger.home, trigger.record.accountHome)
-    })
+    const parsed = trigger.record
+      ? parseEligibleAgySwitchCut({ ...trigger, record: trigger.record }, after, now, handled, {
+          cutId: automaticSwitchCutIdentity(trigger.id, trigger.cut),
+          isCurrent: input.isCurrent,
+          source:
+            trigger.onward?.accountId ??
+            usageLimitCutLaunch(trigger.record.launchedAccount, trigger.cut.fence).accountId,
+          sameHome: sameAccountHome(trigger.home, trigger.record.accountHome)
+        })
+      : null
     return parsed ? [parsed] : []
   })
   const service = eligibleCuts.length
@@ -101,10 +103,8 @@ export async function switchAntigravityAfterLimit(
   if (!service || !(await service.automaticSelectionReady()) || !sameSettings()) {
     return undefined
   }
-  const [signIn, environmentRevision] = [
-    antigravityChatSignIn.get().revision,
-    hostShellEnvironmentRevision()
-  ]
+  const signIn = antigravityChatSignIn.get().revision
+  const environmentRevision = hostShellEnvironmentRevision()
   const hostTarget = { runtime: 'host' as const, wslDistro: null }
 
   const stillValid = () =>
@@ -175,14 +175,14 @@ export async function switchAntigravityAfterLimit(
       accountHome: home,
       launchEnv: env
     })
-    const transcript = store
-      ? await ANTIGRAVITY_TRANSCRIPT_IMPORT.findTranscript({
-          providerSessionId: handle.nativeId,
-          store,
-          launchEnv: env,
-          workspaceCwd: ''
-        })
-      : null
+    const transcript =
+      store &&
+      (await ANTIGRAVITY_TRANSCRIPT_IMPORT.findTranscript({
+        providerSessionId: handle.nativeId,
+        store,
+        launchEnv: env,
+        workspaceCwd: ''
+      }))
     if (!stillValid()) {
       return undefined
     }
