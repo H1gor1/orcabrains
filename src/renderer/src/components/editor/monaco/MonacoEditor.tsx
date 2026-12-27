@@ -45,6 +45,7 @@ import { MonacoGitGutterPopover } from './MonacoGitGutterPopover'
 import { useMonacoGitGutter } from './use-monaco-git-gutter'
 import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
 import { useMonacoProjectESLint } from './use-monaco-project-eslint'
+import { useMonacoNavigationContext } from '../commands/use-editor-navigation-context'
 
 type MonacoEditorProps = {
   fileId: string
@@ -164,6 +165,7 @@ export default function MonacoEditor({
   })
   useEditorModelRekeyCarry(fileId, modelUri)
   useNewModelLineEnding(mountedEditor, modelUri, fileId, language)
+  useMonacoNavigationContext(mountedEditor, modelUri, worktreeId, filePath, relativePath)
   const estimatedAutoHeight = useMemo(() => {
     if (!autoHeight) {
       return null

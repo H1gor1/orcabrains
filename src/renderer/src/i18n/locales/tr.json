@@ -26776,7 +26776,9 @@
       "tabNewBrowserSplitRight": "Sağdaki yeni bölmede tarayıcı sekmesi aç",
       "5468defe61": "Tüm projeleri daralt veya genişlet",
       "botItemBack": "Öğelere dön",
-      "pageSearch": "Bu sayfada ara"
+      "pageSearch": "Bu sayfada ara",
+      "editorNavigateBack": "Geri git",
+      "editorNavigateForward": "İleri git"
     },
     "group": {
       "global": "Genel",

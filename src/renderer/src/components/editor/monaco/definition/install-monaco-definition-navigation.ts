@@ -3,8 +3,13 @@ import { useAppStore } from '@/store/index'
 import { getEditorModelOwnerKey } from '../../model-lifetime/identity/editor-model-owner'
 import { toEditorModelUri } from '../../model-lifetime/identity/editor-model-uri'
 import { requestJavaDefinitions, warmJavaDefinitions } from './java-definition-client'
+import { createJavaSymbolAndHoverProviders } from './java-symbol-hover-providers'
 import { acquireDefinitionProject, readDefinitionFiles } from './monaco-definition-files'
 import { openDefinition } from './open-monaco-definition-target'
+import {
+  buildEditorOriginLocation,
+  openSameFileNavigationJump
+} from '@/lib/editor/navigation/monaco-navigation-history-controller'
 import { MAX_DEFINITION_FILE_LENGTH } from './typescript-definition-protocol'
 import { requestTypeScriptDefinitions } from './typescript-definition-worker-client'
 
@@ -13,7 +18,11 @@ const PEEK_DEFINITION_ACTION = 'editor.action.peekDefinition'
 const MAX_PREVIEW_MODELS = 16
 let nextProviderId = 0
 
-type Provider = Monaco.languages.DefinitionProvider & Monaco.languages.ReferenceProvider
+type Provider = Monaco.languages.DefinitionProvider &
+  Monaco.languages.ReferenceProvider & {
+    provideDocumentSymbols?: Monaco.languages.DocumentSymbolProvider['provideDocumentSymbols']
+    provideHover?: Monaco.languages.HoverProvider['provideHover']
+  }
 const providers = new WeakMap<Monaco.editor.ITextModel, Map<Monaco.editor.ICodeEditor, Provider>>()
 const editorScopes = new WeakMap<
   Monaco.editor.ICodeEditor,
@@ -173,7 +182,8 @@ export function installMonacoDefinitionNavigation(
   }
   const provider: Provider = {
     provideDefinition: (model, position, token) => lookup(model, position, token),
-    provideReferences: (model, position, _context, token) => lookup(model, position, token, true)
+    provideReferences: (model, position, _context, token) => lookup(model, position, token, true),
+    ...(language === 'java' ? createJavaSymbolAndHoverProviders(fileId, () => disposed) : {})
   }
   const modelProviders =
     providers.get(sourceModel) ?? new Map<Monaco.editor.ICodeEditor, Provider>()
@@ -203,6 +213,18 @@ export function installMonacoDefinitionNavigation(
       provideReferences: (model, position, context, token) =>
         selectProvider(model)?.provideReferences(model, position, context, token)
     })
+  const documentSymbols =
+    language === 'java' &&
+    monaco.languages.registerDocumentSymbolProvider(selector, {
+      provideDocumentSymbols: (model, token) =>
+        selectProvider(model)?.provideDocumentSymbols?.(model, token) ?? []
+    })
+  const hover =
+    language === 'java' &&
+    monaco.languages.registerHoverProvider(selector, {
+      provideHover: (model, position, token) =>
+        selectProvider(model)?.provideHover?.(model, position, token) ?? null
+    })
   const alternativeDefinitionCommand = codeEditor.getOption(
     monaco.editor.EditorOption.gotoLocation
   ).alternativeDefinitionCommand
@@ -219,9 +241,15 @@ export function installMonacoDefinitionNavigation(
   })
   const opener = monaco.editor.registerEditorOpener({
     openCodeEditor(source, resource, location) {
+      if (source.getModel() !== sourceModel || !location) {
+        return false
+      }
+      if (resource.toString() === sourceModel.uri.toString()) {
+        return openSameFileNavigationJump(source, location)
+      }
       const destination = destinations.get(resource.toString())
       const scope = editorScopes.get(source)
-      if (!destination || !location || !scope || source.getModel() !== sourceModel) {
+      if (!destination || !scope) {
         return false
       }
       if (sourceModel.getVersionId() !== destination.sourceVersion) {
@@ -233,7 +261,13 @@ export function installMonacoDefinitionNavigation(
           source.trigger('orca', PEEK_DEFINITION_ACTION, undefined)
           return true
         }
-        return openDefinition(destination, scope.worktreeId, scope.viewStateId, location)
+        return openDefinition(
+          destination,
+          scope.worktreeId,
+          scope.viewStateId,
+          location,
+          buildEditorOriginLocation(source)
+        )
       } catch {
         return false
       }
@@ -249,6 +283,12 @@ export function installMonacoDefinitionNavigation(
       if (references) {
         references.dispose()
         codeEditor.updateOptions({ gotoLocation: { alternativeDefinitionCommand } })
+      }
+      if (documentSymbols) {
+        documentSymbols.dispose()
+      }
+      if (hover) {
+        hover.dispose()
       }
       modelProviders.delete(codeEditor)
       for (const preview of previews.values()) {
