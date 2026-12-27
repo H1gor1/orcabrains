@@ -7,6 +7,10 @@ import { buildRuntimePtySpawnOptions } from './spawn-options'
 import { commitRuntimePtySpawn } from './spawn-commit'
 import { createRuntimePtySpawnState, type RuntimePtySpawnArgs } from './spawn-state'
 import {
+  rememberWindowsFallbackLockProvenPty,
+  takeRuntimeWindowsFallbackSpawn
+} from '../host-env/codex-restart-runtime'
+import {
   commitRuntimeSpawnHiddenDelivery,
   markRuntimeSpawnHiddenBeforeSpawn,
   releaseRuntimeSpawnPreSpawnHiddenMark
@@ -33,6 +37,8 @@ export async function spawnPtyFromRuntimeController(
       suppressRefusedLaunch: () => {
         ctx.launchCommand = undefined
         ctx.env = ctx.spawnOptions.env
+        ctx.antigravityLaunchAccountId = undefined
+        ctx.antigravityLaunchSelectionRevision = undefined
       },
       paneKey: ctx.spawnIdentityPaneKey,
       preAllocatedHandle: args.preAllocatedHandle,
@@ -58,6 +64,9 @@ export async function spawnPtyFromRuntimeController(
     adoption: () => ({ completed: args.adoptedStablePane })
   })
   const result = requireAcceptedSpawn(outcome)
+  if (takeRuntimeWindowsFallbackSpawn(ctx) && result.id) {
+    rememberWindowsFallbackLockProvenPty(result.id)
+  }
   let stablePaneOwner = result.stablePaneOwner
   if (outcome.owner && args.worktreeId) {
     const handle = stablePaneOwner?.handle ?? outcome.owner.handle ?? args.preAllocatedHandle

@@ -23,6 +23,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { resolveWorktreeLaunchHost } from '../../workspaces/catalog/worktree-launch-host-repo'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import type { TerminalCreateOptions } from './terminal-create-options'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 
 export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRuntimeWithCreateAgentSession {
@@ -180,6 +181,21 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
     }
   }
 
+  protected deliverTerminalStartupFollowup(
+    terminal: RuntimeTerminalCreate,
+    opts: TerminalCreateOptions,
+    adoptedStablePane: boolean
+  ): RuntimeTerminalCreate {
+    return deliverTerminalStartupFollowup(
+      {
+        deliverStartupFollowup: this.deliverStartupFollowup.bind(this),
+        readLastTypedInputAt: (ptyId) => this.terminalRunFacts?.readLastTypedInputAt(ptyId) ?? null
+      },
+      terminal,
+      opts,
+      adoptedStablePane
+    )
+  }
   async launchAgentTerminal(
     worktreeSelector: string,
     opts: {
@@ -245,4 +261,44 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
   dedupeWorktreeCreate<T>(options: WorktreeCreateDedupeOptions, run: () => Promise<T>): Promise<T> {
     return this.worktreeCreateIdempotency.run(options, run)
   }
+}
+
+export function deliverTerminalStartupFollowup<
+  T extends Pick<RuntimeTerminalCreate, 'handle' | 'ptyId'>
+>(
+  deps: {
+    deliverStartupFollowup: (
+      handle: string,
+      followup: NonNullable<TerminalCreateOptions['startupFollowup']>,
+      opts?: {
+        terminalCreation?: Pick<RuntimeTerminalCreate, 'handle' | 'ptyId'>
+        assertBeforePromptWrite?: () => void
+        signal?: AbortSignal
+      }
+    ) => Promise<boolean>
+    readLastTypedInputAt?: (ptyId: string) => number | null
+  },
+  terminal: T,
+  opts: Pick<TerminalCreateOptions, 'startupFollowup' | 'signal'>,
+  adoptedStablePane: boolean
+): T {
+  const followup = opts.startupFollowup
+  if (adoptedStablePane) {
+    followup?.onSettled?.(false)
+  } else if (followup) {
+    // Never submit a terminal draft the user typed before the automatic continuation fires.
+    const assertBeforePromptWrite = () => {
+      if (terminal.ptyId && (deps.readLastTypedInputAt?.(terminal.ptyId) ?? null) !== null) {
+        throw new Error('pane_restart_input_held')
+      }
+    }
+    void deps
+      .deliverStartupFollowup(terminal.handle, followup, {
+        terminalCreation: terminal,
+        assertBeforePromptWrite,
+        ...(opts.signal ? { signal: opts.signal } : {})
+      })
+      .then(followup.onSettled)
+  }
+  return terminal
 }

@@ -1,4 +1,6 @@
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type { UsageLimitAccountSwitching } from '../recovery/structured-agent-session-usage-limit-account-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { WorkerDockPresence } from '../../../../shared/agent-session/background-tasks/agent-session-background-task-wire'
 import type {
   AgentModelCatalogSource,
@@ -215,10 +217,11 @@ export type StructuredAgentSessionHostDeps = {
   canSwitchAntigravityAccount?: (record: AgentSessionRecord) => Promise<boolean>
   now?: () => number
   idleSweep?: Pick<StructuredAgentSessionIdleSweepDeps, 'intervalMs' | 'idleMs'>
-  usageLimitAutoContinue?: {
+  usageLimitAutoContinue?: UsageLimitAccountSwitching & {
     isEnabled: () => boolean
+    isAccountSwitchingEnabled?: () => boolean
     subscribe: (changed: () => void) => () => void
-    isWorkspaceAsleep: (workspaceId: string) => boolean
+    isWorkspaceAsleep: (workspaceId: string, hostId?: ExecutionHostId) => boolean
     /** The hold scope of a launch at `home` and its polled usage; undefined when it can't hold. */
     accountUsage?: (
       provider: AgentSessionRecord['provider'],
@@ -245,6 +248,12 @@ export type StructuredAgentSessionHostDeps = {
     subscribeAccounts?: (changed: () => void) => () => void
     /** Called when the set of providers with an open usage-limited chat changes. */
     setUsageLimitedProviders?: (providers: ReadonlySet<AgentSessionRecord['provider']>) => void
+    /** Earliest reset among other cooling-down accounts when switching is on. */
+    earliestSwitchResetAt?: (r: AgentSessionRecord, now: number, at?: number) => number | undefined
+    /** Whether automatic account switching is currently enabled on this host. */
+    isAutomaticAccountSwitchingOn?: () => boolean
+    /** Lowers a provider's switch floor if needed so the user's explicit switch pick covers this cut. */
+    allowSwitchForCut?: (provider: string | undefined, turnEndedAt?: number) => void
   }
   assertQueuedMessageAllowed?: (sessionId: string, messageId: string) => void
   startupLimits?: Partial<StructuredAgentSessionStartupLimits>

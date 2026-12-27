@@ -194,10 +194,11 @@ export async function retireOutgrownStructuredAgentSessionChild(
               : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
                 ? 'tools'
                 : null
+  const spentAccount = reason === 'usage-limit' || reason === 'signed-out'
   if (
     reason === null ||
     structuredAgentSessionChildHasOpenWork(deps.work, await deps.work.currentWork()) ||
-    owesWakeUp(facts.newestTurnCompletedAt, deps.work.childWork())
+    (!spentAccount && owesWakeUp(facts.newestTurnCompletedAt, deps.work.childWork()))
   ) {
     return
   }

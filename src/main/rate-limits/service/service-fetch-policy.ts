@@ -64,6 +64,18 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
     this.providerUsageGate.abort(provider)
   }
 
+  protected isCurrentInactiveClaudeAccount(accountId: string): boolean {
+    return (this.inactiveClaudeAccountsResolver?.() ?? []).some(
+      (account) => account.id === accountId
+    )
+  }
+
+  protected isCurrentInactiveCodexAccount(accountId: string): boolean {
+    return (this.inactiveCodexAccountsResolver?.() ?? []).some(
+      (account) => account.id === accountId
+    )
+  }
+
   protected claudeUsageFetchSignal(signal: AbortSignal): AbortSignal {
     return AbortSignal.any([
       signal,

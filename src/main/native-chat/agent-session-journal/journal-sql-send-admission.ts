@@ -8,7 +8,7 @@ import { journalDomainLinkedInputs } from './journal-domain-input-populations'
 import { journalDomainQueueRow } from './journal-domain-queue-rows'
 import { nextJournalDomainQueueCard } from './journal-domain-submission-consume'
 import { readJournalDomainQueuePauseContext } from './journal-domain-queue-pauses'
-import { readJournalSqlUsageLimitCut } from './journal-sql-status-cuts'
+import { readJournalSqlSweepCut } from './journal-sql-signed-out-continue'
 import { failureHoldsMail } from './queued-messages/queued-message-pause'
 import { applyJournalDomainSubmission } from './journal-domain-submission-admission'
 import { applyJournalDomainQueueCommand } from './journal-domain-queue-command'
@@ -181,7 +181,7 @@ export function applyJournalSqlSendAdmission(
   if (
     operation.continuationOfTurnItemId !== undefined &&
     (queue ||
-      readJournalSqlUsageLimitCut(eligibility.context)?.turnItemId !==
+      readJournalSqlSweepCut(eligibility.context)?.turnItemId !==
         operation.continuationOfTurnItemId)
   ) {
     return superseded()

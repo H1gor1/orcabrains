@@ -11,8 +11,6 @@ import {
 } from '../../../shared/agent-accounts/managed-account-display-names'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { claudeStateFile, readClaudeFolderLogin } from '../sign-in/claude-account-folder'
-import { readClaudeOAuthCredentials } from '../../rate-limits/providers/claude/claude-oauth-credentials'
-import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
 import { savedWslClaudeAccountHome } from '../profiles/wsl/claude-profile-wsl-paths'
 import type { ClaudeRuntimeAuthService } from '../runtime-auth-service'
 import {
@@ -28,6 +26,7 @@ import {
 } from './runtime-selection'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import {
+  accountHoldsNoLogin,
   claudeSelectionApplier,
   type ClaudeSelectionOutcome
 } from './claude-account-selection-sync'
@@ -44,6 +43,7 @@ export type ClaudeAccountSettings = Pick<
   | 'activeClaudeManagedAccountId'
   | 'activeClaudeManagedAccountIdsByRuntime'
   | 'managedAccountDisplayNames'
+  | 'automaticAccountSwitchFloors'
 >
 
 export type ClaudeAccountStore = {
@@ -229,7 +229,8 @@ export class ClaudeAccountSelection {
 
   async select(
     accountId: string | null,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    beforeCommit?: () => void
   ): Promise<ClaudeRateLimitAccountsState> {
     let effectiveTarget = target
     if (accountId !== null) {
@@ -247,15 +248,13 @@ export class ClaudeAccountSelection {
       }
       // CLI and paired clients bypass the renderer's sign-in check. An identity file alone can't
       // start Claude, and chats follow the selection on their next start.
-      const summary = this.summarize(account)
-      if (
-        summary.needsSignIn ||
-        (summary.home && !summary.runsOnSystemDefault && (await accountHoldsNoLogin(summary.home)))
-      ) {
+      const { needsSignIn, home, runsOnSystemDefault } = this.summarize(account)
+      if (needsSignIn || (home && !runsOnSystemDefault && (await accountHoldsNoLogin(home)))) {
         throw new Error(CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE)
       }
       effectiveTarget = accountTarget
     }
+    beforeCommit?.()
     const previous = this.store.getSettings()
     const outgoingAccountId = getSelectedClaudeAccountIdForTarget(previous, effectiveTarget)
     const nextSelection = setSelectedClaudeAccountIdForTarget(
@@ -272,7 +271,8 @@ export class ClaudeAccountSelection {
     // Keep System default's last reading on its row, as an outgoing saved account's is kept.
     this.refreshUsage(
       outgoingAccountId ?? hostSystemDefaultUsageId('claude', effectiveTarget),
-      effectiveTarget
+      effectiveTarget,
+      beforeCommit ? { skipFetch: true } : undefined
     )
     return this.list()
   }
@@ -280,13 +280,12 @@ export class ClaudeAccountSelection {
   /** Usage failures must not undo account changes. */
   refreshUsage(
     outgoingAccountId: string | null | undefined,
-    target: ClaudeAccountSelectionTarget | undefined
+    target: ClaudeAccountSelectionTarget | undefined,
+    options?: { skipFetch?: boolean }
   ): void {
     void this.rateLimits
-      .refreshForClaudeAccountChange(outgoingAccountId ?? undefined, target)
-      .catch((error: unknown) =>
-        console.warn('[claude-accounts] Usage unavailable after account change:', error)
-      )
+      .refreshForClaudeAccountChange(outgoingAccountId ?? undefined, target, options)
+      .catch((error: unknown) => console.warn('[claude-accounts] Usage unavailable:', error))
   }
 
   findAccount(accountId: string): ClaudeManagedAccount | undefined {
@@ -320,17 +319,4 @@ export class ClaudeAccountSelection {
       })
     }
   }
-}
-
-/** The read usage already makes for this account; an unreadable store is no answer. */
-async function accountHoldsNoLogin(home: string): Promise<boolean> {
-  // Claude then keeps every login elsewhere, so an empty account folder proves nothing.
-  if ((await resolveLoginShellEnvironment()).CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined) {
-    return false
-  }
-  const login = await readClaudeOAuthCredentials({
-    credentialsFileConfigDir: home,
-    keychainConfigDir: home
-  })
-  return !login.token && !login.hasRefreshableCredentials && !login.unavailable
 }

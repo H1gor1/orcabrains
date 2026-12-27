@@ -15,7 +15,7 @@ import { observeWorker } from './worker-presence-report'
 import { readWorkerPresence } from '../../db/worker-presence/worker-presence-store'
 import { redactFailure } from './worker-turn-stop-wording'
 import { presenceReportId, type WorkerTurnStopReportDeps } from './worker-turn-stop-report'
-import { readChatWorkerUsageLimit } from './chat-worker-usage-limit-read'
+import { readChatWorkerUsageLimitAfterSwitch } from './chat-worker-usage-limit-read'
 import { parsePayload } from './chat-worker-usage-limit-stall-report'
 import { dispatchReportMailbox } from '../reports/dispatch-report-mailbox'
 import { BACKGROUND_WAKE_SENDER } from '../../../../../shared/orchestration/mailbox/background-wake-sender'
@@ -158,8 +158,11 @@ export async function escalateChatWorkerError(
     const detail = error.detail && redactFailure(error.detail)
     const limit =
       kind === 'usageLimitReached' && request.kind === 'turn'
-        ? await readChatWorkerUsageLimit(request.sessionId, request.id)
+        ? await readChatWorkerUsageLimitAfterSwitch(request.sessionId, request.id)
         : null
+    if (limit === 'moved') {
+      return
+    }
     // A worker an earlier Orca started that can't come back after the restart: nothing runs it, and each
     // mail would only fail the same restart again, so the Dispatch fails once and its Task can start
     // again. Unknown liveness is no proof, and a worker of this Orca, or a chat assigned a Task directly

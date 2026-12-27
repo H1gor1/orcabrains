@@ -11,8 +11,7 @@ import {
 } from './native-windows-token-decode'
 import {
   createAntigravityFileCredentialBackend,
-  isAntigravityContainerOrWslHost,
-  isAntigravityFileStorageHost
+  forcesAntigravityFileStore
 } from './native-file-credentials'
 import type { AntigravityCredentialBackend } from './native-account-service'
 
@@ -122,10 +121,7 @@ export async function writeAntigravityWindowsCredential(contents: string, target
 }
 
 export function isAntigravityWindowsFileHost(env: NodeJS.ProcessEnv): boolean {
-  const folded = Object.fromEntries(
-    Object.entries(env).map(([key, value]) => [key.toUpperCase(), value])
-  )
-  return isAntigravityFileStorageHost(folded) || isAntigravityContainerOrWslHost()
+  return forcesAntigravityFileStore(env, 'win32')
 }
 
 export function createAntigravityWindowsCredentialBackend(
@@ -163,11 +159,12 @@ export function createAntigravityWindowsCredentialBackend(
     return { current, file: current !== null }
   }
   return {
+    automaticSelection: () => Promise.resolve(true),
     parse: parseAntigravityWindowsSnapshot,
     async read() {
       return (await effective()).current
     },
-    async write(contents, expected) {
+    async write(contents, expected, beforeWrite) {
       parseAntigravityWindowsSnapshot(contents)
       const route = await effective()
       if ((route.current?.contents ?? null) !== expected) {
@@ -175,7 +172,12 @@ export function createAntigravityWindowsCredentialBackend(
           'The native Antigravity credential changed during selection; refresh before retrying.'
         )
       }
-      await (route.file ? file.write(contents, expected) : writeNative(contents, nativeTarget))
+      if (route.file) {
+        await file.write(contents, expected, beforeWrite)
+      } else {
+        beforeWrite?.()
+        writeNative(contents, nativeTarget)
+      }
       if ((await effective()).current?.contents !== contents) {
         throw new Error('The Antigravity Windows credential update could not be verified.')
       }

@@ -310,8 +310,7 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   }
 
   acknowledgeSessionRelease = (sessionId: string): void => {
-    const session = this.children.sessions.get(sessionId)
-    if (session?.ended) {
+    if (this.children.sessions.get(sessionId)?.ended) {
       this.children.sessions.delete(sessionId)
     }
   }

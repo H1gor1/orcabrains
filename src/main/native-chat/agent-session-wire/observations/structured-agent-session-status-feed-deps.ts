@@ -1,3 +1,4 @@
+import type { structuredAgentSessionStatusSummary } from './structured-agent-session-status-summary'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type {
@@ -51,6 +52,8 @@ export type StructuredAgentSessionStatusFeedDeps = {
     id: string,
     cut: HostUsageLimitCut | null
   ) => AgentSessionStatusSummary['usageLimitContinue']
+  /** True while automatic account switching holds a usage-limit end (pending or moved). */
+  switchHoldsEnd?: (id: string, cut: HostUsageLimitCut | null) => boolean | 'pending' | 'moved'
   /** Absent: the running child applies the mode it launched with. */
   runningPermissionMode?: (sessionId: string) => string | undefined
   now: () => number
@@ -139,6 +142,60 @@ export function notifyStructuredStatusObservers(
       error
     })
   }
+}
+
+export function resolveSwitchHeldStatusSummary(
+  deps: Pick<
+    StructuredAgentSessionStatusFeedDeps,
+    | 'switchHoldsEnd'
+    | 'readUsageLimitContinue'
+    | 'starting'
+    | 'runningPermissionMode'
+    | 'namingFailure'
+    | 'now'
+  >,
+  sessionId: string,
+  session: StatusFeedSession,
+  projection: {
+    usageLimitCut: Parameters<
+      NonNullable<StructuredAgentSessionStatusFeedDeps['readUsageLimitContinue']>
+    >[1]
+    lastActivityAt: number
+    state: Parameters<typeof structuredAgentSessionStatusSummary>[0]['state']
+    stopping: boolean
+  },
+  record: ReturnType<StructuredAgentSessionStatusFeedDeps['getConversation']>,
+  childWork: Parameters<typeof structuredAgentSessionStatusSummary>[0]['childWork'],
+  buildSummary: typeof structuredAgentSessionStatusSummary
+) {
+  const switchHold = deps.switchHoldsEnd?.(sessionId, projection.usageLimitCut) ?? false
+  const pendingSwitch = switchHold === 'pending' || switchHold === true
+  const usageLimitContinue = pendingSwitch
+    ? undefined
+    : deps.readUsageLimitContinue?.(sessionId, projection.usageLimitCut)
+  const switchHeld =
+    pendingSwitch ||
+    (switchHold === 'moved' &&
+      usageLimitContinue?.state === 'scheduled' &&
+      usageLimitContinue.limitedAccount === undefined &&
+      (usageLimitContinue.continueAt ?? usageLimitContinue.resetsAt) <= deps.now())
+  const rawSummary = buildSummary({
+    sessionId,
+    session,
+    starting: deps.starting?.(sessionId),
+    lastActivityAt: projection.lastActivityAt,
+    record,
+    state: projection.state,
+    stopping: projection.stopping,
+    usageLimitContinue: switchHeld ? undefined : usageLimitContinue,
+    runningPermissionMode: deps.runningPermissionMode?.(sessionId),
+    childWork,
+    namingFailure: deps.namingFailure?.(sessionId),
+    now: deps.now
+  })
+  return switchHeld && rawSummary.status === 'idle'
+    ? { ...rawSummary, status: 'working' as const, turnOutcome: undefined }
+    : rawSummary
 }
 
 export function notifyStructuredStatusPublication(

@@ -6,9 +6,14 @@ import { writeCredentialFileAtomic } from '../credentials/integration-credential
 import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/windows-credential-file-io'
 import { parseAntigravityNativeCredential } from './native-credential-codec'
 import type { AntigravityCredentialBackend } from './native-account-service'
+import { envValue } from './antigravity-chat-credential'
+import {
+  ANTIGRAVITY_CREDENTIAL_CONFLICT,
+  exchangeAntigravityCredential,
+  supportsAntigravityCredentialExchange
+} from './native-file-credential-exchange'
 
-const CONFLICT =
-  'The native Antigravity credential changed during selection; refresh before retrying.'
+const CONFLICT = ANTIGRAVITY_CREDENTIAL_CONFLICT
 
 const sessionBusAddressMissing = (env: NodeJS.ProcessEnv): boolean =>
   ['', 'none:', 'disabled:'].includes(env.DBUS_SESSION_BUS_ADDRESS ?? '')
@@ -35,12 +40,7 @@ export async function antigravityUsesFileStoreAsync(env: NodeJS.ProcessEnv): Pro
   if (process.platform !== 'linux') {
     return false
   }
-  if (
-    await stat(DOCKER_MARKER).then(
-      () => true,
-      () => false
-    )
-  ) {
+  if (await stat(DOCKER_MARKER).catch(() => null)) {
     return true
   }
   const texts = await Promise.all(
@@ -50,24 +50,28 @@ export async function antigravityUsesFileStoreAsync(env: NodeJS.ProcessEnv): Pro
 }
 
 /** agy keeps its login in a file, not a keyring, in a remote or WSL session. */
-export function forcesAntigravityFileStore(env: NodeJS.ProcessEnv): boolean {
+export function forcesAntigravityFileStore(
+  env: NodeJS.ProcessEnv,
+  platform?: NodeJS.Platform
+): boolean {
   return ['SSH_TTY', 'SSH_CLIENT', 'SSH_CONNECTION', 'WSL_DISTRO_NAME', 'WSL_INTEROP'].some(
-    (name) => Boolean(env[name])
+    (name) => Boolean(platform ? envValue(env, name, platform) : env[name])
   )
 }
 
 /** `isAntigravityFileStorageHost` without blocking. */
-export async function isAntigravityFileStorageHostAsync(env: NodeJS.ProcessEnv): Promise<boolean> {
-  if (forcesAntigravityFileStore(env)) {
-    return true
-  }
+export async function isAntigravityFileStorageHostAsync(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform
+): Promise<boolean> {
   return (
-    process.platform === 'linux' &&
-    sessionBusAddressMissing(env) &&
-    stat(sessionBusSocket()).then(
-      (bus) => !bus.isSocket(),
-      () => true
-    )
+    forcesAntigravityFileStore(env, platform) ||
+    (platform === 'linux' &&
+      sessionBusAddressMissing(env) &&
+      stat(sessionBusSocket()).then(
+        (bus) => !bus.isSocket(),
+        () => true
+      ))
   )
 }
 
@@ -85,17 +89,16 @@ const CONTAINER_OR_WSL_MARKERS = [
 ] as const
 
 export function isAntigravityContainerOrWslHost(): boolean {
-  if (existsSync(DOCKER_MARKER)) {
-    return true
-  }
-  for (const [path, pattern] of CONTAINER_OR_WSL_MARKERS) {
-    try {
-      if (pattern.test(readFileSync(path, 'utf8'))) {
-        return true
+  return (
+    existsSync(DOCKER_MARKER) ||
+    CONTAINER_OR_WSL_MARKERS.some(([path, pattern]) => {
+      try {
+        return pattern.test(readFileSync(path, 'utf8'))
+      } catch {
+        return false
       }
-    } catch {}
-  }
-  return false
+    })
+  )
 }
 
 export async function readAntigravityCredentialFile(path: string): Promise<string | null> {
@@ -136,15 +139,30 @@ export function createAntigravityFileCredentialBackend(
     }
   }
   return {
+    automaticSelection: async () => true,
     read: () => inCredentialFileOrder(`${path}.mutation`, read),
-    async write(contents, expected) {
+    async write(contents, expected, beforeWrite) {
       return inCredentialFileOrder(`${path}.mutation`, async () => {
         parseCredential(contents)
         if ((await read())?.contents !== (expected ?? undefined)) {
           throw new Error(CONFLICT)
         }
+        if (
+          beforeWrite &&
+          process.platform === 'linux' &&
+          (await supportsAntigravityCredentialExchange())
+        ) {
+          return exchangeAntigravityCredential(
+            path,
+            contents,
+            expected,
+            beforeWrite,
+            readAntigravityCredentialFile
+          )
+        }
         try {
           await mkdir(dirname(path), { recursive: true, mode: 0o700 })
+          beforeWrite?.()
           await writeCredentialFileAtomic(path, Buffer.from(contents, 'utf8'), undefined, true)
         } catch (error) {
           if (process.platform === 'win32') {
