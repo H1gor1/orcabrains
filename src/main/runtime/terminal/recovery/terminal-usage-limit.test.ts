@@ -20,7 +20,7 @@ import {
   type AutomaticTerminalRuntime
 } from '../../session-lifecycle/projection/automatic-terminal-adapters'
 import { createCodexAutomaticTerminalAdapter } from '../../session-lifecycle/projection/codex-automatic-terminal-adapter'
-import { OrcaRuntimeWithTerminalCreateDeduplication } from '../launch/terminal-create-deduplication'
+import { deliverTerminalStartupFollowup } from '../launch/terminal-create-deduplication'
 import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
 import { TerminalUsageLimit } from './terminal-usage-limit'
 
@@ -178,10 +178,11 @@ function makeClaudeHarness(options?: {
           prompt: s.followupPrompt,
           onSettled: followup.resolve
         }
-        Reflect.apply(
-          OrcaRuntimeWithTerminalCreateDeduplication.prototype['deliverTerminalStartupFollowup'],
+        deliverTerminalStartupFollowup(
           { deliverStartupFollowup: options?.followup?.deliver ?? (async () => true) },
-          [{ handle: nextPtyId }, { startupFollowup }, options?.followup?.adopted ?? false]
+          { handle: nextPtyId },
+          { startupFollowup },
+          options?.followup?.adopted ?? false
         )
       }
       return { ok: true, ptyId: nextPtyId, followupAccepted: followup?.promise }
