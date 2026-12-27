@@ -74,7 +74,10 @@ export async function applyAntigravityAccountSelection(
         }
       }
       void rateLimits
-        ?.refreshForAntigravityAccountChange(target, { outgoingAccountId: from })
+        ?.refreshForAntigravityAccountChange(target, {
+          outgoingAccountId: from,
+          ...(guard ? { skipFetch: true } : {})
+        })
         .catch(() => {})
     }
     throw error
@@ -83,7 +86,8 @@ export async function applyAntigravityAccountSelection(
   void (
     switched.previous !== undefined
       ? rateLimits?.refreshForAntigravityAccountChange(target, {
-          outgoingAccountId: switched.previous
+          outgoingAccountId: switched.previous,
+          ...(guard ? { skipFetch: true } : {})
         })
       : rateLimits?.syncAntigravityAccountsSnapshot(target)
   )?.catch(() => {})

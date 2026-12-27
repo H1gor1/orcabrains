@@ -26,10 +26,7 @@ import {
   type RecoveryHistorySubject
 } from './account-recovery-history'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
-import {
-  STALE_THRESHOLD_MS,
-  type SwitchAccountCheckResult
-} from '../../rate-limits/service/service-types'
+import { STALE_THRESHOLD_MS } from '../../rate-limits/service/service-types'
 import { claudeRecoveryLogin, hasCodexSubscription } from './next-account-sign-in'
 import {
   pickAutomaticSwitchSkipReason,
@@ -82,17 +79,10 @@ const recoveryModelWindow = (chats: readonly RecoveryHistorySubject[]) =>
     ? 'fableWeekly'
     : undefined
 
-export type RejectedAccountCandidate = {
-  id: string
-  signedOutAt: number
-}
-
 export type NextHostAccountResolution =
-  | { candidate: AccountCandidate; rejected?: RejectedAccountCandidate[] }
+  | { candidate: AccountCandidate }
   | {
       reason: AutomaticAccountSwitchSkipReason
-      rejected?: RejectedAccountCandidate[]
-      couldNotCheck?: true
     }
 
 /** First later saved signed-in account in order that can open history and is not cooling down.
@@ -107,11 +97,6 @@ export async function resolveNextHostAccount(input: {
   affectedChats: readonly RecoveryHistorySubject[]
   now: number
   assertCurrent?: () => void
-  verifyAccount?: (
-    accountId: string,
-    lastAuthenticatedAt: number
-  ) => Promise<SwitchAccountCheckResult>
-  liveAccountHomes?: readonly string[]
 }): Promise<NextHostAccountResolution> {
   const { provider, settings, observations, cooldowns, launchEnv, activeAccount, now } = input
   const roster: readonly (ClaudeManagedAccount | CodexManagedAccount)[] =
@@ -138,41 +123,7 @@ export async function resolveNextHostAccount(input: {
     historyBlocked: false,
     coolingDown: false,
     notSignedIn: false,
-    couldNotCheck: false,
     paused: false
-  }
-  const rejected: RejectedAccountCandidate[] = []
-  const normalizedLiveHomes = input.liveAccountHomes?.length
-    ? new Set(input.liveAccountHomes.map(normalizeRuntimePathForComparison))
-    : undefined
-  const canonicalLiveHomes = new Set<string>()
-  let canonicalizedLiveCount = 0
-  const isLiveHome = async (candidateHome: string): Promise<boolean> => {
-    const raw = input.liveAccountHomes
-    if (!raw?.length || !normalizedLiveHomes) {
-      return false
-    }
-    if (normalizedLiveHomes.has(normalizeRuntimePathForComparison(candidateHome))) {
-      return true
-    }
-    const candidateCanon = await resolveHome(candidateHome)
-    if (!candidateCanon) {
-      return false
-    }
-    if (canonicalLiveHomes.has(candidateCanon)) {
-      return true
-    }
-    while (canonicalizedLiveCount < raw.length) {
-      input.assertCurrent?.()
-      const liveCanon = await resolveHome(raw[canonicalizedLiveCount++])
-      if (liveCanon) {
-        canonicalLiveHomes.add(liveCanon)
-        if (liveCanon === candidateCanon) {
-          return true
-        }
-      }
-    }
-    return false
   }
 
   for (const account of candidates) {
@@ -244,43 +195,15 @@ export async function resolveNextHostAccount(input: {
       flags.historyBlocked = true
       continue
     }
-    if (
-      input.verifyAccount &&
-      reading?.status !== 'ok' &&
-      !login.covered &&
-      !(await isLiveHome(login.home))
-    ) {
-      const check = await input.verifyAccount(account.id, account.lastAuthenticatedAt)
-      input.assertCurrent?.()
-      if (check.kind === 'rejected') {
-        rejected.push({ id: account.id, signedOutAt: check.signedOutAt })
-        flags.notSignedIn = true
-        continue
-      }
-      if (check.kind === 'unchecked') {
-        flags.couldNotCheck = true
-        continue
-      }
-      if (
-        check.kind === 'ok' &&
-        subscriptionSpentUntil(check.reading, modelWindow, now) !== undefined
-      ) {
-        flags.coolingDown = true
-        continue
-      }
-    }
     return {
       candidate: {
         id: account.id,
         label: getManagedAccountDisplayName(names, provider, account.id) ?? account.email
-      },
-      ...(rejected.length ? { rejected } : {})
+      }
     }
   }
   return {
-    reason: pickAutomaticSwitchSkipReason(flags),
-    ...(rejected.length ? { rejected } : {}),
-    ...(flags.couldNotCheck ? { couldNotCheck: true as const } : {})
+    reason: pickAutomaticSwitchSkipReason(flags)
   }
 }
 

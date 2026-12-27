@@ -86,10 +86,10 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     }
   }
 
-  /** Clears stale active bars synchronously, seeds outgoing cache, and triggers a fresh read. */
+  /** Clears stale active bars synchronously, seeds outgoing cache, and optionally triggers a fresh read. */
   async refreshForAntigravityAccountChange(
     changedTarget?: { runtime: 'host' | 'wsl'; wslDistro?: string | null },
-    options?: { outgoingAccountId?: string | null; awaitFetch?: boolean }
+    options?: { outgoingAccountId?: string | null; awaitFetch?: boolean; skipFetch?: boolean }
   ): Promise<RateLimitState> {
     const target = this.antigravityFetchTarget
     if (changedTarget && !antigravityTargetMatchesFetchTarget(target, changedTarget)) {
@@ -102,19 +102,18 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const stampedId = previous?.usageMetadata?.account?.id
     // Clear outgoing active usage synchronously before awaiting cache I/O so old meters never show under the new account.
     this.abortAntigravityUsageFetch()
-    this.antigravityFetchGeneration += 1
-    this.antigravitySnapshotGeneration += 1
-    const generation = this.antigravityFetchGeneration
-    const snapshotGeneration = this.antigravitySnapshotGeneration
+    const generation = (this.antigravityFetchGeneration += 1)
+    const snapshotGeneration = (this.antigravitySnapshotGeneration += 1)
     this.activeFailureStreakByProvider.antigravity = 0
     this.providerUsageGate.clearSuspendedReading('antigravity')
-    const enabledAtStart = this.isProviderUsageEnabled('antigravity')
-    this.updateState({
-      ...this.state,
-      antigravity: enabledAtStart
-        ? this.withFetchingStatus(null, 'antigravity')
-        : providerDisabledUsageSnapshot('antigravity')
-    })
+    const enabled = this.isProviderUsageEnabled('antigravity')
+    const nextAgy =
+      enabled && options?.skipFetch
+        ? null
+        : enabled
+          ? this.withFetchingStatus(null, 'antigravity')
+          : providerDisabledUsageSnapshot('antigravity')
+    this.updateState({ ...this.state, antigravity: nextAgy })
     const stillOwnsTarget = (): boolean =>
       generation === this.antigravityFetchGeneration &&
       snapshotGeneration === this.antigravitySnapshotGeneration &&
@@ -145,17 +144,14 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       }
     }
     if (!this.isProviderUsageEnabled('antigravity')) {
-      this.updateState({
-        ...this.state,
-        antigravity: providerDisabledUsageSnapshot('antigravity')
-      })
-      return this.getState()
-    }
-    const fetchPromise = this.fetchAntigravityOnly({ force: true })
-    if (options?.awaitFetch) {
-      await fetchPromise
-    } else {
-      void fetchPromise.catch(() => {})
+      this.updateState({ ...this.state, antigravity: providerDisabledUsageSnapshot('antigravity') })
+    } else if (!options?.skipFetch) {
+      const p = this.fetchAntigravityOnly({ force: true })
+      if (options?.awaitFetch) {
+        await p
+      } else {
+        void p.catch(() => {})
+      }
     }
     return this.getState()
   }
