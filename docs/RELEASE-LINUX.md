@@ -48,7 +48,7 @@ O electron-builder gera os AppImages e os manifestos em `dist`. Confira a versã
 
 ## Como o app recebe a atualização
 
-Com a checagem automática ativada, o OrcaBrains consulta a última release estável no GitHub na primeira abertura do dia. Ele registra a data local após uma checagem bem-sucedida. Se a consulta falhar, o app pode tentar de novo na próxima abertura. Em **Configurações → Atualizações do OrcaBrains**, o botão de verificação consulta mesmo depois de uma checagem no mesmo dia.
+Com a checagem automática ativada, o OrcaBrains consulta a última release estável no GitHub na primeira abertura do dia. Ele registra a data local após uma checagem bem-sucedida. Se a consulta falhar, o app pode tentar de novo na próxima abertura. Em **Configurações → OrcaBrains**, o botão de verificação consulta mesmo depois de uma checagem no mesmo dia.
 
 O app fixa a tag que encontrou, lê o manifesto da arquitetura em execução e compara a versão interna. Ao escolher **Atualizar**, o OrcaBrains baixa o AppImage e verifica o SHA-512. O app pede confirmação no reinício e instala no mesmo diretório. O diretório do AppImage precisa permitir gravação.
 
