@@ -2,7 +2,7 @@ import { spawnProcess } from '@orca/process-host'
 import { forceTerminateProcessTree } from '@orca/process-host/process-tree-termination'
 import { basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CancellationTokenSource, type MessageConnection } from 'vscode-jsonrpc'
+import type { MessageConnection } from 'vscode-jsonrpc'
 import {
   createMessageConnection,
   ResponseError,
@@ -19,6 +19,7 @@ import type {
   JavaHoverRequest
 } from '../../../shared/editor-language/java-definition-contract'
 import { parseJavaDocumentSymbols, parseJavaHover } from './java-analyzer-lsp-parsers'
+import { sendCancellableJavaRequest } from './java-analyzer-cancellable-request'
 import { JavaAnalyzerScheduler } from './java-analyzer-scheduler'
 import {
   javaAnalyzerPosition,
@@ -142,32 +143,6 @@ export class JavaAnalyzerSession {
     }
   }
 
-  private async withCancellableRequest<T>(
-    method: string,
-    params: unknown,
-    signal: AbortSignal,
-    timeoutMs: number
-  ): Promise<T | null> {
-    if (signal.aborted || this.closed) {
-      return null
-    }
-    const cts = new CancellationTokenSource()
-    const onAbort = (): void => cts.cancel()
-    signal.addEventListener('abort', onAbort, { once: true })
-    const timer = setTimeout(() => cts.cancel(), timeoutMs)
-    try {
-      const result = await this.connection.sendRequest<T>(method, params, cts.token)
-      return signal.aborted || this.closed ? null : result
-    } catch {
-      // Non-destructive: hover/outline timeouts or cancellations never dispose the warm session.
-      return null
-    } finally {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', onAbort)
-      cts.dispose()
-    }
-  }
-
   resolve(request: JavaDefinitionRequest): Promise<JavaDefinition | null> {
     return this.scheduler.enqueue('definition', () => this.lookup(request), null)
   }
@@ -188,7 +163,11 @@ export class JavaAnalyzerSession {
     this.scheduler.cancelHover(requestId)
   }
 
-  documentSymbols(request: JavaDocumentSymbolRequest): Promise<JavaDocumentSymbol[]> {
+  async documentSymbols(request: JavaDocumentSymbolRequest): Promise<JavaDocumentSymbol[]> {
+    // Wait for the import outside the queue so an outline never delays a definition.
+    if (!(await this.waitReady().catch(() => false)) || !this.supportsDocumentSymbol) {
+      return []
+    }
     return this.scheduler.enqueue(
       'outline',
       (signal) => this.lookupDocumentSymbols(request, signal),
@@ -272,7 +251,8 @@ export class JavaAnalyzerSession {
       return null
     }
     return this.withOpenDocument(request.relativePath, request.text, signal, null, async (uri) => {
-      const raw = await this.withCancellableRequest(
+      const raw = await sendCancellableJavaRequest(
+        this.connection,
         'textDocument/hover',
         { textDocument: { uri }, position: javaAnalyzerPosition(request.text, request.offset) },
         signal,
@@ -286,12 +266,10 @@ export class JavaAnalyzerSession {
     request: JavaDocumentSymbolRequest,
     signal: AbortSignal
   ): Promise<JavaDocumentSymbol[]> {
-    if (signal.aborted || !(await this.waitReady()) || !this.supportsDocumentSymbol) {
-      return []
-    }
     return this.withOpenDocument(request.relativePath, request.text, signal, [], async (uri) =>
       parseJavaDocumentSymbols(
-        await this.withCancellableRequest<unknown[]>(
+        await sendCancellableJavaRequest<unknown[]>(
+          this.connection,
           'textDocument/documentSymbol',
           { textDocument: { uri } },
           signal,

@@ -17,6 +17,7 @@ type ActiveTask = {
  * Serializes LSP work per analyzer session with strict priority:
  * definition > outline > hover. Hovers are single-flight, dropped while
  * definitions are queued/running, and cancelled immediately when a definition arrives.
+ * A running outline also yields to a definition, then runs again.
  */
 export class JavaAnalyzerScheduler {
   private readonly definitions: QueuedTask[] = []
@@ -60,7 +61,7 @@ export class JavaAnalyzerScheduler {
         this.pendingHover.cancel()
         this.pendingHover = null
       }
-      if (this.active?.priority === 'hover') {
+      if (this.active && this.active.priority !== 'definition') {
         this.active.controller.abort()
       }
     }
@@ -72,11 +73,14 @@ export class JavaAnalyzerScheduler {
         cancel: () => resolve(fallback),
         execute: async (signal) => {
           try {
-            resolve(await run(signal))
+            const result = await run(signal)
+            if (!this.requeuePreemptedOutline(task, signal)) {
+              resolve(result)
+            }
           } catch (error) {
             if (priority === 'definition') {
               reject(error)
-            } else {
+            } else if (!this.requeuePreemptedOutline(task, signal)) {
               resolve(fallback)
             }
           }
@@ -129,6 +133,14 @@ export class JavaAnalyzerScheduler {
       this.pendingHover = null
       task.cancel()
     }
+  }
+
+  private requeuePreemptedOutline(task: QueuedTask, signal: AbortSignal): boolean {
+    if (task.priority !== 'outline' || !signal.aborted || this.disposed || this.pendingOutline) {
+      return false
+    }
+    this.pendingOutline = task
+    return true
   }
 
   private takeNext(): QueuedTask | null {
