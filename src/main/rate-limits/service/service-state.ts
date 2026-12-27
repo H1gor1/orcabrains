@@ -233,7 +233,31 @@ export abstract class RateLimitServiceState {
     return [this.claudeFetchGeneration, this.codexFetchGeneration]
   }
 
+  private usageMutationRevision = 0
+  private lastSwitchState: readonly unknown[] = []
+
+  cachedAntigravityAccounts() {
+    return this.antigravityAccounts
+  }
+
+  cachedUsageRevision(): number {
+    return this.usageMutationRevision
+  }
+
   protected pushToRenderer(): void {
+    const prev = this.lastSwitchState
+    const next = [this.state, this.state.claude, this.state.codex, this.antigravityAccounts]
+    // Advance on switchable slot changes or direct cache/roster pushes, not no-change updateState().
+    if (
+      !prev.length ||
+      prev[0] === next[0] ||
+      prev[1] !== next[1] ||
+      prev[2] !== next[2] ||
+      prev[3] !== next[3]
+    ) {
+      this.usageMutationRevision += 1
+    }
+    this.lastSwitchState = next
     if (this.publicationStopped) {
       return
     }
